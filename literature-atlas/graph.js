@@ -1,0 +1,354 @@
+(() => {
+  "use strict";
+
+  const other = "Other recorded settings";
+  const factoryOther = "Specific factory settings";
+  const unavailable = "Scenario unavailable";
+  const genericBuckets = new Set([other, factoryOther, unavailable]);
+  const defaultOrigin = "E2";
+  const pageSize = 6;
+  const get = (id) => document.getElementById(id);
+  const number = new Intl.NumberFormat("en");
+
+  const edgeColorByFamily = new Map([
+    ["RL", "#2f50d8"],
+    ["GP/GEP/HH/ES", "#127150"],
+    ["LLM", "#6f42d6"],
+    ["other", "#8c5c10"],
+  ]);
+  const originEdgeColor = "#274bb0";
+  const edgeAlpha = { active: .88, default: .72, muted: .16 };
+
+  function benchmarkNames(study, origin) {
+    const tagged = study.benchmarks?.[origin];
+    if (tagged?.length) return tagged;
+    const hasSetting = study.settings.some((setting) => setting.origin === origin);
+    if (!hasSetting) return [unavailable];
+    return [origin === "E3" ? factoryOther : other];
+  }
+
+  function node(tag, className, label = "") {
+    const item = document.createElement(tag);
+    item.className = className;
+    item.textContent = label;
+    return item;
+  }
+
+  function graphButton(id, className, label, action) {
+    const button = node("button", `graph-node ${className}`, label);
+    button.id = id;
+    button.type = "button";
+    button.addEventListener("click", () => action(button));
+    return button;
+  }
+
+  function addNode(list, graphNode) {
+    const item = document.createElement("li");
+    item.append(graphNode);
+    list.append(item);
+  }
+
+  function filterButton(id, label, count, selected, studyLabel, action) {
+    const button = graphButton(id, "graph-filter", "", action);
+    button.setAttribute("aria-label", `${label}, ${studyLabel(count)}`);
+    button.setAttribute("aria-pressed", selected);
+    button.append(node("span", "", label), node("span", "graph-number", number.format(count)));
+    return button;
+  }
+
+  function drawStackedConnectors(stage, context, bounds, activeColor) {
+    const pairs = [
+      [get("graph-families"), get("graph-environment-col"), activeColor || originEdgeColor],
+      [get("graph-environment"), get("graph-benchmarks-col"), originEdgeColor],
+      [get("graph-benchmarks"), get("graph-studies-col"), activeColor || originEdgeColor],
+    ];
+    context.lineCap = "round";
+    for (const [fromEl, toEl, color] of pairs) {
+      if (!fromEl || !toEl) continue;
+      const fromRect = fromEl.getBoundingClientRect();
+      const toRect = toEl.getBoundingClientRect();
+      const x = fromRect.left + fromRect.width / 2 - bounds.left;
+      const y1 = fromRect.bottom - bounds.top + 4;
+      const y2 = toRect.top - bounds.top - 6;
+      if (y2 <= y1 + 2) continue;
+      context.globalAlpha = edgeAlpha.default;
+      context.strokeStyle = color;
+      context.fillStyle = color;
+      context.lineWidth = 2.5;
+      context.beginPath();
+      context.moveTo(x, y1);
+      context.lineTo(x, y2);
+      context.stroke();
+      context.beginPath();
+      context.moveTo(x - 4.5, y2 - 5);
+      context.lineTo(x, y2 + 1);
+      context.lineTo(x + 4.5, y2 - 5);
+      context.closePath();
+      context.fill();
+    }
+  }
+
+  function drawConnections(stage, canvas, edges, activeColor) {
+    const bounds = stage.getBoundingClientRect();
+    const scale = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = Math.ceil(bounds.width * scale);
+    canvas.height = Math.ceil(bounds.height * scale);
+    const context = canvas.getContext("2d");
+    if (!context || !bounds.width || !bounds.height) return;
+    context.scale(scale, scale);
+
+    const stacked = getComputedStyle(stage).getPropertyValue("--graph-flow").trim() === "vertical";
+    if (stacked) {
+      drawStackedConnectors(stage, context, bounds, activeColor);
+      return;
+    }
+
+    const order = { muted: 0, default: 1, active: 2 };
+    const sorted = [...edges].sort((a, b) => order[a.emphasis] - order[b.emphasis]);
+    context.lineCap = "round";
+    for (const { from, to, count, color, emphasis } of sorted) {
+      if (!from || !to) continue;
+      const start = from.getBoundingClientRect();
+      const end = to.getBoundingClientRect();
+      const x1 = start.right - bounds.left;
+      const y1 = start.top + start.height / 2 - bounds.top;
+      const x2 = end.left - bounds.left;
+      const y2 = end.top + end.height / 2 - bounds.top;
+      const mid = (x1 + x2) / 2;
+      context.beginPath();
+      context.moveTo(x1, y1);
+      context.bezierCurveTo(mid, y1, mid, y2, x2, y2);
+      context.globalAlpha = edgeAlpha[emphasis] ?? edgeAlpha.default;
+      context.strokeStyle = color;
+      context.lineWidth = Math.min(7, 1.2 + Math.log2(Math.max(count, 1)) * .7);
+      context.stroke();
+    }
+  }
+
+  function createKnowledgeGraph({ studies, origins, families, studyLabel, openStudy, applyGraphFilter }) {
+    const graph = get("knowledge-graph");
+    const selector = get("graph-origin");
+    const stage = get("graph-stage");
+    const canvas = get("graph-canvas");
+    const counts = get("graph-count");
+    const familyList = get("graph-families");
+    const benchmarkList = get("graph-benchmarks");
+    const benchmarkHeading = get("graph-benchmark-heading");
+    const benchmarkNote = get("graph-benchmark-note");
+    const studyList = get("graph-studies");
+    const previous = get("graph-previous");
+    const next = get("graph-next");
+    const pageStatus = get("graph-page-status");
+    const reset = get("graph-reset");
+    const openPapers = get("graph-open-papers");
+    const headings = get("graph-study-heading");
+
+    const byOrigin = new Map(origins.map(({ id }) => [id, studies
+      .filter((study) => study.origins.includes(id))
+      .map((study) => ({ study, names: benchmarkNames(study, id) }))
+      .sort((a, b) => b.study.year - a.study.year || a.study.title.localeCompare(b.study.title, "en"))]));
+    const familyById = new Map(families.map((family) => [family.id, family]));
+    const originById = new Map(origins.map((origin) => [origin.id, origin]));
+    for (const { id, label } of origins) {
+      const option = document.createElement("option");
+      option.value = id;
+      option.textContent = id === "unresolved" ? label : `${id} · ${label}`;
+      selector.append(option);
+    }
+
+    const params = new URLSearchParams(location.search);
+    const requestedOrigin = params.get("g_origin");
+    const initialOrigin = originById.has(requestedOrigin) ? requestedOrigin : defaultOrigin;
+    const initialItems = byOrigin.get(initialOrigin);
+    const requestedFamily = params.get("g_family") || "";
+    const initialFamily = initialItems.some(({ study }) => study.family === requestedFamily) ? requestedFamily : "";
+    const initialFamilyItems = initialItems.filter(({ study }) => !initialFamily || study.family === initialFamily);
+    const requestedBenchmark = params.get("g_benchmark") || "";
+    const initialBenchmark = initialFamilyItems.some(({ names }) => names.includes(requestedBenchmark))
+      ? requestedBenchmark : "";
+    const requestedPage = Number(params.get("g_page"));
+    const state = {
+      origin: initialOrigin,
+      family: initialFamily,
+      benchmark: initialBenchmark,
+      page: Number.isSafeInteger(requestedPage) && requestedPage > 0 ? requestedPage : 1,
+    };
+    selector.value = state.origin;
+
+    function syncGraphUrl() {
+      if (location.protocol === "file:") return;
+      const url = new URL(location.href);
+      const entries = {
+        g_origin: state.origin === defaultOrigin ? "" : state.origin,
+        g_family: state.family,
+        g_benchmark: state.benchmark,
+        g_page: state.page > 1 ? String(state.page) : "",
+      };
+      for (const [key, value] of Object.entries(entries)) {
+        if (value) url.searchParams.set(key, value);
+        else url.searchParams.delete(key);
+      }
+      if (url.href === location.href) return;
+      try {
+        history.replaceState(null, "", url);
+      } catch (error) {
+        if (error.name !== "SecurityError") throw error;
+      }
+    }
+
+    let edges = [];
+    let frame;
+    function scheduleDraw() {
+      cancelAnimationFrame(frame);
+      const activeColor = state.family ? edgeColorByFamily.get(state.family) : "";
+      frame = requestAnimationFrame(() => drawConnections(stage, canvas, edges, activeColor));
+    }
+
+    function toggleFacet(key, value, button) {
+      const id = button.id;
+      state[key] = state[key] === value ? "" : value;
+      state.page = 1;
+      render();
+      syncGraphUrl();
+      get(id)?.focus({ preventScroll: true });
+    }
+
+    function render() {
+      const items = byOrigin.get(state.origin);
+      const familyMatches = items.filter(({ study }) => !state.family || study.family === state.family);
+      const benchmarkMatches = items.filter(({ names }) => !state.benchmark || names.includes(state.benchmark));
+      const matches = benchmarkMatches.filter(({ study }) => !state.family || study.family === state.family);
+      const familyCounts = new Map();
+      for (const { study } of benchmarkMatches) {
+        familyCounts.set(study.family, (familyCounts.get(study.family) || 0) + 1);
+      }
+      const benchmarkCounts = new Map();
+      for (const { names } of familyMatches) {
+        for (const name of names) benchmarkCounts.set(name, (benchmarkCounts.get(name) || 0) + 1);
+      }
+      const orderedBenchmarks = [...benchmarkCounts].sort(
+        ([nameA, countA], [nameB, countB]) => countB - countA || nameA.localeCompare(nameB, "en"),
+      );
+
+      const pageCount = Math.max(1, Math.ceil(matches.length / pageSize));
+      state.page = Math.min(state.page, pageCount);
+      const start = (state.page - 1) * pageSize;
+      const last = Math.min(start + pageSize, matches.length);
+      const range = pageCount > 1 ? ` · Showing ${number.format(start + 1)}–${number.format(last)}` : "";
+      counts.textContent = `${studyLabel(matches.length)}${range}`;
+      reset.disabled = state.origin === defaultOrigin && !state.family && !state.benchmark && state.page === 1;
+      previous.disabled = state.page === 1;
+      next.disabled = state.page === pageCount;
+      get("graph-pages").hidden = pageCount === 1;
+      pageStatus.textContent = `Page ${state.page} of ${pageCount}`;
+
+      const isFactory = state.origin === "E3";
+      benchmarkHeading.textContent = isFactory ? "Factory settings" : "Benchmarks and settings";
+      benchmarkNote.hidden = !isFactory;
+      if (isFactory) {
+        benchmarkNote.textContent = "Factory models evaluate specific production sites rather than shared benchmarks. Open a study to inspect its recorded setting.";
+      }
+
+      familyList.replaceChildren();
+      benchmarkList.replaceChildren();
+      studyList.replaceChildren();
+      edges = [];
+
+      const origin = originById.get(state.origin);
+      const originLabel = state.origin === "unresolved" ? "Unclear test environment" : origin.label;
+      const originSummary = matches.length === items.length
+        ? studyLabel(items.length)
+        : `${number.format(matches.length)} of ${studyLabel(items.length)}`;
+      const originNode = node("div", "graph-node graph-origin-node", originLabel);
+      if (state.origin !== "unresolved") originNode.prepend(node("span", "graph-origin-code", state.origin));
+      originNode.append(node("span", "graph-origin-count", originSummary));
+      get("graph-environment").replaceChildren(originNode);
+
+      const hasFilter = Boolean(state.family || state.benchmark);
+      for (const { id, label, color } of families) {
+        if (!familyCounts.has(id)) continue;
+        const count = familyCounts.get(id);
+        const key = id.startsWith("GP/") ? "GP" : id;
+        const selected = id === state.family;
+        const button = filterButton(`graph-family-${key}`, label, count, selected, studyLabel,
+          (trigger) => toggleFacet("family", id, trigger));
+        button.style.setProperty("--graph-node-color", color);
+        addNode(familyList, button);
+        const emphasis = state.family ? (selected ? "active" : "muted") : (state.benchmark ? "active" : "default");
+        edges.push({ from: button, to: originNode, count, color: edgeColorByFamily.get(id) || color, emphasis });
+      }
+
+      const benchmarkNodes = new Map();
+      for (const [name, count] of orderedBenchmarks) {
+        const selected = state.benchmark === name;
+        const slug = name.replace(/[^\p{L}\p{N}-]+/gu, "-");
+        const button = filterButton(`graph-benchmark-${slug}`, name, count, selected, studyLabel,
+          (trigger) => toggleFacet("benchmark", name, trigger));
+        benchmarkNodes.set(name, button);
+        addNode(benchmarkList, button);
+        const emphasis = state.benchmark ? (selected ? "active" : "muted") : (state.family ? "active" : "default");
+        edges.push({ from: originNode, to: button, count, color: originEdgeColor, emphasis });
+      }
+
+      for (const { study, names } of matches.slice(start, last)) {
+        const family = familyById.get(study.family);
+        const visibleNames = state.benchmark ? [state.benchmark] : names;
+        const button = graphButton(`graph-study-${study.id}`, "graph-study", "",
+          (trigger) => openStudy(study, trigger));
+        button.setAttribute("aria-haspopup", "dialog");
+        button.setAttribute("aria-label", `${study.title}. ${family.label}. ${study.row}. ${names.join(", ")}`);
+        button.append(
+          node("span", "graph-study-title", study.title),
+          node("span", "graph-study-meta", `${study.id} · ${study.year} · ${study.row}`),
+        );
+        addNode(studyList, button);
+        for (const name of visibleNames) {
+          edges.push({
+            from: benchmarkNodes.get(name),
+            to: button,
+            count: 1,
+            color: edgeColorByFamily.get(study.family) || family.color,
+            emphasis: hasFilter ? "active" : "default",
+          });
+        }
+      }
+      scheduleDraw();
+    }
+
+    selector.addEventListener("change", () => {
+      Object.assign(state, { origin: selector.value, family: "", benchmark: "", page: 1 });
+      render();
+      syncGraphUrl();
+    });
+    reset.addEventListener("click", () => {
+      Object.assign(state, { origin: defaultOrigin, family: "", benchmark: "", page: 1 });
+      selector.value = defaultOrigin;
+      render();
+      syncGraphUrl();
+      selector.focus();
+    });
+    openPapers?.addEventListener("click", () => {
+      const query = state.benchmark && !genericBuckets.has(state.benchmark) ? state.benchmark : "";
+      applyGraphFilter?.({ origin: state.origin, family: state.family, setting: state.benchmark, query });
+    });
+    for (const [control, fallback, delta] of [[previous, next, -1], [next, previous, 1]]) {
+      control.addEventListener("click", () => {
+        state.page += delta;
+        render();
+        syncGraphUrl();
+        if (control.disabled) {
+          (fallback.disabled ? headings : fallback).focus({ preventScroll: true });
+        }
+      });
+    }
+    graph.hidden = false;
+    render();
+    if (["g_origin", "g_family", "g_benchmark", "g_page"].some((key) => params.has(key))) {
+      syncGraphUrl();
+    }
+    new ResizeObserver(scheduleDraw).observe(stage);
+    document.fonts?.ready?.then(scheduleDraw);
+  }
+
+  window.atlasGraph = { create: createKnowledgeGraph, settingsFor: benchmarkNames };
+})();

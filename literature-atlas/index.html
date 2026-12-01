@@ -1,0 +1,228 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Literature Atlas · Scheduling Research</title>
+  <meta name="description" content="Explore the literature on automatically developed scheduling methods, from test environments to the papers behind each classification.">
+  <meta property="og:title" content="Literature Atlas · Scheduling Research">
+  <meta property="og:description" content="An interactive evidence map and searchable bibliography of scheduling research.">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://andreaturchet.github.io/literature-atlas/">
+  <meta property="og:image" content="https://andreaturchet.github.io/literature-atlas/img/review-preview.webp">
+  <meta property="og:image:alt" content="The Literature Atlas review matrix and method-family chart">
+  <link rel="icon" href="../assets/images/img/favicon-red.ico">
+  <link rel="stylesheet" href="atlas.css?v=5">
+  <script defer src="corpus.js?v=60441ae02b46"></script>
+  <script defer src="graph.js?v=4"></script>
+  <script defer src="atlas.js?v=8"></script>
+</head>
+<body>
+  <a class="skip" href="#matrix">Skip to the review matrix</a>
+  <header class="nav">
+    <a class="brand" href="#top">Literature Atlas</a>
+    <nav aria-label="Sections">
+      <a href="#matrix">Matrix</a>
+      <a href="#papers">Papers</a>
+      <a href="#knowledge-graph">Graph</a>
+      <a href="#methodology">Methodology</a>
+    </nav>
+    <a class="home" href="../index.html">Andrea Turchet</a>
+  </header>
+
+  <main id="top">
+    <section class="hero" aria-labelledby="hero-title">
+      <div class="hero-inner wrap">
+        <div>
+          <h1 id="hero-title">How scheduling methods are evaluated</h1>
+          <p class="lede">Explore the methods, test environments and papers behind a systematic literature review of production scheduling.</p>
+          <a class="button primary" href="#matrix">Explore the review</a>
+        </div>
+        <div class="hero-visual" aria-hidden="true">
+          <div class="schedule">
+            <div class="lane"><i style="--from: 1; --to: 4"></i><i style="--from: 5; --to: 8"></i></div>
+            <div class="lane"><i style="--from: 2; --to: 5"></i><i style="--from: 7; --to: 10"></i></div>
+            <div class="lane"><i style="--from: 1; --to: 3"></i><i style="--from: 4; --to: 7"></i><i style="--from: 8; --to: 10"></i></div>
+            <div class="lane"><i style="--from: 3; --to: 6"></i><i style="--from: 7; --to: 9"></i></div>
+          </div>
+          <div class="hero-matrix">
+            <i></i><i></i><i></i><i></i>
+            <i></i><i></i><i></i><i></i>
+            <i></i><i></i><i></i><i></i>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="explorer wrap" id="matrix" tabindex="-1" aria-labelledby="matrix-title">
+      <header class="section-head">
+        <div>
+          <h2 id="matrix-title">Review matrix</h2>
+          <p>Choose an environment, method or cell to see the studies behind it.</p>
+        </div>
+        <p class="corpus-total" id="corpus-total"></p>
+      </header>
+
+      <noscript><p>Enable JavaScript to search and filter the review.</p></noscript>
+      <div class="error" id="load-error" role="alert" hidden>The review data could not be loaded. Reload the page to try again.</div>
+
+      <div id="explorer" hidden>
+        <div class="filters">
+          <label class="search">
+            <span>Search papers</span>
+            <input id="search" type="search" placeholder="Title, author, DOI or benchmark" autocomplete="off">
+          </label>
+          <label class="year">
+            <span>Study year</span>
+            <select id="year"><option value="">All years</option></select>
+          </label>
+          <button type="button" class="quiet" id="reset" disabled>Clear filters</button>
+        </div>
+
+        <div class="charts">
+          <section class="chart" aria-labelledby="origins-title">
+            <h3 id="origins-title">Test environment</h3>
+            <table class="matrix" aria-labelledby="origins-title">
+              <thead id="matrix-head"></thead>
+              <tbody id="matrix-body"></tbody>
+              <tfoot id="matrix-foot"></tfoot>
+            </table>
+            <p class="note matrix-legend" id="matrix-legend" aria-hidden="true"></p>
+            <p class="note" id="matrix-context"></p>
+            <p class="note matrix-note">M1 methods fall outside the search. A study can appear in several environment columns.</p>
+          </section>
+
+          <section class="chart" aria-labelledby="families-title">
+            <h3 id="families-title">Method family</h3>
+            <div class="families" id="families"></div>
+            <p class="note" id="family-context"></p>
+          </section>
+        </div>
+        <p class="selection" id="selection" hidden></p>
+
+        <section class="papers" id="papers" aria-labelledby="papers-title">
+          <header class="section-head">
+            <div>
+              <h2 id="papers-title" tabindex="-1">Papers</h2>
+              <p id="results-count" role="status"></p>
+            </div>
+            <label class="sort">
+              <span>Sort by</span>
+              <select id="sort">
+                <option value="recent">Newest first</option>
+                <option value="oldest">Oldest first</option>
+                <option value="title">Title A–Z</option>
+              </select>
+            </label>
+          </header>
+          <div id="empty" class="empty" hidden>
+            <p>No studies match these filters.</p>
+            <button type="button" class="button" id="empty-reset">Clear filters</button>
+          </div>
+          <ul class="results" id="results"></ul>
+          <nav class="pagination" id="pagination" aria-label="Result pages" hidden>
+            <button type="button" class="button" id="previous">Previous</button>
+            <span id="page-status"></span>
+            <button type="button" class="button" id="next">Next</button>
+          </nav>
+        </section>
+
+        <section class="knowledge-graph" id="knowledge-graph" aria-labelledby="graph-title" hidden>
+          <header class="section-head">
+            <div>
+              <h2 id="graph-title">Knowledge graph</h2>
+              <p>Follow test environments and named benchmarks to the studies that used them.</p>
+            </div>
+            <label class="sort">
+              <span>Test environment</span>
+              <select id="graph-origin"></select>
+            </label>
+          </header>
+
+          <div class="graph-controls">
+            <p id="graph-count" role="status"></p>
+            <div class="graph-actions">
+              <button type="button" class="quiet" id="graph-open-papers">Open in Papers</button>
+              <button type="button" class="quiet" id="graph-reset" disabled>Reset graph</button>
+            </div>
+          </div>
+          <div class="graph-stage" id="graph-stage">
+            <canvas id="graph-canvas" aria-hidden="true"></canvas>
+            <div class="graph-column" id="graph-families-col">
+              <h3>Method families</h3>
+              <ul id="graph-families" class="graph-nodes"></ul>
+            </div>
+            <div class="graph-column" id="graph-environment-col">
+              <h3>Test environment</h3>
+              <div id="graph-environment"></div>
+            </div>
+            <div class="graph-column" id="graph-benchmarks-col">
+              <h3 id="graph-benchmark-heading">Benchmarks and settings</h3>
+              <ul id="graph-benchmarks" class="graph-nodes"></ul>
+              <p class="note graph-column-note" id="graph-benchmark-note" hidden></p>
+            </div>
+            <div class="graph-column" id="graph-studies-col">
+              <h3 id="graph-study-heading" tabindex="-1">Studies</h3>
+              <ul id="graph-studies" class="graph-nodes"></ul>
+              <nav class="graph-pages" id="graph-pages" aria-label="Graph study pages" hidden>
+                <button type="button" class="button" id="graph-previous">Previous</button>
+                <span id="graph-page-status" class="graph-page-status"></span>
+                <button type="button" class="button" id="graph-next">Next</button>
+              </nav>
+            </div>
+          </div>
+          <p class="note graph-note">The graph explores the full corpus independently of the filters above. Select a family or benchmark to filter the graph, or open the matching studies in Papers. Named benchmarks are matched from recorded settings; a study can connect to several benchmarks.</p>
+        </section>
+      </div>
+    </section>
+
+    <section class="methodology" id="methodology" aria-labelledby="methodology-title">
+      <div class="wrap methodology-inner">
+        <h2 id="methodology-title">How to read the matrix</h2>
+        <div>
+          <p>The row describes how the scheduling method was obtained. The column describes the origin of its test environment.</p>
+          <dl>
+            <dt>M2 · Trained or tuned</dt>
+            <dd>Training or tuning sets the values of a predefined model or rule.</dd>
+            <dt>M3 · Generated structure</dt>
+            <dd>An automated process constructs the rule, model or program.</dd>
+            <dt>E1 · Constructed tests</dt>
+            <dd>Generated cases and synthetic scheduling benchmarks.</dd>
+            <dt>E2 · Reference models</dt>
+            <dd>Documented production models such as MiniFab, MIMAC or SMT2020.</dd>
+            <dt>E3 · Factory models</dt>
+            <dd>Models of a particular factory that use its data or configuration.</dd>
+            <dt>Unclear</dt>
+            <dd>At least one test environment still needs an E1–E3 classification. The available details may be insufficient, or the environment may fall under a pending boundary rule.</dd>
+          </dl>
+          <p>Hand-designed methods (M1) appear as baselines where applicable and fall outside the review’s search scope. A study can link to several reports. The paper list counts each study once. Years give the first publication date, which can precede the journal issue.</p>
+          <p class="note">Review matrix snapshot, 23 November 2026. <span id="data-version"></span></p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="wrap footer"><a href="../index.html">Andrea Turchet</a><a href="#top">Back to top</a></footer>
+
+  <dialog class="detail" id="study-detail" aria-labelledby="study-title">
+    <div class="detail-top">
+      <p class="study-id" id="detail-id"></p>
+      <form method="dialog"><button class="button" type="submit" autofocus>Close</button></form>
+    </div>
+    <div class="detail-content">
+      <h2 id="study-title"></h2>
+      <p class="study-meta" id="detail-meta"></p>
+      <a class="button primary" id="primary-source" target="_blank" rel="noopener noreferrer">Open primary paper</a>
+      <dl class="facts" id="detail-facts"></dl>
+      <section id="detail-settings">
+        <h3>Recorded test environments</h3>
+        <div id="settings-list"></div>
+      </section>
+      <section aria-labelledby="reports-title">
+        <h3 id="reports-title">Reports linked to this study</h3>
+        <ul class="detail-list" id="detail-reports"></ul>
+      </section>
+    </div>
+  </dialog>
+</body>
+</html>
