@@ -1,0 +1,253 @@
+{
+ "id": "deepseek-v3.2",
+ "name": "DeepSeek-V3.2",
+ "org": "DeepSeek-AI",
+ "date": "2025-12-01",
+ "family": "moe",
+ "params": {
+  "total": "685B",
+  "active": "37B"
+ },
+ "arch": {
+  "d": 7168,
+  "vocab": 129280,
+  "ctx": 131072,
+  "n_layers": 61,
+  "norm": "rmsnorm, pre-norm, with extra RMSNorm on the compressed MLA latents (q 1536, kv 512) and LayerNorm on the indexer keys",
+  "pos": "partial-rope (decoupled RoPE on a 64-dim part of each Q/K head; YaRN factor 40 for 128K extension)",
+  "act": "swiglu",
+  "tied_embeddings": false,
+  "mtp_modules": 1,
+  "layer_pattern": "3 x [MLA-DSA attention + dense FFN (intermediate 18432)], then 58 x [MLA-DSA attention + MoE FFN]; 1 extra multi-token-prediction layer",
+  "attention": {
+   "type": "dsa",
+   "heads": 128,
+   "kv_heads": 128,
+   "head_dim": 128,
+   "window": 0,
+   "notes": "DeepSeek Sparse Attention = MLA in MQA mode plus a lightning indexer. Indexer: 64 heads, head dim 128, ReLU scores, FP8, selects top-2048 past KV entries per query. QK score dim is 192 (128 nope + 64 rope), value head dim 128; KV is compressed to a 512-dim latent that is shared by all 128 query heads. Decoupled RoPE on the 64-d part only, YaRN factor 40 (4096 to 163840). Every layer runs its own indexer; no cross-layer top-k sharing."
+  },
+  "ffn": {
+   "type": "moe",
+   "hidden": 18432,
+   "experts": 256,
+   "active_experts": 8,
+   "shared_experts": 1,
+   "expert_hidden": 2048,
+   "router": "sigmoid",
+   "notes": "Group-limited greedy routing (noaux_tc): 8 groups, top-4 groups, sigmoid scores, routed_scaling_factor 2.5, top-k probabilities normalised. First 3 layers use a dense FFN of intermediate size 18432; the remaining 58 layers use 256 routed experts of size 2048 plus 1 shared expert."
+  },
+  "residual": "standard",
+  "other": "FP8 (e4m3) block-wise quantised weights and activations (128x128 blocks). The indexer keeps its own FP8 key cache, applies LayerNorm to its keys and a Hadamard rotation before FP8 scoring. MLA has q LoRA rank 1536 and KV LoRA rank 512. For short-sequence prefilling a masked MHA mode simulates DSA."
+ },
+ "arch_sources": {
+  "d": {
+   "url": "https://huggingface.co/deepseek-ai/DeepSeek-V3.2/raw/main/config.json",
+   "loc": "hidden_size"
+  },
+  "vocab": {
+   "url": "https://huggingface.co/deepseek-ai/DeepSeek-V3.2/raw/main/config.json",
+   "loc": "vocab_size"
+  },
+  "ctx": {
+   "url": "https://arxiv.org/html/2512.02556v1",
+   "loc": "Sec. 2.1.1 (context extended to 128K); config.json max_position_embeddings is 163840"
+  },
+  "n_layers": {
+   "url": "https://huggingface.co/deepseek-ai/DeepSeek-V3.2/raw/main/config.json",
+   "loc": "num_hidden_layers"
+  },
+  "norm": {
+   "url": "https://huggingface.co/deepseek-ai/DeepSeek-V3.2-Exp/raw/main/inference/model.py",
+   "loc": "class Block (attn_norm, ffn_norm), class RMSNorm"
+  },
+  "pos": {
+   "url": "https://huggingface.co/deepseek-ai/DeepSeek-V3.2/raw/main/config.json",
+   "loc": "qk_rope_head_dim, rope_scaling"
+  },
+  "act": {
+   "url": "https://huggingface.co/deepseek-ai/DeepSeek-V3.2-Exp/raw/main/inference/model.py",
+   "loc": "class MLP (F.silu(w1(x)) * w3(x))"
+  },
+  "tied_embeddings": {
+   "url": "https://huggingface.co/deepseek-ai/DeepSeek-V3.2/raw/main/config.json",
+   "loc": "tie_word_embeddings"
+  },
+  "mtp_modules": {
+   "url": "https://huggingface.co/deepseek-ai/DeepSeek-V3.2/raw/main/config.json",
+   "loc": "num_nextn_predict_layers"
+  },
+  "layer_pattern": {
+   "url": "https://huggingface.co/deepseek-ai/DeepSeek-V3.2/raw/main/config.json",
+   "loc": "first_k_dense_replace, moe_layer_freq"
+  },
+  "attention": {
+   "url": "https://arxiv.org/html/2512.02556v1",
+   "loc": "Sec. 2.1 and Figure 2"
+  },
+  "attention.heads": {
+   "url": "https://huggingface.co/deepseek-ai/DeepSeek-V3.2/raw/main/config.json",
+   "loc": "num_attention_heads"
+  },
+  "attention.kv_heads": {
+   "url": "https://huggingface.co/deepseek-ai/DeepSeek-V3.2/raw/main/config.json",
+   "loc": "num_key_value_heads; paper Sec. 2.1 runs MLA in MQA mode with one shared latent"
+  },
+  "attention.head_dim": {
+   "url": "https://huggingface.co/deepseek-ai/DeepSeek-V3.2/raw/main/config.json",
+   "loc": "v_head_dim 128; QK score dim is qk_nope_head_dim 128 + qk_rope_head_dim 64"
+  },
+  "ffn": {
+   "url": "https://huggingface.co/deepseek-ai/DeepSeek-V3.2/raw/main/config.json",
+   "loc": "n_routed_experts, num_experts_per_tok, n_shared_experts, moe_intermediate_size, intermediate_size, scoring_func, topk_method"
+  },
+  "residual": {
+   "url": "https://huggingface.co/deepseek-ai/DeepSeek-V3.2-Exp/raw/main/inference/model.py",
+   "loc": "class Block (standard residual stream)"
+  },
+  "params.total": {
+   "url": "https://huggingface.co/docs/transformers/en/model_doc/deepseek_v32",
+   "loc": "Overview (685B-parameter backbone); safetensors metadata sums to 685355329792"
+  },
+  "params.active": {
+   "url": "https://arxiv.org/abs/2412.19437",
+   "loc": "Abstract (37B activated; V3 backbone retained by V3.2)"
+  }
+ },
+ "novelty": [
+  {
+   "mechanism": "DeepSeek Sparse Attention (DSA)",
+   "status": "introduced-here",
+   "earliest_known": "First shipped with DeepSeek-V3.2-Exp in September 2025, whose architecture V3.2 reuses; the closest earlier published design is Native Sparse Attention (Yuan et al., 2025, https://arxiv.org/abs/2502.11089)",
+   "evidence": {
+    "text": "The paper presents DSA as its own new attention mechanism that combines a learned lightning indexer with top-k KV selection on top of MLA.",
+    "quote": "We introduce DSA, an efficient attention mechanism that substantially reduces computational complexity while preserving model performance in long-context scenarios.",
+    "url": "https://arxiv.org/abs/2512.02556",
+    "loc": "Abstract",
+    "ok": true
+   }
+  },
+  {
+   "mechanism": "Lightning indexer with fine-grained top-k token selection",
+   "status": "made-mainstream-here",
+   "earliest_known": "Query-aware top-k KV selection was proposed in Quest (Tang et al., 2024, https://arxiv.org/abs/2406.10774); trainable fine-grained token selection in Native Sparse Attention (2025, https://arxiv.org/abs/2502.11089)",
+   "evidence": {
+    "text": "DSA splits attention into a cheap indexer that scores all preceding tokens and a selection step that keeps only the highest-scoring KV entries.",
+    "quote": "The prototype of DSA primarily consists of two components: a lightning indexer and a fine-grained token selection mechanism.",
+    "url": "https://arxiv.org/html/2512.02556v1",
+    "loc": "Sec. 2.1",
+    "ok": true
+   }
+  }
+ ],
+ "adopted_by": [
+  {
+   "model": "GLM-5",
+   "mechanism": "DeepSeek Sparse Attention (DSA)",
+   "url": "https://huggingface.co/docs/transformers/main/en/model_doc/glm_moe_dsa",
+   "quote": "using DeepSeek Sparse Attention (DSA) for efficient 200K-token context handling",
+   "ok": true
+  },
+  {
+   "model": "GLM-5.2",
+   "mechanism": "DSA with cross-layer indexer reuse (IndexShare)",
+   "url": "https://huggingface.co/docs/transformers/main/en/model_doc/glm_moe_dsa",
+   "quote": "reuses the same indexer across every four sparse attention layers",
+   "ok": true
+  }
+ ],
+ "summary": "DeepSeek's 685B-parameter MoE that replaces dense MLA attention with DeepSeek Sparse Attention, cutting long-context cost while keeping V3.1 quality.",
+ "explanation": [
+  {
+   "text": "V3.2 keeps the V3.1-Terminus backbone unchanged and adds DSA by continued training rather than pretraining a new model.",
+   "quote": "DeepSeek-V3.2 uses exactly the same architecture as DeepSeek-V3.2-Exp.",
+   "url": "https://arxiv.org/html/2512.02556v1",
+   "loc": "Sec. 2.1",
+   "ok": true
+  },
+  {
+   "text": "A lightweight lightning indexer scores all preceding tokens and a selection step keeps only the best-scoring KV entries for the main attention.",
+   "quote": "The prototype of DSA primarily consists of two components: a lightning indexer and a fine-grained token selection mechanism.",
+   "url": "https://arxiv.org/html/2512.02556v1",
+   "loc": "Sec. 2.1",
+   "ok": true
+  },
+  {
+   "text": "DSA is instantiated in MLA's MQA mode, so each selected 512-dimensional latent vector is shared across all query heads.",
+   "quote": "where each latent vector (the key-value entry of MLA) will be shared across all query heads of the query token.",
+   "url": "https://arxiv.org/html/2512.02556v1",
+   "loc": "Sec. 2.1, 'Instantiate DSA Under MLA'",
+   "ok": true
+  },
+  {
+   "text": "The indexer is first fitted to the dense attention distribution in a short frozen warm-up, after which the whole model adapts to the sparse pattern.",
+   "quote": "We first use a short warm-up stage to initialize the lightning indexer.",
+   "url": "https://arxiv.org/html/2512.02556v1",
+   "loc": "Sec. 2.1.1",
+   "ok": true
+  },
+  {
+   "text": "The indexer is cheap because it uses few heads and can run in FP8, which is why the added selection step pays off at long context.",
+   "quote": "Given that the lightning indexer has a small number of heads and can be implemented in FP8, its computational efficiency is remarkable.",
+   "url": "https://arxiv.org/html/2512.02556v1",
+   "loc": "Sec. 2.1",
+   "ok": true
+  }
+ ],
+ "strengths": [
+  {
+   "text": "Long-context inference gets materially cheaper: core attention only touches the 2048 selected tokens per query, and measured end-to-end cost drops sharply with sequence position.",
+   "quote": "Combined with our optimized implementation, DSA achieves a significant end-to-end speedup in long-context scenarios.",
+   "url": "https://arxiv.org/html/2512.02556v1",
+   "loc": "Sec. 2.3",
+   "ok": true
+  },
+  {
+   "text": "The efficiency gain does not cost measurable quality: benchmarks and independent long-context evaluations show no substantial regression against V3.1-Terminus.",
+   "quote": "While DeepSeek V3.2 Exp significantly improves computational efficiency on long sequences, we do not observe substantial performance degradation compared with DeepSeek-V3.1-Terminus, on both short- and long-context tasks.",
+   "url": "https://arxiv.org/html/2512.02556v1",
+   "loc": "Sec. 2.2",
+   "ok": true
+  },
+  {
+   "text": "Adoption is cheap: DSA was added to an existing checkpoint by continued training, with attention as the only architectural change.",
+   "quote": "the only architectural modification of DeepSeek-V3.2 is the introduction of DeepSeek Sparse Attention (DSA) through continued training.",
+   "url": "https://arxiv.org/html/2512.02556v1",
+   "loc": "Sec. 2.1",
+   "ok": true
+  }
+ ],
+ "weaknesses": [
+  {
+   "text": "World knowledge is narrower than leading closed models because the model was trained with fewer total FLOPs.",
+   "origin": "paper-limitations",
+   "quote": "First, due to fewer total training FLOPs, the breadth of world knowledge in DeepSeek-V3.2 still lags behind that of leading proprietary models.",
+   "url": "https://arxiv.org/html/2512.02556v1",
+   "loc": "Sec. 5",
+   "ok": true
+  },
+  {
+   "text": "It is token-hungry: matching frontier output quality takes longer reasoning traces, which raises serving cost and latency.",
+   "origin": "paper-limitations",
+   "quote": "Second, token efficiency remains a challenge; DeepSeek-V3.2 typically requires longer generation trajectories (i.e., more tokens) to match the output quality of models like Gemini-3.0-Pro.",
+   "url": "https://arxiv.org/html/2512.02556v1",
+   "loc": "Sec. 5",
+   "ok": true
+  },
+  {
+   "text": "The context window is capped at 128K, so a sizeable share of long agentic test cases overflow it even with DSA.",
+   "origin": "paper-limitations",
+   "quote": "Since DeepSeek-V3.2 supports a maximum context length of only 128K, approximately 20%+ of the test cases exceed this limit.",
+   "url": "https://arxiv.org/html/2512.02556v1",
+   "loc": "Sec. 4.1",
+   "ok": true
+  }
+ ],
+ "links": {
+  "paper": "https://arxiv.org/abs/2512.02556",
+  "config": "https://huggingface.co/deepseek-ai/DeepSeek-V3.2/blob/main/config.json",
+  "code": "https://huggingface.co/deepseek-ai/DeepSeek-V3.2-Exp/tree/main/inference"
+ },
+ "unreachable": [],
+ "confidence_notes": "Parameter counts are not restated in the V3.2 report. Total 685B comes from the Hugging Face transformers doc ('685B-parameter ... backbone') and the safetensors metadata (685355329792 parameters); active 37B is inherited from the retained V3 backbone (V3 report Abstract). ctx is set to the effective 128K used for training and evaluation (131072), following the paper and the sibling DeepSeek-V3 entry; config.json max_position_embeddings is 163840 because of YaRN factor 40 from 4096. kv_heads 128 and head_dim 128 follow config.json and the DeepSeek-V3 entry, but note that MLA stores one 512-dim KV latent shared across heads (MQA mode) and that QK scores span 192 dims (128 nope + 64 rope). Pre-norm RMSNorm and SwiGLU are taken from the reference inference code (inference/model.py), not stated in the paper. The paper notes the lightning indexer itself still scales quadratically, so the O(Lk) claim covers the main attention only. Release date is the HF repo creation timestamp (2025-12-01); the arXiv paper is dated 2025-12-02."
+}

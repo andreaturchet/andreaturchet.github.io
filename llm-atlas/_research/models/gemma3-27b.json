@@ -1,0 +1,171 @@
+{
+  "id": "gemma3-27b",
+  "name": "Gemma 3 27B",
+  "org": "Google DeepMind",
+  "date": "2025-03-12",
+  "family": "dense",
+  "params": { "total": "27.4B", "active": null },
+  "arch": {
+    "d": 5376,
+    "vocab": 262208,
+    "ctx": 131072,
+    "n_layers": 62,
+    "norm": "rmsnorm; pre-norm and post-norm (normalization applied before and after each attention and FFN sub-block)",
+    "pos": "rope with two base frequencies: 1000000 on global layers and 10000 on local layers, plus linear RoPE scaling with factor 8 for the 32K-to-128K extension",
+    "act": "gelu (tanh approximation)",
+    "tied_embeddings": false,
+    "layer_pattern": "62 x [self-attention, FFN]; attention is 5 local sliding-window layers followed by 1 global layer (period 6, first layer local), giving 52 local and 10 global layers; dense FFN in every layer",
+    "attention": {
+      "type": "gqa",
+      "heads": 32,
+      "kv_heads": 16,
+      "head_dim": 128,
+      "window": 1024,
+      "notes": "QK-norm is applied to queries and keys, replacing Gemma 2's attention-logit soft-capping; only every sixth layer is global/full attention, the other 52 use a 1024-token sliding window; RoPE theta is 1e6 on global layers and 1e4 on local layers; query_pre_attn_scalar is 168 (hidden size divided by head count)"
+    },
+    "ffn": { "type": "dense", "hidden": 21504, "experts": 0, "active_experts": 0, "shared_experts": 0, "expert_hidden": 0, "router": "", "notes": "intermediate_size 21504 per layer; no MoE" },
+    "residual": "standard",
+    "other": "Frozen 417M SigLIP vision encoder (896x896 input, 27 layers, hidden 1152) that emits a fixed 256 image tokens per image, with an inference-time Pan & Scan cropping scheme; official int4 and FP8 quantization-aware checkpoints; pre-trained with knowledge distillation from a larger teacher; no attention or final-logit soft-capping"
+  },
+  "arch_sources": {
+    "d": { "url": "https://huggingface.co/unsloth/gemma-3-27b-it/raw/main/config.json", "loc": "text_config.hidden_size" },
+    "vocab": { "url": "https://huggingface.co/unsloth/gemma-3-27b-it/raw/main/config.json", "loc": "text_config.vocab_size" },
+    "ctx": { "url": "https://huggingface.co/unsloth/gemma-3-27b-it/raw/main/config.json", "loc": "text_config.max_position_embeddings" },
+    "n_layers": { "url": "https://huggingface.co/unsloth/gemma-3-27b-it/raw/main/config.json", "loc": "text_config.num_hidden_layers" },
+    "norm": { "url": "https://arxiv.org/html/2503.19786v1", "loc": "Sec. 2" },
+    "pos": { "url": "https://arxiv.org/html/2503.19786v1", "loc": "Sec. 2 (Long context) and Sec. 5.3; rope_scaling in config.json" },
+    "act": { "url": "https://huggingface.co/unsloth/gemma-3-27b-it/raw/main/config.json", "loc": "text_config.hidden_activation" },
+    "tied_embeddings": { "url": "https://huggingface.co/unsloth/gemma-3-27b-it/raw/main/config.json", "loc": "no tie_word_embeddings key (transformers default false)" },
+    "layer_pattern": { "url": "https://arxiv.org/html/2503.19786v1", "loc": "Sec. 2; sliding_window_pattern in config.json" },
+    "attention": { "url": "https://huggingface.co/unsloth/gemma-3-27b-it/raw/main/config.json", "loc": "text_config num_attention_heads / num_key_value_heads / head_dim / sliding_window" },
+    "ffn": { "url": "https://huggingface.co/unsloth/gemma-3-27b-it/raw/main/config.json", "loc": "text_config.intermediate_size" },
+    "params": { "url": "https://arxiv.org/html/2503.19786v1", "loc": "Table 1 (417M vision + 1,416M embedding + 25,600M non-embedding)" }
+  },
+  "novelty": [
+    {
+      "mechanism": "5:1 interleaved local/global attention with a 1024-token sliding window",
+      "status": "made-mainstream-here",
+      "earliest_known": "Sliding-window local attention: Longformer: The Long-Document Transformer (Beltagy et al., 2020), https://arxiv.org/abs/2004.05150. Layer-level local/global interleaving in an open LLM: Gemma 2 (2024) at a 1:1 ratio.",
+      "evidence": {
+        "text": "Gemma 3 alternates local sliding-window attention and global attention in a fixed pattern of five local layers per global layer, starting with a local layer, and argues this cuts KV-cache memory at long context.",
+        "quote": "We alternate between a local sliding window self-attention",
+        "url": "https://arxiv.org/html/2503.19786v1",
+        "loc": "Sec. 2"
+      }
+    },
+    {
+      "mechanism": "QK-norm in a large decoder-only model",
+      "status": "adopted",
+      "earliest_known": "Query-Key Normalization for Transformers (Henry et al., 2020), https://arxiv.org/abs/2010.04245; the Gemma 3 report attributes its use to Dehghani et al. (2023), Wortsman et al. (2023) and Chameleon (2024).",
+      "evidence": {
+        "text": "Gemma 3 drops the attention-logit soft-capping used in Gemma 2 and normalizes queries and keys instead, citing vision-transformer and Chameleon precedent.",
+        "quote": "we replace the soft-capping of Gemma 2 with QK-norm",
+        "url": "https://arxiv.org/html/2503.19786v1",
+        "loc": "Sec. 2"
+      }
+    },
+    {
+      "mechanism": "pre-norm plus post-norm (sandwich) RMSNorm",
+      "status": "adopted",
+      "earliest_known": "CogView: Mastering Text-to-Image Generation via Transformers (Ding et al., 2021), which proposed Sandwich-LN, https://arxiv.org/abs/2105.13290; Gemma 2 already used it before Gemma 3.",
+      "evidence": {
+        "text": "The model normalizes with RMSNorm both before and after its sub-blocks, a sandwich layout inherited from earlier work rather than introduced here.",
+        "quote": "with post-norm and pre-norm with RMSNorm",
+        "url": "https://arxiv.org/html/2503.19786v1",
+        "loc": "Sec. 2"
+      }
+    }
+  ],
+  "adopted_by": [
+    {
+      "model": "Llama 4 Scout / Maverick",
+      "mechanism": "interleaved local/global attention layers (an independent variant, called iRoPE by Meta, with NoPE global layers rather than a 1024-token window)",
+      "url": "https://ai.meta.com/blog/llama-4-multimodal-intelligence/",
+      "quote": "A key innovation in the Llama 4 architecture is the use of interleaved attention layers"
+    }
+  ],
+  "summary": "Dense 27B multimodal decoder whose 5:1 local-to-global attention pattern cuts KV-cache memory enough to reach 128K-token context.",
+  "explanation": [
+    {
+      "text": "The 27B model is a dense decoder-only transformer with 62 layers, a hidden size of 5376, and grouped-query attention with 32 query heads and 16 key/value heads of width 128.",
+      "quote": "We use a Grouped-Query Attention (GQA)",
+      "url": "https://arxiv.org/html/2503.19786v1",
+      "loc": "Sec. 2"
+    },
+    {
+      "text": "Attention follows a 5:1 pattern: five layers use a 1024-token sliding window and every sixth layer attends globally, with the first layer local, so 52 of 62 layers are local.",
+      "quote": "with a pattern of 5 local layers for every global layer, starting with a local layer as the first layer of the model.",
+      "url": "https://arxiv.org/html/2503.19786v1",
+      "loc": "Sec. 2"
+    },
+    {
+      "text": "Global layers use RoPE with base frequency 1M and local layers keep 10k; RoPE is then rescaled by a factor of 8 to stretch 32K pre-training sequences to 128K.",
+      "quote": "We increase RoPE base frequency from 10k to 1M on global self-attention layers, and keep the frequency of the local layers at 10k.",
+      "url": "https://arxiv.org/html/2503.19786v1",
+      "loc": "Sec. 2 (Long context) and Sec. 5.3"
+    },
+    {
+      "text": "Queries and keys are normalized (QK-norm) instead of soft-capping attention logits, and RMSNorm sits both before and after each sub-block.",
+      "quote": "we replace the soft-capping of Gemma 2 with QK-norm",
+      "url": "https://arxiv.org/html/2503.19786v1",
+      "loc": "Sec. 2"
+    },
+    {
+      "text": "A frozen SigLIP vision encoder converts each image into 256 soft tokens, and an optional inference-time Pan & Scan step handles non-square or high-resolution images.",
+      "quote": "We reduce the inference cost of image processing by condensing the vision embeddings into a fixed size of 256 vectors.",
+      "url": "https://arxiv.org/html/2503.19786v1",
+      "loc": "Sec. 1"
+    }
+  ],
+  "strengths": [
+    {
+      "text": "Replacing most global layers with local ones barely changes language-modelling quality: the paper's ablation finds 5:1 comparable to 1:1 in perplexity.",
+      "quote": "We observe minimal impact on perplexity when changing this ratio.",
+      "url": "https://arxiv.org/html/2503.19786v1",
+      "loc": "Sec. 5.2"
+    },
+    {
+      "text": "The main payoff is memory: at a 32k prefill, KV-cache overhead falls from about 60% of model memory with global-only attention to under 15% with sliding windows of 1024.",
+      "quote": "results in a memory overhead of 60%, while this is reduced to less than 15%",
+      "url": "https://arxiv.org/html/2503.19786v1",
+      "loc": "Sec. 5.2"
+    },
+    {
+      "text": "Efficiency did not cost benchmark standing: the instruction-tuned 27B scored 1338 Elo on Chatbot Arena, ahead of much larger open dense models.",
+      "quote": "Gemma 3 27B IT (1338) is among the top 10 best models",
+      "url": "https://arxiv.org/html/2503.19786v1",
+      "loc": "Sec. 4.1"
+    },
+    {
+      "text": "On the vision side, capping each image at 256 tokens keeps image inference cost fixed regardless of the input image size.",
+      "quote": "We reduce the inference cost of image processing by condensing the vision embeddings into a fixed size of 256 vectors.",
+      "url": "https://arxiv.org/html/2503.19786v1",
+      "loc": "Sec. 1"
+    }
+  ],
+  "weaknesses": [
+    {
+      "text": "Long-context ability is bounded and degrades past the trained window; the paper reports quality falling off once context is scaled beyond 128K.",
+      "origin": "paper-limitations",
+      "quote": "Our models generalize to 128K, but rapidly degrade as we continue to scale.",
+      "url": "https://arxiv.org/html/2503.19786v1",
+      "loc": "Sec. 5.3"
+    },
+    {
+      "text": "The vision encoder works at a fixed 896x896 resolution, so non-square and high-resolution inputs produce artifacts such as unreadable text or lost small objects unless the optional Pan & Scan step is enabled.",
+      "origin": "paper-limitations",
+      "quote": "This results in artifacts when processing non-square aspect ratios and high-resolution images, leading to unreadable text, or small objects disappearing.",
+      "url": "https://arxiv.org/html/2503.19786v1",
+      "loc": "Sec. 2.1"
+    }
+  ],
+  "links": {
+    "paper": "https://arxiv.org/abs/2503.19786",
+    "config": "https://huggingface.co/unsloth/gemma-3-27b-it/raw/main/config.json",
+    "code": "https://github.com/google-deepmind/gemma"
+  },
+  "unreachable": [
+    "https://huggingface.co/google/gemma-3-27b-pt/raw/main/config.json (HTTP 401, repository is gated)"
+  ],
+  "confidence_notes": "The official google/gemma-3-27b-pt config.json is gated, so all config-derived numbers (hidden size, layers, heads, head_dim, intermediate size, vocab size, rope settings) come from the public Unsloth mirror of the gemma-3-27b-it config; the 27B PT and IT checkpoints share the same architecture. The mirror adds an 'unsloth_fixed' flag but the architecture fields match the paper's description. Vocab size is a known inconsistency: config.json says 262208, Sec. 2.2 of the paper says '262k entries', and Table 1 says '256k entries' in the caption. Head counts, head_dim and intermediate size are not stated in the paper text and rest on the config only. tied_embeddings is false by transformers default (the config has no tie_word_embeddings key); the paper does not state tying explicitly. 'act' comes from hidden_activation=gelu_pytorch_tanh; the paper does not describe the FFN gating. The 5:1 claim is stated as 5 local per global with the first layer local; with 62 layers and period 6 this yields 10 global and 52 local layers by the config's sliding_window_pattern=6, which matches the paper's description but the exact counts are my arithmetic, not a quoted number. Llama 4 is listed as an adopter of interleaved local/global attention as a related, independent design (NoPE global layers, not a 1024-token window); no source shows direct borrowing from Gemma 3. I did not find an earlier paper proposing separate RoPE base frequencies per layer type (1M global / 10k local), so that detail may be novel, but I made no novelty claim for it."
+}

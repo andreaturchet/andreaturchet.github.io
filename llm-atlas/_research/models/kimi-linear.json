@@ -1,0 +1,182 @@
+{
+  "id": "kimi-linear",
+  "name": "Kimi Linear 48B-A3B",
+  "org": "Moonshot AI (Kimi Team)",
+  "date": "2025-10-30",
+  "family": "hybrid",
+  "params": { "total": "48B", "active": "3B" },
+  "arch": {
+    "d": 2304,
+    "vocab": 163840,
+    "ctx": 1048576,
+    "n_layers": 27,
+    "norm": "rmsnorm, pre-norm (RMSNorm before each token-mixing and MoE sublayer, Moonlight-style block)",
+    "pos": "mixed (no positional encoding in the 7 MLA layers; the KDA layers' data-dependent channel-wise decay supplies positional and recency information)",
+    "act": "swiglu (silu-gated MLP)",
+    "tied_embeddings": false,
+    "mtp_modules": 0,
+    "layer_pattern": "3 KDA + 1 full MLA repeated six times, then 2 KDA + 1 full MLA (MLA at layers 4, 8, 12, 16, 20, 24 and the final layer 27; 20 KDA + 7 MLA in total); first layer dense FFN, layers 2-27 MoE",
+    "attention": {
+      "type": "kda",
+      "heads": 32,
+      "head_dim": 128,
+      "window": 0,
+      "notes": "Kimi Delta Attention: delta-rule update with a per-channel diagonal forget gate (rank = head dim, low-rank projection), short depthwise convolution (kernel 4) on q/k/v, L2-normalised q/k, sigmoid beta, head-wise RMSNorm and a low-rank sigmoid output gate; recurrent state is 128x128 per head, independent of sequence length"
+    },
+    "secondary_mixer": {
+      "type": "mla",
+      "heads": 32,
+      "notes": "Full Multi-head Latent Attention every fourth layer with NoPE (mla_use_nope true); qk_nope_head_dim 128, v_head_dim 128, kv_lora_rank 512, no q LoRA; absence of RoPE lets these layers run as pure MQA at inference"
+    },
+    "ffn": {
+      "type": "moe",
+      "hidden": 9216,
+      "experts": 256,
+      "active_experts": 8,
+      "shared_experts": 1,
+      "expert_hidden": 1024,
+      "router": "sigmoid",
+      "notes": "First layer is a dense FFN (intermediate size 9216); all later layers use 256 routed experts of width 1024 plus 1 shared expert, top-8 routing with grouped top-k and renormalisation, routed scaling factor 2.446"
+    },
+    "residual": "standard",
+    "other": "Hybrid inter-layer design: only the 7 MLA layers keep a growing KV cache, which is where the up-to-75% cache reduction comes from; KDA state is fixed-size, so position information and recency bias are delegated entirely to the linear layers"
+  },
+  "arch_sources": {
+    "d": { "url": "https://huggingface.co/moonshotai/Kimi-Linear-48B-A3B-Instruct/raw/main/config.json", "loc": "hidden_size" },
+    "vocab": { "url": "https://huggingface.co/moonshotai/Kimi-Linear-48B-A3B-Instruct/raw/main/config.json", "loc": "vocab_size" },
+    "ctx": { "url": "https://huggingface.co/moonshotai/Kimi-Linear-48B-A3B-Instruct/raw/main/config.json", "loc": "model_max_length" },
+    "n_layers": { "url": "https://huggingface.co/moonshotai/Kimi-Linear-48B-A3B-Instruct/raw/main/config.json", "loc": "num_hidden_layers" },
+    "norm": { "url": "https://arxiv.org/html/2510.26692v2", "loc": "Figure 3 and Sec. 4" },
+    "pos": { "url": "https://arxiv.org/html/2510.26692v2", "loc": "Sec. 4, No Position Encoding (NoPE) for MLA Layers" },
+    "act": { "url": "https://huggingface.co/moonshotai/Kimi-Linear-48B-A3B-Instruct/raw/main/config.json", "loc": "hidden_act" },
+    "tied_embeddings": { "url": "https://huggingface.co/moonshotai/Kimi-Linear-48B-A3B-Instruct/raw/main/config.json", "loc": "tie_word_embeddings" },
+    "mtp_modules": { "url": "https://huggingface.co/moonshotai/Kimi-Linear-48B-A3B-Instruct/raw/main/config.json", "loc": "num_nextn_predict_layers" },
+    "layer_pattern": { "url": "https://huggingface.co/moonshotai/Kimi-Linear-48B-A3B-Instruct/raw/main/config.json", "loc": "linear_attn_config.full_attn_layers and kda_layers" },
+    "attention": { "url": "https://arxiv.org/html/2510.26692v2", "loc": "Sec. 4, Neural Parameterization" },
+    "attention.head_dim": { "url": "https://huggingface.co/moonshotai/Kimi-Linear-48B-A3B-Instruct/raw/main/config.json", "loc": "linear_attn_config.head_dim" },
+    "secondary_mixer": { "url": "https://huggingface.co/moonshotai/Kimi-Linear-48B-A3B-Instruct/raw/main/config.json", "loc": "kv_lora_rank, qk_nope_head_dim, v_head_dim, mla_use_nope" },
+    "ffn": { "url": "https://huggingface.co/moonshotai/Kimi-Linear-48B-A3B-Instruct/raw/main/config.json", "loc": "num_experts, num_experts_per_token, moe_intermediate_size, num_shared_experts, moe_router_activation_func" },
+    "residual": { "url": "https://arxiv.org/html/2510.26692v2", "loc": "Sec. 4 (backbone follows Moonlight)" },
+    "other": { "url": "https://arxiv.org/html/2510.26692v2", "loc": "Sec. 4 and Sec. 6.3" }
+  },
+  "novelty": [
+    {
+      "mechanism": "Kimi Delta Attention (channel-wise gating inside the delta rule)",
+      "status": "introduced-here",
+      "earliest_known": "Gated DeltaNet: Improving Mamba2 with Delta Rule (2024), https://arxiv.org/abs/2412.06464; channel-wise diagonal gates go back to Gated Linear Attention (2023), https://arxiv.org/abs/2312.06635",
+      "evidence": {
+        "text": "The paper presents KDA as Gated DeltaNet plus per-channel decay: GDN uses one scalar forget gate per head, while KDA gives every feature dimension its own forgetting rate.",
+        "quote": "Standard GDN, however, employs a per-head scalar decay and lacks this per-dimensional diversity, which motivates us to propose KDA with a learnable channel-wise gate.",
+        "url": "https://arxiv.org/html/2510.26692v2",
+        "loc": "Sec. 6.1"
+      }
+    },
+    {
+      "mechanism": "3:1 inter-layer hybrid of linear attention with full attention",
+      "status": "adopted",
+      "earliest_known": "Jamba: A Hybrid Transformer-Mamba Language Model (2024), https://arxiv.org/abs/2403.19887; MiniMax-01: Scaling Foundation Models with Lightning Attention (2025), https://arxiv.org/abs/2501.08313",
+      "evidence": {
+        "text": "Inter-layer hybrids predate this paper. Kimi Linear adopts the design, ablates the KDA-to-MLA ratio (0:1 up to 15:1) and reports that 3:1 gives the best quality-throughput trade-off while beating the full-attention baseline.",
+        "quote": "Kimi Linear interleaves KDA with periodic full attention layers in a uniform 3:1 ratio.",
+        "url": "https://arxiv.org/html/2510.26692v2",
+        "loc": "Sec. 1, Introduction"
+      }
+    },
+    {
+      "mechanism": "NoPE for the global attention layers, with position carried by the linear layers",
+      "status": "adopted",
+      "earliest_known": "The Impact of Positional Encoding on Length Generalization in Transformers (2023), https://arxiv.org/abs/2305.19466; hybrid NoPE full-attention layers in SWAN-GPT (2025), https://arxiv.org/abs/2504.08719",
+      "evidence": {
+        "text": "All full MLA layers are trained without positional encoding; the KDA decay is treated as the position-aware operator, which also removes RoPE frequency retuning for long-context extension.",
+        "quote": "In Kimi Linear, we apply NoPE to all full attention (MLA) layers.",
+        "url": "https://arxiv.org/html/2510.26692v2",
+        "loc": "Sec. 4, No Position Encoding (NoPE) for MLA Layers"
+      }
+    }
+  ],
+  "adopted_by": [
+    {
+      "model": "Kimi K3",
+      "mechanism": "Kimi Delta Attention as the linear-attention backbone at 2.8T total parameters",
+      "url": "https://arxiv.org/abs/2607.24653",
+      "quote": "Kimi K3 is built on Kimi Delta Attention and Attention Residuals, which improve information flow across sequence length and model depth."
+    }
+  ],
+  "summary": "A 48B-parameter MoE that alternates channel-gated Kimi Delta Attention layers with NoPE MLA layers at 3:1, matching full attention with a much smaller KV cache.",
+  "explanation": [
+    {
+      "text": "KDA keeps the delta-rule memory update but replaces GDN's per-head scalar decay with a diagonal, per-channel forget gate, so individual feature dimensions decay at their own rates.",
+      "quote": "each feature dimension maintains an independent forgetting rate",
+      "url": "https://arxiv.org/html/2510.26692v2",
+      "loc": "Sec. 1, Introduction"
+    },
+    {
+      "text": "Twenty KDA layers are interleaved with seven full MLA layers in a repeating 3:1 pattern, and only those seven layers need a growing KV cache.",
+      "quote": "Kimi Linear interleaves KDA with periodic full attention layers in a uniform 3:1 ratio.",
+      "url": "https://arxiv.org/html/2510.26692v2",
+      "loc": "Sec. 1, Introduction"
+    },
+    {
+      "text": "The MLA layers use no positional encoding at all, leaving positional and recency information to the KDA recurrence.",
+      "quote": "KDA is thus established as the primary position-aware operator",
+      "url": "https://arxiv.org/html/2510.26692v2",
+      "loc": "Sec. 4, No Position Encoding (NoPE) for MLA Layers"
+    },
+    {
+      "text": "Every layer after the first uses the same Moonlight-style sparse FFN: 8 of 256 routed experts are active per token, together with one shared expert.",
+      "quote": "Each model activates 8 out of 256 experts, including one shared expert",
+      "url": "https://arxiv.org/html/2510.26692v2",
+      "loc": "Sec. 5.4, Kimi Linear and baselines settings"
+    }
+  ],
+  "strengths": [
+    {
+      "text": "At an identical 1.4T-token pretraining recipe it beats both the full-attention MLA baseline and the GDN hybrid on short-context benchmarks, not just on efficiency metrics.",
+      "quote": "Kimi Linear consistently outperforms both MLA and GDN-H on short-context pretrain evaluations.",
+      "url": "https://arxiv.org/html/2510.26692v2",
+      "loc": "Table 3 caption"
+    },
+    {
+      "text": "Because only 7 of 27 layers hold a KV cache, long-sequence generation needs up to 75% less cache memory, which frees memory for larger batches.",
+      "quote": "This hybrid structure reduces memory and KV-cache usage by up to 75% during long-sequence generation",
+      "url": "https://arxiv.org/html/2510.26692v2",
+      "loc": "Sec. 1, Introduction"
+    },
+    {
+      "text": "Chunkwise prefill keeps KDA close to the cheaper GDN hybrid while decoding at 1M tokens is about six times faster than full attention.",
+      "quote": "For decoding at 1M context length, Kimi Linear is 6 × faster than full attention.",
+      "url": "https://arxiv.org/html/2510.26692v2",
+      "loc": "Sec. 5.6, Prefilling & Decoding speed"
+    }
+  ],
+  "weaknesses": [
+    {
+      "text": "A single delta-rule transition with a diagonal gate has limited state-tracking expressivity; a later analysis shows KDA needs extended parameter ranges (gates in [-1,1], beta in [0,2]) before one layer can represent 2D rotations.",
+      "origin": "later-work",
+      "quote": "their linear updates with a low-rank correction constrain their expressivity",
+      "url": "https://arxiv.org/abs/2609.24797",
+      "loc": "Abstract"
+    },
+    {
+      "text": "The recurrent state complicates serving: prefix reuse requires storing state checkpoints next to the full-attention KV cache, and keeping them uncompressed raises memory pressure and causes repeated prefill.",
+      "origin": "later-work",
+      "quote": "prefix reuse requires state checkpoints alongside full-attention KV, while storing state checkpoints in full increases memory pressure, leading to more evictions and repeated prefill",
+      "url": "https://arxiv.org/abs/2608.30386",
+      "loc": "Abstract"
+    },
+    {
+      "text": "KDA kernels are tuned for GPU tiles; a later TPU co-design paper reports that directly porting GDN/KDA style layers leaves half of each 256-wide matrix tile padded.",
+      "origin": "later-work",
+      "quote": "direct ports leave half of each matrix tile padded",
+      "url": "https://arxiv.org/abs/2611.06828",
+      "loc": "Abstract"
+    }
+  ],
+  "links": {
+    "paper": "https://arxiv.org/abs/2510.26692",
+    "config": "https://huggingface.co/moonshotai/Kimi-Linear-48B-A3B-Instruct/raw/main/config.json",
+    "code": "https://github.com/MoonshotAI/Kimi-Linear"
+  },
+  "unreachable": [],
+  "confidence_notes": "Architecture numbers come from the released Instruct config.json; the paper gives the 48B/3B split and the 3:1 ratio but not hidden size or layer count. The pre-norm placement and SwiGLU FFN are inferred from the Moonlight backbone the paper says it follows and from Figure 3; the config confirms silu. The KDA 'kv_heads' value is copied from num_attention_heads because the config declares no separate KV head count for the linear layers. Web search was unavailable, so later-work items and the Kimi K3 adoption were found through the arXiv API and Semantic Scholar and read on their arXiv abstract pages. No Limitations section exists in the Kimi Linear paper, so all three weaknesses come from later work."
+}

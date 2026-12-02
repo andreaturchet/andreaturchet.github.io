@@ -1,0 +1,233 @@
+{
+ "id": "mamba",
+ "name": "Mamba-2.8B",
+ "org": "Carnegie Mellon University / Princeton University (Albert Gu, Tri Dao)",
+ "date": "2023-12-01",
+ "family": "recurrent",
+ "params": {
+  "total": "2.8B",
+  "active": null
+ },
+ "arch": {
+  "d": 2560,
+  "vocab": 50280,
+  "ctx": 2048,
+  "n_layers": 64,
+  "norm": "rmsnorm, pre-norm (the HF config sets rms_norm=true; the paper describes an optional LayerNorm inside the block)",
+  "pos": "none",
+  "act": "silu",
+  "tied_embeddings": true,
+  "mtp_modules": 0,
+  "layer_pattern": "64 x [RMSNorm -> Mamba block: in_proj to 2 x 5120, causal conv1d (kernel 4) + SiLU, selective SSM (state size 16) + SiLU gate, out_proj -> residual]; no separate FFN; final RMSNorm",
+  "attention": {
+   "type": "other",
+   "heads": 0,
+   "kv_heads": 0,
+   "head_dim": 0,
+   "window": 0,
+   "notes": "No attention at all. The token mixer is a selective state space model (S6): per-channel diagonal A, input-dependent B, C and Delta, Delta produced by a rank-160 projection followed by softplus, state size N=16, depthwise causal convolution of kernel 4 before the scan."
+  },
+  "ffn": {
+   "type": "dense",
+   "hidden": 5120,
+   "experts": 0,
+   "active_experts": 0,
+   "shared_experts": 0,
+   "expert_hidden": 0,
+   "notes": "There is no separate FFN block. The block expands the width by 2x (d_inner = 5120) and that gated branch plays the role of the MLP; the paper merges the mixer and MLP into one homogeneous block."
+  },
+  "residual": "standard",
+  "other": "Recurrent model with a constant-size state instead of a KV cache. No positional embeddings; order is carried by the recurrence. Rank-160 low-rank Delta projection, real-valued diagonal A initialized as S4D-Real, dt initialized to Uniform([0.001, 0.1]) under softplus."
+ },
+ "arch_sources": {
+  "d": {
+   "url": "https://huggingface.co/state-spaces/mamba-2.8b-hf/raw/main/config.json",
+   "loc": "hidden_size"
+  },
+  "vocab": {
+   "url": "https://huggingface.co/state-spaces/mamba-2.8b-hf/raw/main/config.json",
+   "loc": "vocab_size"
+  },
+  "ctx": {
+   "url": "https://arxiv.org/html/2312.00752v2",
+   "loc": "Sec. 4.2.2, note under Table 1"
+  },
+  "n_layers": {
+   "url": "https://huggingface.co/state-spaces/mamba-2.8b-hf/raw/main/config.json",
+   "loc": "n_layer / num_hidden_layers"
+  },
+  "norm": {
+   "url": "https://huggingface.co/state-spaces/mamba-2.8b-hf/raw/main/config.json",
+   "loc": "rms_norm, layer_norm_epsilon"
+  },
+  "act": {
+   "url": "https://huggingface.co/state-spaces/mamba-2.8b-hf/raw/main/config.json",
+   "loc": "hidden_act"
+  },
+  "tied_embeddings": {
+   "url": "https://huggingface.co/state-spaces/mamba-2.8b-hf/raw/main/model.safetensors.index.json",
+   "loc": "weight_map (no lm_head.weight; total matches embeddings shared with the output projection)"
+  },
+  "ffn": {
+   "url": "https://huggingface.co/state-spaces/mamba-2.8b-hf/raw/main/config.json",
+   "loc": "intermediate_size, expand"
+  },
+  "layer_pattern": {
+   "url": "https://arxiv.org/html/2312.00752v2",
+   "loc": "Sec. 3.4"
+  },
+  "attention": {
+   "url": "https://arxiv.org/html/2312.00752v2",
+   "loc": "Sec. 3.2, Algorithms 1-2"
+  },
+  "residual": {
+   "url": "https://arxiv.org/html/2312.00752v2",
+   "loc": "Sec. 3.4"
+  },
+  "other": {
+   "url": "https://arxiv.org/html/2312.00752v2",
+   "loc": "Sec. 3.6 (Initialization, Parameterization of Delta)"
+  }
+ },
+ "novelty": [
+  {
+   "mechanism": "Selective (input-dependent) SSM parameters",
+   "status": "introduced-here",
+   "earliest_known": "Liquid Time-Constant Networks (Hasani et al., 2020, arXiv:2006.04439) modulate an ODE time constant with the input; gated RNNs (LSTM 1997, GRU 2014) already made recurrence input-dependent",
+   "evidence": {
+    "text": "Mamba makes the SSM parameters B, C and Delta functions of the current token, so the recurrence can selectively keep or drop information; the paper argues prior structured SSMs were all linear time-invariant.",
+    "quote": "First, simply letting the SSM parameters be functions of the input addresses their weakness with discrete modalities",
+    "url": "https://arxiv.org/abs/2312.00752",
+    "loc": "Abstract",
+    "ok": true
+   }
+  },
+  {
+   "mechanism": "Hardware-aware fused selective scan",
+   "status": "introduced-here",
+   "earliest_known": "Parallel scan for SSMs was used by S5 (Smith et al., 2022, arXiv:2208.04933); the parallel prefix-scan algorithm itself goes back to Blelloch (1990)",
+   "evidence": {
+    "text": "Because time-varying parameters break the convolution trick, Mamba trains with a fused parallel scan that keeps the expanded state in SRAM and recomputes it in the backward pass.",
+    "quote": "directly from slow HBM to fast SRAM, perform the discretization and recurrence in SRAM",
+    "url": "https://arxiv.org/html/2312.00752v2",
+    "loc": "Sec. 3.3",
+    "ok": true
+   }
+  },
+  {
+   "mechanism": "Homogeneous block merging token mixer and MLP",
+   "status": "made-mainstream-here",
+   "earliest_known": "Gated Attention Unit (Hua et al., 2022, arXiv:2202.10447) combined attention and MLP into one gated layer; H3 (Dao et al., 2023) supplied the gated SSM block",
+   "evidence": {
+    "text": "Instead of alternating an SSM block with an MLP block, Mamba stacks one block type that contains both, taking the idea from the gated attention unit.",
+    "quote": "We simplify this architecture by combining these two components into one, which is stacked homogenously",
+    "url": "https://arxiv.org/html/2312.00752v2",
+    "loc": "Sec. 3.4",
+    "ok": true
+   }
+  }
+ ],
+ "adopted_by": [
+  {
+   "model": "Jamba (AI21 Labs)",
+   "mechanism": "Mamba selective SSM blocks as the non-attention layer in a hybrid stack",
+   "url": "https://arxiv.org/abs/2403.19887",
+   "quote": "Jamba interleaves blocks of Transformer and Mamba layers, enjoying the benefits of both model families.",
+   "ok": true
+  },
+  {
+   "model": "Mamba-2 / SSD (Dao & Gu)",
+   "mechanism": "Selective SSM layer, refined into the state space duality framework",
+   "url": "https://arxiv.org/abs/2405.21060",
+   "quote": "a refinement of Mamba's selective SSM that is 2-8X faster",
+   "ok": true
+  }
+ ],
+ "summary": "A recurrent selective state space model that replaces attention and MLP with one input-dependent SSM block, giving linear-time sequence modeling competitive with Transformers.",
+ "explanation": [
+  {
+   "text": "Each layer is one Mamba block: it projects the input to twice the model width, convolves it locally, and runs a selective scan before projecting back.",
+   "quote": "We simplify this architecture by combining these two components into one, which is stacked homogenously",
+   "url": "https://arxiv.org/html/2312.00752v2",
+   "loc": "Sec. 3.4",
+   "ok": true
+  },
+  {
+   "text": "Delta, B and C are computed from the current token, so the state transition is time-varying and the model can drop or keep information by content.",
+   "quote": "First, simply letting the SSM parameters be functions of the input addresses their weakness with discrete modalities",
+   "url": "https://arxiv.org/abs/2312.00752",
+   "loc": "Abstract",
+   "ok": true
+  },
+  {
+   "text": "Input-dependent parameters rule out the fast convolution form that fixed SSMs train with, so Mamba uses a fused parallel scan that keeps the expanded state out of GPU main memory and recomputes it in the backward pass.",
+   "quote": "To avoid the sequential recurrence, we observe that despite not being linear it can still be parallelized with a work-efficient parallel scan algorithm",
+   "url": "https://arxiv.org/html/2312.00752v2",
+   "loc": "Sec. 3.3",
+   "ok": true
+  },
+  {
+   "text": "The 2.8B checkpoint is 64 identical blocks, width 2560, vocabulary 50280, trained at 2048 tokens, with no attention and no separate MLP.",
+   "quote": "without attention or even MLP blocks",
+   "url": "https://arxiv.org/abs/2312.00752",
+   "loc": "Abstract",
+   "ok": true
+  }
+ ],
+ "strengths": [
+  {
+   "text": "Constant per-step inference cost: the recurrent state does not grow with context, so there is no KV cache to store or read.",
+   "quote": "unrolling the model autoregressively during inference requires only constant time per step since it does not require a cache of previous elements",
+   "url": "https://arxiv.org/html/2312.00752v2",
+   "loc": "Sec. 1",
+   "ok": true
+  },
+  {
+   "text": "At 2.8B it beats same-size Transformers on every zero-shot task reported and matches models twice its size.",
+   "quote": "For each model size, Mamba is best-in-class on every single evaluation result, and generally matches baselines at twice the model size.",
+   "url": "https://arxiv.org/html/2312.00752v2",
+   "loc": "Table 1 caption",
+   "ok": true
+  },
+  {
+   "text": "Quality keeps improving with context length, with results reported up to 1M tokens.",
+   "quote": "Mamba is able to make use of longer context even up to extremely long sequences of length 1M",
+   "url": "https://arxiv.org/html/2312.00752v2",
+   "loc": "Sec. 4.3.2",
+   "ok": true
+  }
+ ],
+ "weaknesses": [
+  {
+   "text": "Evaluated only up to small model sizes, below the 7B+ scale of the strongest open models of the time.",
+   "origin": "paper-limitations",
+   "quote": "Our empirical evaluation is limited to small model sizes, below the threshold of most strong open source LLMs",
+   "url": "https://arxiv.org/html/2312.00752v2",
+   "loc": "Sec. 5 (Scaling)",
+   "ok": true
+  },
+  {
+   "text": "Selection helps on discrete data but can hurt on continuous modalities where time-invariant SSMs do better.",
+   "origin": "paper-limitations",
+   "quote": "but this conversely can impede their performance on data that LTI SSMs excel on",
+   "url": "https://arxiv.org/html/2312.00752v2",
+   "loc": "Sec. 5 (No Free Lunch)",
+   "ok": true
+  },
+  {
+   "text": "Later work found a large gap to Transformers on copying and retrieving information from context, which the fixed-size state cannot hold exactly.",
+   "origin": "later-work",
+   "quote": "transformer models dramatically outperform state space models at copying and retrieving information from context",
+   "url": "https://arxiv.org/abs/2402.01032",
+   "loc": "Abstract",
+   "ok": true
+  }
+ ],
+ "links": {
+  "paper": "https://arxiv.org/abs/2312.00752",
+  "config": "https://huggingface.co/state-spaces/mamba-2.8b-hf/blob/main/config.json",
+  "code": "https://github.com/state-spaces/mamba"
+ },
+ "unreachable": [],
+ "confidence_notes": "Architecture numbers come from the HF config.json (hidden_size 2560, 64 layers, vocab 50280, expand 2, state 16, dt rank 160) and match the 2,768,345,600 parameters reported by the HF API. The paper's own Table 4 stops at 1.3B, so the 2.8B shape is taken from the checkpoint config, not a table. Context length 2048 is from Sec. 4.2.2. Positional encoding: neither the paper nor the config declares one; I inferred 'none' from the absence of any position parameters and from the architecture being purely recurrent. Tied embeddings are inferred from the safetensors index lacking lm_head.weight and from the parameter count matching shared embeddings. Date: paper v1 2023-12-01; the weights repo state-spaces/mamba-2.8b was created 2023-12-03. The ffn field is a lossy label: Mamba has no separate FFN, so 'hidden' reports the 5120-wide expanded branch."
+}

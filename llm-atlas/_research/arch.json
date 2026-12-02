@@ -1,0 +1,3710 @@
+{
+ "transformer": {
+  "name": "Transformer (big)",
+  "org": "Google Brain",
+  "date": "2017-06-12",
+  "family": "encdec",
+  "params": {
+   "total": "213M",
+   "active": null
+  },
+  "arch": {
+   "d": 1024,
+   "vocab": 37000,
+   "ctx": null,
+   "ctxLabel": "No fixed context:\n*sinusoidal* positions",
+   "norm": "layernorm",
+   "normPlacement": "post",
+   "pos": "sinusoidal",
+   "posLabel": "Sinusoidal positions\nadded to embeddings",
+   "act": "relu",
+   "tied": true,
+   "mtp": 0,
+   "layers": [
+    {
+     "n": 6,
+     "mix": "self",
+     "ffn": "dense"
+    }
+   ],
+   "mixers": {
+    "self": {
+     "type": "mha",
+     "heads": 16,
+     "kvHeads": 16,
+     "headDim": 64,
+     "label": "Masked multi-head attention"
+    }
+   },
+   "ffn": {
+    "dense": {
+     "hidden": 4096,
+     "act": "relu"
+    }
+   },
+   "encoder": {
+    "layers": 6,
+    "label": "encoder output → cross-attention",
+    "short": "encoder → cross-attention",
+    "input": "Source tokens + positions",
+    "blurb": "Bidirectional self-attention over the source sentence; its output is read by every decoder layer through cross-attention."
+   },
+   "finalNorm": false,
+   "viewNote": "The left stack encodes the source sentence. Each of the six decoder blocks reads that memory between masked self-attention and its feed-forward network. The token animation isolates decoder self-attention."
+  },
+  "flag": {
+   "kind": "introduced",
+   "what": "Attention-only sequence model: multi-head self-attention replaces recurrence and convolution entirely.",
+   "adoptedBy": [
+    "gpt2-xl",
+    "llama",
+    "deepseek-v3"
+   ]
+  }
+ },
+ "gpt2-xl": {
+  "name": "GPT-2 XL",
+  "org": "OpenAI",
+  "date": "2019-11-05",
+  "family": "dense",
+  "params": {
+   "total": "1.5B",
+   "active": null
+  },
+  "arch": {
+   "d": 1600,
+   "vocab": 50257,
+   "ctx": 1024,
+   "norm": "layernorm",
+   "normPlacement": "pre",
+   "pos": "learned-absolute",
+   "posLabel": "Learned absolute\nposition embeddings",
+   "act": "gelu",
+   "tied": true,
+   "mtp": 0,
+   "layers": [
+    {
+     "n": 48,
+     "mix": "attn",
+     "ffn": "dense"
+    }
+   ],
+   "mixers": {
+    "attn": {
+     "type": "mha",
+     "heads": 25,
+     "kvHeads": 25,
+     "headDim": 64,
+     "label": "Masked multi-head attention"
+    }
+   },
+   "ffn": {
+    "dense": {
+     "hidden": 6400,
+     "act": "gelu"
+    }
+   }
+  },
+  "flag": {
+   "kind": "mainstream",
+   "what": "The decoder-only template: pre-norm blocks, learned positions and byte-level BPE, scaled up and evaluated zero-shot.",
+   "adoptedBy": [
+    "gpt3",
+    "llama"
+   ]
+  }
+ },
+ "gpt3": {
+  "name": "GPT-3 175B",
+  "org": "OpenAI",
+  "date": "2020-05-28",
+  "family": "dense",
+  "params": {
+   "total": "175B",
+   "active": null
+  },
+  "arch": {
+   "d": 12288,
+   "vocab": 50257,
+   "ctx": 2048,
+   "norm": "layernorm",
+   "normPlacement": "pre",
+   "pos": "learned-absolute",
+   "posLabel": "Learned absolute\nposition embeddings",
+   "act": "gelu",
+   "tied": null,
+   "mtp": 0,
+   "layers": [
+    {
+     "repeat": 48,
+     "unit": [
+      {
+       "n": 1,
+       "mix": "dense",
+       "ffn": "dense"
+      },
+      {
+       "n": 1,
+       "mix": "banded",
+       "ffn": "dense"
+      }
+     ]
+    }
+   ],
+   "mixers": {
+    "dense": {
+     "type": "mha",
+     "heads": 96,
+     "kvHeads": 96,
+     "headDim": 128,
+     "label": "Dense attention",
+     "short": "Dense",
+     "tag": "Dense"
+    },
+    "banded": {
+     "type": "swa",
+     "heads": 96,
+     "kvHeads": 96,
+     "headDim": 128,
+     "label": "Locally banded sparse attention",
+     "short": "Banded attention",
+     "note": "The paper does not report the band width",
+     "tag": "Banded"
+    }
+   },
+   "ffn": {
+    "dense": {
+     "hidden": 49152,
+     "act": "gelu"
+    }
+   },
+   "viewNote": "The GPT-3 paper specifies alternating dense and locally banded attention. The diagram starts with a dense layer for illustration. The paper gives no band width, so the token animation omits reads and cache rods for the banded rows."
+  },
+  "flag": {
+   "kind": "mainstream",
+   "what": "Few-shot in-context learning: at 175B parameters a plain decoder learns new tasks from examples in the prompt, with no weight updates.",
+   "adoptedBy": [
+    "llama"
+   ]
+  }
+ },
+ "llama": {
+  "name": "LLaMA 65B",
+  "org": "Meta",
+  "date": "2023-02-27",
+  "family": "dense",
+  "params": {
+   "total": "65B",
+   "active": null
+  },
+  "arch": {
+   "d": 8192,
+   "vocab": 32000,
+   "ctx": 2048,
+   "norm": "rmsnorm",
+   "normPlacement": "pre",
+   "pos": "rope",
+   "posLabel": "Rotary position\nembeddings (RoPE)",
+   "act": "swiglu",
+   "tied": false,
+   "mtp": 0,
+   "layers": [
+    {
+     "n": 80,
+     "mix": "attn",
+     "ffn": "dense"
+    }
+   ],
+   "mixers": {
+    "attn": {
+     "type": "mha",
+     "heads": 64,
+     "kvHeads": 64,
+     "headDim": 128
+    }
+   },
+   "ffn": {
+    "dense": {
+     "hidden": 22016,
+     "act": "swiglu"
+    }
+   }
+  },
+  "flag": {
+   "kind": "mainstream",
+   "what": "The open recipe almost every later model starts from: pre-norm RMSNorm, SwiGLU feed-forward and RoPE, trained only on public data.",
+   "adoptedBy": [
+    "mistral-7b",
+    "llama3-8b",
+    "qwen3-235b"
+   ]
+  }
+ },
+ "mistral-7b": {
+  "name": "Mistral 7B",
+  "org": "Mistral AI",
+  "date": "2023-10-10",
+  "family": "dense",
+  "params": {
+   "total": "7.2B",
+   "active": null
+  },
+  "arch": {
+   "d": 4096,
+   "vocab": 32000,
+   "ctx": 32768,
+   "norm": "rmsnorm",
+   "normPlacement": "pre",
+   "pos": "rope",
+   "posLabel": "RoPE",
+   "act": "swiglu",
+   "tied": false,
+   "mtp": 0,
+   "layers": [
+    {
+     "n": 32,
+     "mix": "swa",
+     "ffn": "dense"
+    }
+   ],
+   "mixers": {
+    "swa": {
+     "type": "swa",
+     "heads": 32,
+     "kvHeads": 8,
+     "headDim": 128,
+     "window": 4096
+    }
+   },
+   "ffn": {
+    "dense": {
+     "hidden": 14336,
+     "act": "swiglu"
+    }
+   },
+   "callouts": [
+    {
+     "text": "Rolling buffer cache:\nposition *i* stored at *i mod 4096*",
+     "target": "mixer"
+    }
+   ],
+   "ctxLabel": "Context of *8K* in the paper,\n*32K* in the released config"
+  },
+  "flag": {
+   "kind": "mainstream",
+   "what": "Sliding-window attention with a rolling-buffer KV cache in a small open model: the cache stops growing at 4,096 tokens.",
+   "adoptedBy": [
+    "gemma3-27b",
+    "gpt-oss-120b"
+   ]
+  }
+ },
+ "mamba": {
+  "name": "Mamba 2.8B",
+  "org": "CMU · Princeton",
+  "date": "2023-12-01",
+  "family": "recurrent",
+  "params": {
+   "total": "2.8B",
+   "active": null
+  },
+  "arch": {
+   "d": 2560,
+   "vocab": 50280,
+   "ctx": 2048,
+   "ctxLabel": "Trained on *2,048*-token\nsequences; no hard limit",
+   "norm": "rmsnorm",
+   "normPlacement": "pre",
+   "pos": "none",
+   "posLabel": "No positions:\nthe recurrence carries order",
+   "act": "silu",
+   "tied": true,
+   "mtp": 0,
+   "layers": [
+    {
+     "n": 64,
+     "mix": "ssm",
+     "ffn": "none"
+    }
+   ],
+   "mixers": {
+    "ssm": {
+     "type": "mamba",
+     "stateDim": 16,
+     "expand": 2
+    }
+   },
+   "ffn": {}
+  },
+  "flag": {
+   "kind": "introduced",
+   "what": "Selective state spaces: SSM parameters computed from each token, so a recurrent model can choose what to remember, with a hardware-aware parallel scan.",
+   "adoptedBy": [
+    "jamba",
+    "nemotron3-super"
+   ]
+  }
+ },
+ "mixtral": {
+  "name": "Mixtral 8x7B",
+  "org": "Mistral AI",
+  "date": "2023-12-11",
+  "family": "moe",
+  "params": {
+   "total": "47B",
+   "active": "13B"
+  },
+  "arch": {
+   "d": 4096,
+   "vocab": 32000,
+   "ctx": 32768,
+   "norm": "rmsnorm",
+   "normPlacement": "pre",
+   "pos": "rope",
+   "posLabel": "RoPE",
+   "act": "swiglu",
+   "tied": false,
+   "mtp": 0,
+   "layers": [
+    {
+     "n": 32,
+     "mix": "attn",
+     "ffn": "moe"
+    }
+   ],
+   "mixers": {
+    "attn": {
+     "type": "gqa",
+     "heads": 32,
+     "kvHeads": 8,
+     "headDim": 128
+    }
+   },
+   "ffn": {
+    "moe": {
+     "experts": 8,
+     "active": 2,
+     "shared": 0,
+     "expertHidden": 14336,
+     "act": "swiglu",
+     "router": "softmax"
+    }
+   }
+  },
+  "flag": {
+   "kind": "mainstream",
+   "what": "Sparse mixture of experts in an open-weight model: every feed-forward becomes 8 experts, 2 per token.",
+   "adoptedBy": [
+    "deepseek-v2",
+    "qwen3-235b"
+   ]
+  }
+ },
+ "jamba": {
+  "name": "Jamba",
+  "org": "AI21 Labs",
+  "date": "2024-03-28",
+  "family": "hybrid",
+  "params": {
+   "total": "52B",
+   "active": "12B"
+  },
+  "arch": {
+   "d": 4096,
+   "vocab": 65536,
+   "ctx": 262144,
+   "norm": "rmsnorm",
+   "normPlacement": "pre",
+   "pos": "none",
+   "posLabel": "No positional encoding:\nMamba layers carry order",
+   "act": "swiglu",
+   "tied": false,
+   "mtp": 0,
+   "layers": [
+    {
+     "repeat": 4,
+     "unit": [
+      {
+       "n": 1,
+       "mix": "m",
+       "ffn": "dense"
+      },
+      {
+       "n": 1,
+       "mix": "m",
+       "ffn": "moe"
+      },
+      {
+       "n": 1,
+       "mix": "m",
+       "ffn": "dense"
+      },
+      {
+       "n": 1,
+       "mix": "m",
+       "ffn": "moe"
+      },
+      {
+       "n": 1,
+       "mix": "a",
+       "ffn": "dense"
+      },
+      {
+       "n": 1,
+       "mix": "m",
+       "ffn": "moe"
+      },
+      {
+       "n": 1,
+       "mix": "m",
+       "ffn": "dense"
+      },
+      {
+       "n": 1,
+       "mix": "m",
+       "ffn": "moe"
+      }
+     ]
+    }
+   ],
+   "mixers": {
+    "m": {
+     "type": "mamba",
+     "stateDim": 16,
+     "expand": 2,
+     "short": "Mamba"
+    },
+    "a": {
+     "type": "gqa",
+     "heads": 32,
+     "kvHeads": 8,
+     "headDim": 128,
+     "pos": "NoPE",
+     "short": "Attention"
+    }
+   },
+   "ffn": {
+    "dense": {
+     "hidden": 14336,
+     "act": "swiglu"
+    },
+    "moe": {
+     "experts": 16,
+     "active": 2,
+     "shared": 0,
+     "expertHidden": 14336,
+     "act": "swiglu",
+     "router": "softmax"
+    }
+   }
+  },
+  "flag": {
+   "kind": "mainstream",
+   "what": "The first production-grade attention–Mamba hybrid: one attention layer per seven Mamba layers, with MoE. A 256K-token context needs a 4 GB KV cache, where Mixtral needs 32 GB.",
+   "adoptedBy": [
+    "nemotron3-super"
+   ]
+  }
+ },
+ "llama3-8b": {
+  "name": "Llama 3 8B",
+  "org": "Meta",
+  "date": "2024-04-18",
+  "family": "dense",
+  "params": {
+   "total": "8B",
+   "active": null
+  },
+  "arch": {
+   "d": 4096,
+   "vocab": 128256,
+   "ctx": 8192,
+   "norm": "rmsnorm",
+   "normPlacement": "pre",
+   "pos": "rope",
+   "posLabel": "RoPE with base\nfrequency *500,000*",
+   "act": "swiglu",
+   "tied": false,
+   "mtp": 0,
+   "layers": [
+    {
+     "n": 32,
+     "mix": "attn",
+     "ffn": "dense"
+    }
+   ],
+   "mixers": {
+    "attn": {
+     "type": "gqa",
+     "heads": 32,
+     "kvHeads": 8,
+     "headDim": 128
+    }
+   },
+   "ffn": {
+    "dense": {
+     "hidden": 14336,
+     "act": "swiglu"
+    }
+   }
+  },
+  "flag": null
+ },
+ "deepseek-v2": {
+  "name": "DeepSeek-V2",
+  "org": "DeepSeek",
+  "date": "2024-05-07",
+  "family": "moe",
+  "params": {
+   "total": "236B",
+   "active": "21B"
+  },
+  "arch": {
+   "d": 5120,
+   "vocab": 102400,
+   "ctx": 131072,
+   "norm": "rmsnorm",
+   "normPlacement": "pre",
+   "pos": "decoupled-rope",
+   "posLabel": "Decoupled RoPE on a\n*64*-dim key slice",
+   "act": "swiglu",
+   "tied": false,
+   "mtp": 0,
+   "layers": [
+    {
+     "n": 1,
+     "mix": "mla",
+     "ffn": "dense"
+    },
+    {
+     "n": 59,
+     "mix": "mla",
+     "ffn": "moe"
+    }
+   ],
+   "mixers": {
+    "mla": {
+     "type": "mla",
+     "heads": 128,
+     "latent": 512,
+     "ropeDim": 64,
+     "qLatent": 1536,
+     "vHeadDim": 128,
+     "kvNorm": "rmsnorm"
+    }
+   },
+   "ffn": {
+    "dense": {
+     "hidden": 12288,
+     "act": "swiglu"
+    },
+    "moe": {
+     "experts": 160,
+     "active": 6,
+     "shared": 2,
+     "expertHidden": 1536,
+     "act": "swiglu",
+     "router": "softmax"
+    }
+   }
+  },
+  "flag": {
+   "kind": "introduced",
+   "what": "Multi-head latent attention: keys and values compressed into one 512-dim latent per token, with a decoupled RoPE key. The paper reports a 93.3% smaller KV cache.",
+   "adoptedBy": [
+    "deepseek-v3",
+    "kimi-k2",
+    "kimi-linear",
+    "glm-5.2"
+   ]
+  }
+ },
+ "olmo2-7b": {
+  "name": "OLMo 2 7B",
+  "org": "Ai2",
+  "date": "2024-11-26",
+  "family": "dense",
+  "params": {
+   "total": "7.3B",
+   "active": null
+  },
+  "arch": {
+   "d": 4096,
+   "vocab": 100352,
+   "ctx": 4096,
+   "norm": "rmsnorm",
+   "normPlacement": "reordered",
+   "pos": "rope",
+   "posLabel": "RoPE",
+   "act": "swiglu",
+   "tied": false,
+   "mtp": 0,
+   "layers": [
+    {
+     "n": 32,
+     "mix": "attn",
+     "ffn": "dense"
+    }
+   ],
+   "mixers": {
+    "attn": {
+     "type": "mha",
+     "heads": 32,
+     "kvHeads": 32,
+     "headDim": 128,
+     "qkNorm": "full-projection"
+    }
+   },
+   "ffn": {
+    "dense": {
+     "hidden": 11008,
+     "act": "swiglu"
+    }
+   },
+   "callouts": [
+    {
+     "text": "Norm *after* each sub-layer,\ninside the residual, + QK-Norm",
+     "target": "mixer"
+    }
+   ]
+  },
+  "flag": null,
+  "links": {
+   "implementation": "https://github.com/huggingface/transformers/blob/main/src/transformers/models/olmo2/modeling_olmo2.py#L195"
+  }
+ },
+ "deepseek-v3": {
+  "name": "DeepSeek-V3",
+  "org": "DeepSeek",
+  "date": "2024-12-27",
+  "family": "moe",
+  "params": {
+   "total": "671B",
+   "active": "37B"
+  },
+  "arch": {
+   "d": 7168,
+   "vocab": 129280,
+   "ctx": 131072,
+   "norm": "rmsnorm",
+   "normPlacement": "pre",
+   "pos": "decoupled-rope",
+   "posLabel": "Decoupled RoPE on a\n*64*-dim key slice",
+   "act": "swiglu",
+   "tied": false,
+   "mtp": 1,
+   "layers": [
+    {
+     "n": 3,
+     "mix": "mla",
+     "ffn": "dense"
+    },
+    {
+     "n": 58,
+     "mix": "mla",
+     "ffn": "moe"
+    }
+   ],
+   "mixers": {
+    "mla": {
+     "type": "mla",
+     "heads": 128,
+     "latent": 512,
+     "ropeDim": 64,
+     "qLatent": 1536,
+     "vHeadDim": 128,
+     "kvNorm": "rmsnorm"
+    }
+   },
+   "ffn": {
+    "dense": {
+     "hidden": 18432,
+     "act": "swiglu"
+    },
+    "moe": {
+     "experts": 256,
+     "active": 8,
+     "shared": 1,
+     "expertHidden": 2048,
+     "act": "swiglu",
+     "router": "sigmoid",
+     "note": "Auxiliary-loss-free balancing: a per-expert bias steers routing"
+    }
+   }
+  },
+  "flag": {
+   "kind": "mainstream",
+   "what": "Auxiliary-loss-free load balancing and multi-token prediction at 671B, trained in FP8. DeepSeek-R1 reuses this exact architecture.",
+   "adoptedBy": [
+    "kimi-k2",
+    "glm-5.2",
+    "deepseek-v3.2"
+   ]
+  }
+ },
+ "minimax-01": {
+  "name": "MiniMax-Text-01",
+  "org": "MiniMax",
+  "date": "2025-01-14",
+  "family": "hybrid",
+  "params": {
+   "total": "456B",
+   "active": "45.9B"
+  },
+  "arch": {
+   "d": 6144,
+   "vocab": 200064,
+   "ctx": 1000000,
+   "ctxLabel": "Trained to *1M* tokens,\ntested to *4M*",
+   "norm": "rmsnorm",
+   "normPlacement": "post",
+   "pos": "partial-rope",
+   "posLabel": "RoPE on half the head\n(softmax layers only)",
+   "act": "swiglu",
+   "tied": false,
+   "mtp": 0,
+   "layers": [
+    {
+     "repeat": 10,
+     "unit": [
+      {
+       "n": 7,
+       "mix": "lin",
+       "ffn": "moe"
+      },
+      {
+       "n": 1,
+       "mix": "soft",
+       "ffn": "moe"
+      }
+     ]
+    }
+   ],
+   "mixers": {
+    "lin": {
+     "type": "lightning",
+     "heads": 64,
+     "headDim": 128,
+     "short": "Lightning attention"
+    },
+    "soft": {
+     "type": "gqa",
+     "heads": 64,
+     "kvHeads": 8,
+     "headDim": 128,
+     "pos": "partial RoPE",
+     "label": "Softmax attention (every 8th layer)",
+     "short": "Softmax attention"
+    }
+   },
+   "ffn": {
+    "moe": {
+     "experts": 32,
+     "active": 2,
+     "shared": 0,
+     "expertHidden": 9216,
+     "act": "swiglu",
+     "router": "softmax"
+    }
+   },
+   "callouts": [
+    {
+     "text": "*DeepNorm* post-norm:\nafter the residual add",
+     "target": "frame"
+    }
+   ]
+  },
+  "flag": {
+   "kind": "mainstream",
+   "what": "Linear (lightning) attention at 456B scale, with one softmax-attention layer every eight.",
+   "adoptedBy": []
+  }
+ },
+ "gemma3-27b": {
+  "name": "Gemma 3 27B",
+  "org": "Google DeepMind",
+  "date": "2025-03-12",
+  "family": "dense",
+  "params": {
+   "total": "27B",
+   "active": null
+  },
+  "arch": {
+   "d": 5376,
+   "vocab": 262208,
+   "ctx": 131072,
+   "norm": "rmsnorm",
+   "normPlacement": "sandwich",
+   "pos": "rope",
+   "posLabel": "RoPE: base *10K* local,\n*1M* global",
+   "act": "geglu",
+   "tied": true,
+   "mtp": 0,
+   "layers": [
+    {
+     "repeat": 10,
+     "unit": [
+      {
+       "n": 5,
+       "mix": "local",
+       "ffn": "dense"
+      },
+      {
+       "n": 1,
+       "mix": "global",
+       "ffn": "dense"
+      }
+     ]
+    },
+    {
+     "n": 2,
+     "mix": "local",
+     "ffn": "dense"
+    }
+   ],
+   "mixers": {
+    "local": {
+     "type": "swa",
+     "heads": 32,
+     "kvHeads": 16,
+     "headDim": 128,
+     "window": 1024,
+     "qkNorm": true,
+     "label": "Local sliding-window attention",
+     "short": "Sliding window",
+     "tag": "Local"
+    },
+    "global": {
+     "type": "gqa",
+     "heads": 32,
+     "kvHeads": 16,
+     "headDim": 128,
+     "qkNorm": true,
+     "label": "Global attention",
+     "short": "Global attention",
+     "tag": "Global"
+    }
+   },
+   "ffn": {
+    "dense": {
+     "hidden": 21504,
+     "act": "geglu"
+    }
+   },
+   "viewNote": "The scene follows the text decoder, including its local and global attention layers. Images reach this decoder through a separate vision encoder."
+  },
+  "flag": {
+   "kind": "mainstream",
+   "what": "Five local sliding-window layers for every global one (window 1,024): long context with a small KV cache.",
+   "adoptedBy": [
+    "gemma4-31b"
+   ]
+  }
+ },
+ "qwen3-235b": {
+  "name": "Qwen3 235B-A22B",
+  "org": "Alibaba Qwen",
+  "date": "2025-04-29",
+  "family": "moe",
+  "params": {
+   "total": "235B",
+   "active": "22B"
+  },
+  "arch": {
+   "d": 4096,
+   "vocab": 151936,
+   "ctx": 131072,
+   "ctxLabel": "Context of *32K*,\n*128K* with YaRN",
+   "norm": "rmsnorm",
+   "normPlacement": "pre",
+   "pos": "rope",
+   "posLabel": "RoPE, base *1M*",
+   "act": "swiglu",
+   "tied": false,
+   "mtp": 0,
+   "layers": [
+    {
+     "n": 94,
+     "mix": "attn",
+     "ffn": "moe"
+    }
+   ],
+   "mixers": {
+    "attn": {
+     "type": "gqa",
+     "heads": 64,
+     "kvHeads": 4,
+     "headDim": 128,
+     "qkNorm": true
+    }
+   },
+   "ffn": {
+    "moe": {
+     "experts": 128,
+     "active": 8,
+     "shared": 0,
+     "expertHidden": 1536,
+     "act": "swiglu",
+     "router": "softmax"
+    }
+   }
+  },
+  "flag": null
+ },
+ "kimi-k2": {
+  "name": "Kimi K2",
+  "org": "Moonshot AI",
+  "date": "2025-07-11",
+  "family": "moe",
+  "params": {
+   "total": "1.04T",
+   "active": "32B"
+  },
+  "arch": {
+   "d": 7168,
+   "vocab": 163840,
+   "ctx": 131072,
+   "norm": "rmsnorm",
+   "normPlacement": "pre",
+   "pos": "decoupled-rope",
+   "posLabel": "Decoupled RoPE on a\n*64*-dim key slice",
+   "act": "swiglu",
+   "tied": false,
+   "mtp": 0,
+   "layers": [
+    {
+     "n": 1,
+     "mix": "mla",
+     "ffn": "dense"
+    },
+    {
+     "n": 60,
+     "mix": "mla",
+     "ffn": "moe"
+    }
+   ],
+   "mixers": {
+    "mla": {
+     "type": "mla",
+     "heads": 64,
+     "latent": 512,
+     "ropeDim": 64,
+     "qLatent": 1536,
+     "vHeadDim": 128
+    }
+   },
+   "ffn": {
+    "dense": {
+     "hidden": 18432,
+     "act": "swiglu"
+    },
+    "moe": {
+     "experts": 384,
+     "active": 8,
+     "shared": 1,
+     "expertHidden": 2048,
+     "act": "swiglu",
+     "router": "sigmoid"
+    }
+   }
+  },
+  "flag": {
+   "kind": "mainstream",
+   "what": "Ultra-sparse MoE at a trillion parameters (384 experts, 8 active), kept stable by the MuonClip optimizer.",
+   "adoptedBy": [
+    "kimi-k3"
+   ]
+  }
+ },
+ "deepseek-v3.2": {
+  "name": "DeepSeek-V3.2",
+  "org": "DeepSeek",
+  "date": "2025-12-01",
+  "family": "moe",
+  "params": {
+   "total": "685B",
+   "active": "37B"
+  },
+  "arch": {
+   "d": 7168,
+   "vocab": 129280,
+   "ctx": 131072,
+   "norm": "rmsnorm",
+   "normPlacement": "pre",
+   "pos": "decoupled-rope",
+   "posLabel": "Decoupled RoPE on a\n*64*-dim key slice",
+   "act": "swiglu",
+   "tied": false,
+   "mtp": 1,
+   "layers": [
+    {
+     "n": 3,
+     "mix": "dsa",
+     "ffn": "dense"
+    },
+    {
+     "n": 58,
+     "mix": "dsa",
+     "ffn": "moe"
+    }
+   ],
+   "mixers": {
+    "dsa": {
+     "type": "dsa",
+     "heads": 128,
+     "latent": 512,
+     "ropeDim": 64,
+     "qLatent": 1536,
+     "vHeadDim": 128,
+     "topk": 2048,
+     "note": "Lightning indexer: 64 heads in FP8 with its own small key cache",
+     "kvNorm": "rmsnorm"
+    }
+   },
+   "ffn": {
+    "dense": {
+     "hidden": 18432,
+     "act": "swiglu"
+    },
+    "moe": {
+     "experts": 256,
+     "active": 8,
+     "shared": 1,
+     "expertHidden": 2048,
+     "act": "swiglu",
+     "router": "sigmoid"
+    }
+   }
+  },
+  "flag": {
+   "kind": "introduced",
+   "what": "DeepSeek Sparse Attention: a cheap lightning indexer picks the top 2,048 earlier tokens for each query, so long-context attention no longer reads everything.",
+   "adoptedBy": [
+    "glm-5.2"
+   ]
+  }
+ },
+ "gpt-oss-120b": {
+  "name": "gpt-oss-120b",
+  "org": "OpenAI",
+  "date": "2025-08-05",
+  "family": "moe",
+  "params": {
+   "total": "117B",
+   "active": "5.1B"
+  },
+  "arch": {
+   "d": 2880,
+   "vocab": 201088,
+   "ctx": 131072,
+   "norm": "rmsnorm",
+   "normPlacement": "pre",
+   "pos": "rope",
+   "posLabel": "RoPE extended\nwith YaRN",
+   "act": "swiglu",
+   "tied": false,
+   "mtp": 0,
+   "layers": [
+    {
+     "repeat": 18,
+     "unit": [
+      {
+       "n": 1,
+       "mix": "swa",
+       "ffn": "moe"
+      },
+      {
+       "n": 1,
+       "mix": "full",
+       "ffn": "moe"
+      }
+     ]
+    }
+   ],
+   "mixers": {
+    "swa": {
+     "type": "swa",
+     "heads": 64,
+     "kvHeads": 8,
+     "headDim": 64,
+     "window": 128,
+     "sink": true,
+     "label": "Sliding-window attention (128 tokens)",
+     "short": "Sliding window",
+     "tag": "SWA"
+    },
+    "full": {
+     "type": "gqa",
+     "heads": 64,
+     "kvHeads": 8,
+     "headDim": 64,
+     "sink": true,
+     "label": "Full attention",
+     "short": "Full attention",
+     "tag": "Full"
+    }
+   },
+   "ffn": {
+    "moe": {
+     "experts": 128,
+     "active": 4,
+     "shared": 0,
+     "expertHidden": 2880,
+     "act": "swiglu",
+     "router": "softmax",
+     "note": "Expert weights ship in MXFP4, about 4.25 bits per parameter"
+    }
+   }
+  },
+  "flag": {
+   "kind": "mainstream",
+   "what": "Expert weights released natively in 4-bit MXFP4, with learned attention sinks and alternating 128-token windows, in OpenAI's first open-weight model since GPT-2.",
+   "adoptedBy": []
+  }
+ },
+ "kimi-linear": {
+  "name": "Kimi Linear 48B-A3B",
+  "org": "Moonshot AI",
+  "date": "2025-10-30",
+  "family": "hybrid",
+  "params": {
+   "total": "48B",
+   "active": "3B"
+  },
+  "arch": {
+   "d": 2304,
+   "vocab": 163840,
+   "ctx": 1048576,
+   "norm": "rmsnorm",
+   "normPlacement": "pre",
+   "pos": "nope",
+   "posLabel": "NoPE in MLA layers:\nKDA carries position",
+   "act": "swiglu",
+   "tied": false,
+   "mtp": 0,
+   "layers": [
+    {
+     "n": 1,
+     "mix": "kda",
+     "ffn": "dense"
+    },
+    {
+     "n": 2,
+     "mix": "kda",
+     "ffn": "moe"
+    },
+    {
+     "n": 1,
+     "mix": "mla",
+     "ffn": "moe"
+    },
+    {
+     "repeat": 5,
+     "unit": [
+      {
+       "n": 3,
+       "mix": "kda",
+       "ffn": "moe"
+      },
+      {
+       "n": 1,
+       "mix": "mla",
+       "ffn": "moe"
+      }
+     ]
+    },
+    {
+     "n": 2,
+     "mix": "kda",
+     "ffn": "moe"
+    },
+    {
+     "n": 1,
+     "mix": "mla",
+     "ffn": "moe"
+    }
+   ],
+   "mixers": {
+    "kda": {
+     "type": "kda",
+     "qkHeads": 32,
+     "vHeads": 32,
+     "headDim": 128,
+     "short": "Kimi Delta Attention"
+    },
+    "mla": {
+     "type": "mla",
+     "heads": 32,
+     "latent": 512,
+     "ropeDim": 0,
+     "qLatent": null,
+     "vHeadDim": 128,
+     "pos": "NoPE",
+     "label": "MLA with NoPE (every 4th layer)",
+     "short": "MLA (NoPE)"
+    }
+   },
+   "ffn": {
+    "dense": {
+     "hidden": 9216,
+     "act": "swiglu"
+    },
+    "moe": {
+     "experts": 256,
+     "active": 8,
+     "shared": 1,
+     "expertHidden": 1024,
+     "act": "swiglu",
+     "router": "sigmoid"
+    }
+   }
+  },
+  "flag": {
+   "kind": "introduced",
+   "what": "Kimi Delta Attention: a delta-rule linear attention whose forget gate has one value per channel. In a 3:1 hybrid with MLA it is reported to beat full attention while cutting the KV cache by up to 75%.",
+   "adoptedBy": [
+    "kimi-k3"
+   ]
+  }
+ },
+ "longcat-flash-lite": {
+  "name": "LongCat-Flash-Lite",
+  "org": "Meituan",
+  "date": "2026-01-29",
+  "family": "moe",
+  "params": {
+   "total": "68.5B",
+   "active": "~3B"
+  },
+  "arch": {
+   "d": 3072,
+   "vocab": 131072,
+   "ctx": 262144,
+   "norm": "rmsnorm",
+   "normPlacement": "pre",
+   "pos": "decoupled-rope",
+   "posLabel": "Decoupled RoPE on a\n*64*-dim key slice",
+   "act": "swiglu",
+   "tied": false,
+   "mtp": 0,
+   "layersNote": "14 shortcut layers, each with 2 MLA + 2 dense FFN and one MoE on a shortcut path (drawn as 28 blocks)",
+   "embedLabel": "Token + n-gram embeddings",
+   "embedInfo": "Each token's embedding is summed with entries from 12 hashed n-gram tables (orders 2–4): extra capacity that costs a lookup, not compute.",
+   "layers": [
+    {
+     "repeat": 14,
+     "unit": [
+      {
+       "n": 1,
+       "mix": "mla",
+       "ffn": "dense",
+       "shortcut": "start"
+      },
+      {
+       "n": 1,
+       "mix": "mla",
+       "ffn": "dense",
+       "shortcut": "merge"
+      }
+     ]
+    }
+   ],
+   "mixers": {
+    "mla": {
+     "type": "mla",
+     "heads": 32,
+     "latent": 512,
+     "ropeDim": 64,
+     "qLatent": 1536,
+     "vHeadDim": 128
+    }
+   },
+   "ffn": {
+    "dense": {
+     "hidden": 6144,
+     "act": "swiglu"
+    },
+    "moe": {
+     "experts": 256,
+     "identity": 128,
+     "active": 12,
+     "shared": 0,
+     "expertHidden": 1024,
+     "act": "swiglu",
+     "router": "softmax",
+     "label": "Shortcut MoE with identity experts",
+     "note": "Picking an identity expert skips compute, so cost per token varies",
+     "placement": "shortcut"
+    }
+   },
+   "callouts": [
+    {
+     "text": "*12* hashed n-gram tables\n(orders 2–4) added\nto each embedding",
+     "target": "embed"
+    }
+   ],
+   "viewNote": "Each pair of rows is one shortcut layer. Both rows run a dense FFN. A side branch chooses 12 of 384 candidates, including 128 identity experts, and rejoins after the second FFN."
+  },
+  "flag": {
+   "kind": "mainstream",
+   "what": "One of the first released models to put capacity into hashed n-gram embedding tables instead of more experts, two weeks after DeepSeek's Engram paper proposed lookup memory as a new axis of sparsity.",
+   "adoptedBy": [
+    "qwen3.8-flash-next",
+    "deepseek-v4.1-flash"
+   ],
+   "extraSource": {
+    "title": "Conditional Memory via Scalable Lookup: A New Axis of Sparsity for Large Language Models (2026)",
+    "url": "https://arxiv.org/abs/2601.07372",
+    "loc": "arXiv, submitted 12 Jan 2026",
+    "type": "later-work"
+   }
+  },
+  "links": {
+   "implementation": "https://github.com/huggingface/transformers/blob/main/src/transformers/models/longcat_flash/modeling_longcat_flash.py"
+  }
+ },
+ "nemotron3-super": {
+  "name": "Nemotron 3 Super",
+  "org": "NVIDIA",
+  "date": "2026-03-11",
+  "family": "hybrid",
+  "params": {
+   "total": "120.6B",
+   "active": "12.7B"
+  },
+  "arch": {
+   "d": 4096,
+   "vocab": 131072,
+   "ctx": 1048576,
+   "norm": "rmsnorm",
+   "normPlacement": "pre",
+   "pos": "nope",
+   "posLabel": "No positional\nembeddings (NoPE)",
+   "act": "relu2",
+   "tied": false,
+   "mtp": 1,
+   "layersNote": "88 layers: 40 Mamba-2, 8 attention and 40 MoE. The 48 drawn blocks group each mixer with the MoE immediately following it, where present.",
+   "layers": [
+    {
+     "n": 3,
+     "mix": "m",
+     "ffn": "moe"
+    },
+    {
+     "n": 1,
+     "mix": "m",
+     "ffn": "none"
+    },
+    {
+     "n": 1,
+     "mix": "a",
+     "ffn": "moe"
+    },
+    {
+     "n": 3,
+     "mix": "m",
+     "ffn": "moe"
+    },
+    {
+     "n": 1,
+     "mix": "m",
+     "ffn": "none"
+    },
+    {
+     "n": 1,
+     "mix": "a",
+     "ffn": "moe"
+    },
+    {
+     "n": 3,
+     "mix": "m",
+     "ffn": "moe"
+    },
+    {
+     "n": 1,
+     "mix": "m",
+     "ffn": "none"
+    },
+    {
+     "n": 1,
+     "mix": "a",
+     "ffn": "moe"
+    },
+    {
+     "n": 4,
+     "mix": "m",
+     "ffn": "moe"
+    },
+    {
+     "n": 1,
+     "mix": "m",
+     "ffn": "none"
+    },
+    {
+     "n": 1,
+     "mix": "a",
+     "ffn": "moe"
+    },
+    {
+     "n": 4,
+     "mix": "m",
+     "ffn": "moe"
+    },
+    {
+     "n": 1,
+     "mix": "m",
+     "ffn": "none"
+    },
+    {
+     "n": 1,
+     "mix": "a",
+     "ffn": "moe"
+    },
+    {
+     "n": 4,
+     "mix": "m",
+     "ffn": "moe"
+    },
+    {
+     "n": 1,
+     "mix": "m",
+     "ffn": "none"
+    },
+    {
+     "n": 1,
+     "mix": "a",
+     "ffn": "moe"
+    },
+    {
+     "n": 4,
+     "mix": "m",
+     "ffn": "moe"
+    },
+    {
+     "n": 1,
+     "mix": "m",
+     "ffn": "none"
+    },
+    {
+     "n": 1,
+     "mix": "a",
+     "ffn": "moe"
+    },
+    {
+     "n": 3,
+     "mix": "m",
+     "ffn": "moe"
+    },
+    {
+     "n": 1,
+     "mix": "m",
+     "ffn": "none"
+    },
+    {
+     "n": 1,
+     "mix": "a",
+     "ffn": "moe"
+    },
+    {
+     "n": 4,
+     "mix": "m",
+     "ffn": "moe"
+    }
+   ],
+   "mixers": {
+    "m": {
+     "type": "mamba2",
+     "heads": 128,
+     "stateDim": 128,
+     "expand": 2,
+     "short": "Mamba-2"
+    },
+    "a": {
+     "type": "gqa",
+     "heads": 32,
+     "kvHeads": 2,
+     "headDim": 128,
+     "pos": "NoPE",
+     "label": "Attention anchor (8 of 88 layers)",
+     "short": "Attention"
+    }
+   },
+   "ffn": {
+    "moe": {
+     "experts": 512,
+     "active": 22,
+     "shared": 1,
+     "expertHidden": 2688,
+     "latent": 1024,
+     "act": "relu2",
+     "router": "sigmoid",
+     "label": "LatentMoE"
+    }
+   },
+   "separateFfnLayers": true,
+   "viewNote": "One drawn block groups a mixer and its following expert layer when present. The block selector gives the original 1-based layer numbers from the 88-layer configuration.",
+   "mtpNote": "One shared drafting module containing an attention layer and a LatentMoE layer."
+  },
+  "flag": {
+   "kind": "mainstream",
+   "what": "LatentMoE: routed experts read and write a 1,024-dim latent space, so 512 experts with 22 active stay cheap, inside a Mamba-2 stack with only 8 attention layers.",
+   "adoptedBy": []
+  }
+ },
+ "ouro": {
+  "name": "Ouro 2.6B",
+  "org": "ByteDance Seed",
+  "date": "2025-10-29",
+  "family": "looped",
+  "params": {
+   "total": "2.6B",
+   "active": null
+  },
+  "arch": {
+   "d": 2048,
+   "vocab": 49152,
+   "ctx": 65536,
+   "norm": "rmsnorm",
+   "normPlacement": "sandwich",
+   "pos": "rope",
+   "posLabel": "RoPE",
+   "act": "swiglu",
+   "tied": false,
+   "mtp": 0,
+   "layers": [
+    {
+     "n": 48,
+     "mix": "attn",
+     "ffn": "dense"
+    }
+   ],
+   "mixers": {
+    "attn": {
+     "type": "mha",
+     "heads": 16,
+     "kvHeads": 16,
+     "headDim": 128
+    }
+   },
+   "ffn": {
+    "dense": {
+     "hidden": 5632,
+     "act": "swiglu"
+    }
+   },
+   "loop": {
+    "passes": 4,
+    "exitGate": true,
+    "note": "An exit gate after every pass can stop early on easy tokens"
+   },
+   "viewNote": "The 48 blocks share weights across four passes. Each block normalises the input and output of both sublayers. The token grid shows one pass."
+  },
+  "flag": {
+   "kind": "mainstream",
+   "what": "Looped depth as a pre-training axis: one 48-layer stack applied four times, with a learned exit gate. The paper reports its 1.4B and 2.6B models matching 4B and 8B standard transformers on most benchmarks.",
+   "adoptedBy": []
+  },
+  "links": {
+   "implementation": "https://huggingface.co/ByteDance/Ouro-2.6B-Thinking/blob/main/modeling_ouro.py"
+  }
+ },
+ "xlstm-7b": {
+  "name": "xLSTM 7B",
+  "org": "NXAI",
+  "date": "2025-03-17",
+  "family": "recurrent",
+  "params": {
+   "total": "6.9B",
+   "active": null
+  },
+  "arch": {
+   "d": 4096,
+   "vocab": 50304,
+   "ctx": 8192,
+   "ctxLabel": "Trained on *8K* tokens;\nno hard limit",
+   "norm": "rmsnorm",
+   "normPlacement": "pre",
+   "pos": "none",
+   "posLabel": "No positions:\nthe recurrence carries order",
+   "act": "swiglu",
+   "tied": false,
+   "mtp": 0,
+   "layers": [
+    {
+     "n": 32,
+     "mix": "m",
+     "ffn": "dense"
+    }
+   ],
+   "mixers": {
+    "m": {
+     "type": "mlstm",
+     "heads": 8,
+     "headDim": 512,
+     "qkHeadDim": 256,
+     "note": "Each head keeps a 256 × 512 memory matrix, a 256-value normaliser and a scalar stabiliser."
+    }
+   },
+   "ffn": {
+    "dense": {
+     "hidden": 10944,
+     "act": "swiglu"
+    }
+   }
+  },
+  "flag": null
+ },
+ "deepseek-v4": {
+  "name": "DeepSeek-V4-Pro",
+  "org": "DeepSeek",
+  "date": "2026-04-26",
+  "family": "moe",
+  "params": {
+   "total": "1.6T",
+   "active": "49B"
+  },
+  "arch": {
+   "d": 7168,
+   "vocab": 129280,
+   "ctx": 1048576,
+   "norm": "rmsnorm",
+   "normPlacement": "pre",
+   "pos": "partial-rope",
+   "posLabel": "Partial RoPE: last *64*\nof 512 head dims",
+   "act": "swiglu",
+   "tied": false,
+   "mtp": 1,
+   "residual": "mhc",
+   "residualStreams": 4,
+   "residualNote": "Doubly stochastic mixing via 20 Sinkhorn–Knopp iterations",
+   "layers": [
+    {
+     "n": 2,
+     "mix": "hca",
+     "ffn": "moe"
+    },
+    {
+     "repeat": 29,
+     "unit": [
+      {
+       "n": 1,
+       "mix": "csa",
+       "ffn": "moe"
+      },
+      {
+       "n": 1,
+       "mix": "hca",
+       "ffn": "moe"
+      }
+     ]
+    },
+    {
+     "n": 1,
+     "mix": "csa",
+     "ffn": "moe"
+    }
+   ],
+   "mixers": {
+    "csa": {
+     "type": "csa",
+     "heads": 128,
+     "kvHeads": 1,
+     "headDim": 512,
+     "compress": 4,
+     "topk": 1024,
+     "window": null,
+     "swa": 128,
+     "kvBytes": 256,
+     "label": "Compressed sparse attention (CSA)",
+     "short": "CSA",
+     "tag": "CSA",
+     "note": "One new entry every four tokens. The compressor also draws on the preceding group of four when available."
+    },
+    "hca": {
+     "type": "csa",
+     "heads": 128,
+     "kvHeads": 1,
+     "headDim": 512,
+     "compress": 128,
+     "swa": 128,
+     "kvBytes": 8,
+     "label": "Heavily compressed attention (HCA)",
+     "short": "HCA",
+     "tag": "HCA"
+    }
+   },
+   "ffn": {
+    "moe": {
+     "experts": 384,
+     "active": 6,
+     "shared": 1,
+     "expertHidden": 3072,
+     "act": "swiglu",
+     "router": "learned",
+     "note": "The first 3 layers route by a hash of the token id",
+     "hashLayers": 3
+    }
+   },
+   "callouts": [
+    {
+     "text": "KV cache per token is\n*approximate*: one entry per\n4 (CSA) or 128 (HCA) tokens",
+     "target": "mixer"
+    }
+   ],
+   "viewNote": "Gold rods store completed compressed entries. Gold arcs read those entries and blue arcs read the 128-position local window. A group that ends at the current token is already available to its query."
+  },
+  "flag": {
+   "kind": "introduced",
+   "what": "Compressed attention: CSA merges every 4 tokens into one KV entry and reads only the top-scoring blocks, HCA merges 128 tokens and reads them all. Interleaved, they make a million-token context cheap; the residual stream is widened to 4 mHC streams.",
+   "adoptedBy": [
+    "deepseek-v4.1-flash"
+   ]
+  }
+ },
+ "gemma4-31b": {
+  "name": "Gemma 4 31B",
+  "org": "Google DeepMind",
+  "date": "2026-03-31",
+  "family": "dense",
+  "params": {
+   "total": "31B",
+   "active": null
+  },
+  "arch": {
+   "d": 5376,
+   "vocab": 262144,
+   "ctx": 262144,
+   "norm": "rmsnorm",
+   "normPlacement": "sandwich",
+   "pos": "mixed",
+   "posLabel": "RoPE on local layers,\np-RoPE (*25%*) on global",
+   "act": "geglu",
+   "tied": true,
+   "mtp": 0,
+   "layers": [
+    {
+     "repeat": 10,
+     "unit": [
+      {
+       "n": 5,
+       "mix": "local",
+       "ffn": "dense"
+      },
+      {
+       "n": 1,
+       "mix": "global",
+       "ffn": "dense"
+      }
+     ]
+    }
+   ],
+   "mixers": {
+    "local": {
+     "type": "swa",
+     "heads": 32,
+     "kvHeads": 16,
+     "headDim": 256,
+     "window": 1024,
+     "qkNorm": true,
+     "label": "Local sliding-window attention",
+     "short": "Sliding window",
+     "tag": "Local",
+     "pos": "RoPE",
+     "valueNorm": true
+    },
+    "global": {
+     "type": "gqa",
+     "heads": 32,
+     "kvHeads": 4,
+     "headDim": 512,
+     "qkNorm": true,
+     "label": "Global attention (shared KV projection)",
+     "note": "One projection supplies both branches. Keys receive proportional RoPE on a quarter of their coordinates. The reference implementation caches the processed keys and values separately.",
+     "short": "Global (shared KV)",
+     "tag": "Global",
+     "sharedKVProjection": true,
+     "pos": "p-RoPE ¼",
+     "valueNorm": true
+    }
+   },
+   "ffn": {
+    "dense": {
+     "hidden": 21504,
+     "act": "geglu"
+    }
+   },
+   "callouts": [
+    {
+     "text": "Small E2B / E4B variants add\n*per-layer embeddings*",
+     "target": "embed"
+    }
+   ],
+   "viewNote": "Cache figures follow the Transformers implementation: each global layer stores four heads × 512 values × two bf16 tensors, or 8 KiB per token. The report describes an optimised layout that reduces global KV memory by 37.5%.",
+   "mtpNote": "Separate 500M-parameter assistant checkpoint for speculative decoding.",
+   "compareNote": "KV estimates use the Transformers layout. The technical report’s optimised layout reduces the global KV footprint by 37.5%."
+  },
+  "flag": {
+   "kind": "mainstream",
+   "what": "Unified keys and values in the global layers (one shared projection) and proportional RoPE where attention is global: 256K context on a 31B dense model with a smaller global cache.",
+   "adoptedBy": []
+  },
+  "links": {
+   "implementation": "https://github.com/huggingface/transformers/blob/main/src/transformers/models/gemma4/modeling_gemma4.py#L1103"
+  }
+ },
+ "qwen3-next": {
+  "name": "Qwen3-Next 80B-A3B",
+  "org": "Alibaba Qwen",
+  "date": "2025-09-09",
+  "family": "hybrid",
+  "params": {
+   "total": "80B",
+   "active": "3B"
+  },
+  "arch": {
+   "d": 2048,
+   "vocab": 151936,
+   "ctx": 262144,
+   "norm": "rmsnorm",
+   "normPlacement": "pre",
+   "pos": "partial-rope",
+   "posLabel": "Partial RoPE in the\nattention layers",
+   "act": "swiglu",
+   "tied": false,
+   "mtp": 1,
+   "layers": [
+    {
+     "repeat": 12,
+     "unit": [
+      {
+       "n": 3,
+       "mix": "gdn",
+       "ffn": "moe"
+      },
+      {
+       "n": 1,
+       "mix": "gated",
+       "ffn": "moe"
+      }
+     ]
+    }
+   ],
+   "mixers": {
+    "gdn": {
+     "type": "deltanet",
+     "qkHeads": 16,
+     "vHeads": 32,
+     "headDim": 128,
+     "short": "Gated DeltaNet"
+    },
+    "gated": {
+     "type": "gated",
+     "heads": 16,
+     "kvHeads": 2,
+     "headDim": 256,
+     "gate": true,
+     "qkNorm": true,
+     "short": "Gated attention"
+    }
+   },
+   "ffn": {
+    "moe": {
+     "experts": 512,
+     "active": 10,
+     "shared": 1,
+     "expertHidden": 512,
+     "act": "swiglu",
+     "router": "softmax"
+    }
+   }
+  },
+  "flag": {
+   "kind": "mainstream",
+   "what": "The 3:1 hybrid of Gated DeltaNet and gated attention with an ultra-sparse MoE (512 experts, 10 active), later the core of Qwen3.5 and its successors.",
+   "adoptedBy": [
+    "qwen3.8-flash-next"
+   ]
+  }
+ },
+ "glm-5.2": {
+  "name": "GLM-5.2",
+  "org": "Z.ai",
+  "date": "2026-06-16",
+  "family": "moe",
+  "params": {
+   "total": "744B",
+   "active": "40B"
+  },
+  "arch": {
+   "d": 6144,
+   "vocab": 154880,
+   "ctx": 1048576,
+   "norm": "rmsnorm",
+   "normPlacement": "pre",
+   "pos": "partial-rope",
+   "posLabel": "Partial RoPE: *64* of\n256 query/key dims",
+   "act": "swiglu",
+   "tied": false,
+   "mtp": 1,
+   "layers": [
+    {
+     "n": 3,
+     "mix": "full",
+     "ffn": "dense"
+    },
+    {
+     "n": 3,
+     "mix": "shared",
+     "ffn": "moe"
+    },
+    {
+     "repeat": 18,
+     "unit": [
+      {
+       "n": 1,
+       "mix": "full",
+       "ffn": "moe"
+      },
+      {
+       "n": 3,
+       "mix": "shared",
+       "ffn": "moe"
+      }
+     ]
+    }
+   ],
+   "mixers": {
+    "full": {
+     "type": "dsa",
+     "heads": 64,
+     "latent": 512,
+     "ropeDim": 64,
+     "qLatent": 2048,
+     "vHeadDim": 256,
+     "topk": 2048,
+     "label": "MLA + DSA (runs the indexer)",
+     "short": "DSA, own indexer",
+     "tag": "DSA"
+    },
+    "shared": {
+     "type": "dsa",
+     "heads": 64,
+     "latent": 512,
+     "ropeDim": 64,
+     "qLatent": 2048,
+     "vHeadDim": 256,
+     "topk": 2048,
+     "label": "MLA + DSA (reuses the index)",
+     "short": "DSA, shared index",
+     "note": "Reuses the top-k chosen by the last indexer layer (IndexShare)",
+     "tag": "DSA·reuse",
+     "reuseIndex": true
+    }
+   },
+   "ffn": {
+    "dense": {
+     "hidden": 12288,
+     "act": "swiglu"
+    },
+    "moe": {
+     "experts": 256,
+     "active": 8,
+     "shared": 1,
+     "expertHidden": 2048,
+     "act": "swiglu",
+     "router": "sigmoid"
+    }
+   },
+   "callouts": [
+    {
+     "text": "Indexer runs in *21* layers;\n*57* reuse its top-k",
+     "target": "mixer"
+    }
+   ]
+  },
+  "flag": {
+   "kind": "mainstream",
+   "what": "IndexShare: one lightning-indexer top-k reused by the next three layers, which makes sparse attention over a 1M-token context cheaper.",
+   "adoptedBy": [
+    "deepseek-v4.1-flash",
+    "glm-5.4"
+   ]
+  }
+ },
+ "kimi-k3": {
+  "name": "Kimi K3",
+  "org": "Moonshot AI",
+  "date": "2026-07-27",
+  "family": "hybrid",
+  "params": {
+   "total": "2.8T",
+   "active": "104B"
+  },
+  "arch": {
+   "d": 7168,
+   "vocab": 163840,
+   "ctx": 1048576,
+   "norm": "rmsnorm",
+   "normPlacement": "pre",
+   "pos": "nope",
+   "posLabel": "NoPE in Gated MLA:\nKDA carries position",
+   "act": "situ-glu",
+   "tied": false,
+   "mtp": 1,
+   "residual": "attnres",
+   "residualGroups": 8,
+   "residualGroupSize": 12,
+   "residualNote": "Seven groups of 12 layers and a final group of 9. The embedding is an additional source.",
+   "layers": [
+    {
+     "n": 1,
+     "mix": "kda",
+     "ffn": "dense"
+    },
+    {
+     "n": 2,
+     "mix": "kda",
+     "ffn": "moe"
+    },
+    {
+     "n": 1,
+     "mix": "mla",
+     "ffn": "moe"
+    },
+    {
+     "repeat": 22,
+     "unit": [
+      {
+       "n": 3,
+       "mix": "kda",
+       "ffn": "moe"
+      },
+      {
+       "n": 1,
+       "mix": "mla",
+       "ffn": "moe"
+      }
+     ]
+    },
+    {
+     "n": 1,
+     "mix": "mla",
+     "ffn": "moe"
+    }
+   ],
+   "mixers": {
+    "kda": {
+     "type": "kda",
+     "qkHeads": 96,
+     "vHeads": 96,
+     "headDim": 128,
+     "short": "Kimi Delta Attention",
+     "note": "Decay has a floor: the forget gate cannot erase the state too fast"
+    },
+    "mla": {
+     "type": "mla",
+     "heads": 96,
+     "latent": 512,
+     "ropeDim": 0,
+     "qLatent": 1536,
+     "vHeadDim": 128,
+     "gate": true,
+     "pos": "NoPE",
+     "label": "Gated MLA (NoPE)",
+     "short": "Gated MLA"
+    }
+   },
+   "ffn": {
+    "dense": {
+     "hidden": 33792,
+     "act": "situ-glu"
+    },
+    "moe": {
+     "experts": 896,
+     "active": 16,
+     "shared": 2,
+     "expertHidden": 3072,
+     "latent": 3584,
+     "act": "situ-glu",
+     "router": "sigmoid",
+     "label": "Stable LatentMoE",
+     "note": "Quantile Balancing keeps the load on the 896 experts even"
+    }
+   },
+   "viewNote": "The scene shows the language backbone. The report describes one MTP layer during training and the released text configuration lists zero. The vision encoder is outside this view.",
+   "mtpNote": "One in the training report. The released text configuration specifies zero."
+  },
+  "flag": {
+   "kind": "introduced",
+   "what": "Stable LatentMoE with Quantile Balancing: 896 experts working in a half-width latent space, 16 active per token, in a 2.8T KDA hybrid that also uses block attention residuals.",
+   "adoptedBy": []
+  }
+ },
+ "marin-mochi": {
+  "name": "Marin Mochi 535B-A23B",
+  "org": "Marin (Open Athena)",
+  "date": "2026-11-17",
+  "family": "moe",
+  "params": {
+   "total": "535B",
+   "active": "23B"
+  },
+  "arch": {
+   "d": 6144,
+   "vocab": 128256,
+   "ctx": 262144,
+   "norm": "rmsnorm",
+   "normPlacement": "pre",
+   "pos": "mixed",
+   "posLabel": "Half-RoPE on local layers,\nNoPE on global",
+   "act": "swiglu",
+   "tied": false,
+   "mtp": 0,
+   "layers": [
+    {
+     "repeat": 12,
+     "unit": [
+      {
+       "n": 3,
+       "mix": "local",
+       "ffn": "moe"
+      },
+      {
+       "n": 1,
+       "mix": "global",
+       "ffn": "moe"
+      }
+     ]
+    }
+   ],
+   "mixers": {
+    "local": {
+     "type": "xsa",
+     "heads": 48,
+     "kvHeads": 12,
+     "headDim": 128,
+     "window": 2048,
+     "gate": true,
+     "qkNorm": true,
+     "pos": "half RoPE",
+     "label": "Local exclusive self-attention",
+     "short": "Local XSA (2,048)",
+     "note": "XSA removes each head's component along its own value; kernel-4 short convolution on keys",
+     "tag": "XSA·local"
+    },
+    "global": {
+     "type": "xsa",
+     "heads": 48,
+     "kvHeads": 6,
+     "headDim": 128,
+     "gate": true,
+     "qkNorm": true,
+     "pos": "NoPE",
+     "label": "Global exclusive self-attention",
+     "short": "Global XSA",
+     "tag": "XSA·global"
+    }
+   },
+   "ffn": {
+    "moe": {
+     "experts": 384,
+     "active": 8,
+     "shared": 2,
+     "expertHidden": 3072,
+     "latent": 3072,
+     "act": "swiglu",
+     "router": "sigmoid",
+     "label": "LatentMoE"
+    }
+   }
+  },
+  "flag": null
+ },
+ "qwen3.8-flash-next": {
+  "name": "Qwen3.8-Flash-Next",
+  "org": "Alibaba Qwen",
+  "date": "2026-08-24",
+  "family": "hybrid",
+  "params": {
+   "total": "125B",
+   "active": "6B"
+  },
+  "arch": {
+   "d": 2560,
+   "vocab": 248320,
+   "ctx": 262144,
+   "norm": "rmsnorm",
+   "normPlacement": "gatedRead",
+   "pos": "partial-rope",
+   "posLabel": "Partial RoPE in QSA;\nDeltaNet carries order",
+   "act": "swiglu",
+   "tied": false,
+   "mtp": 1,
+   "residual": "gated",
+   "residualStreams": 4,
+   "residualNote": "A data-dependent gate reads the 4 branches; each branch gets one scalar write; no mixing between branches",
+   "embedLabel": "Token embedding",
+   "embedInfo": "A 20-million-entry n-gram table is looked up at layer 2 and added to the stream.",
+   "layers": [
+    {
+     "repeat": 12,
+     "unit": [
+      {
+       "n": 3,
+       "mix": "gdn",
+       "ffn": "moe"
+      },
+      {
+       "n": 1,
+       "mix": "qsa",
+       "ffn": "moe"
+      }
+     ]
+    }
+   ],
+   "mixers": {
+    "gdn": {
+     "type": "deltanet",
+     "qkHeads": 16,
+     "vHeads": 48,
+     "headDim": 128,
+     "short": "Gated DeltaNet"
+    },
+    "qsa": {
+     "type": "sparse",
+     "heads": 24,
+     "kvHeads": 2,
+     "headDim": 256,
+     "topk": 2048,
+     "gate": true,
+     "indexer": "micro-block indexer",
+     "label": "Qwen Sparse Attention (QSA)",
+     "short": "Qwen Sparse Attention",
+     "note": "Keys pooled into 4-token micro-blocks; best blocks chosen within a 2,048-token budget"
+    }
+   },
+   "ffn": {
+    "moe": {
+     "experts": 512,
+     "active": 10,
+     "shared": 1,
+     "expertHidden": 640,
+     "act": "swiglu",
+     "router": "learned"
+    }
+   },
+   "callouts": [
+    {
+     "text": "*20M*-entry n-gram table\nlooked up at layer 2",
+     "target": "embed"
+    }
+   ],
+   "viewNote": "The scene shows the language backbone. The vision encoder and the offloaded n-gram table are outside the stack drawing."
+  },
+  "flag": {
+   "kind": "introduced",
+   "what": "Qwen Sparse Attention: keys pooled into 4-token micro-blocks, a light indexer picks the best blocks within a 2,048-token budget; plus a 4-branch gated residual stream.",
+   "adoptedBy": []
+  }
+ },
+ "deepseek-v4.1-flash": {
+  "name": "DeepSeek-V4.1-Flash",
+  "org": "DeepSeek",
+  "date": "2026-09-10",
+  "family": "encdec",
+  "params": {
+   "total": "763B",
+   "active": "16B"
+  },
+  "arch": {
+   "d": 5120,
+   "vocab": 129280,
+   "ctx": 1048576,
+   "norm": "rmsnorm",
+   "normPlacement": "pre",
+   "pos": "decoupled-rope",
+   "posLabel": "RoPE on *64* of\n512 head dims",
+   "act": "swiglu",
+   "tied": false,
+   "mtp": 0,
+   "residual": "mhc",
+   "residualStreams": 4,
+   "residualNote": "Single-pass mHC: the mixing step is fused into one kernel",
+   "kvNote": "Shared global KV from the final encoder states. Each decoder layer also keeps its own 128-token local window.",
+   "layers": [
+    {
+     "n": 20,
+     "mix": "csa2",
+     "ffn": "moe"
+    }
+   ],
+   "mixers": {
+    "csa2": {
+     "type": "csa",
+     "heads": 64,
+     "kvHeads": 1,
+     "headDim": 512,
+     "compress": 1,
+     "topk": 512,
+     "swa": 128,
+     "kvBytes": 0,
+     "label": "CSA2: sparse attention, KV from the encoder",
+     "short": "CSA2",
+     "tag": "CSA2",
+     "encoderKV": {
+      "full": 1,
+      "reindex": [
+       5,
+       9,
+       13,
+       17
+      ]
+     }
+    }
+   },
+   "ffn": {
+    "moe": {
+     "experts": 384,
+     "active": 6,
+     "shared": 1,
+     "expertHidden": 2304,
+     "act": "swiglu",
+     "router": "learned"
+    }
+   },
+   "encoder": {
+    "layers": 20,
+    "cross": false,
+    "mixLabel": "Causal SWA / CSA2\n(2 tokens per entry)",
+    "label": "Final encoder states → shared decoder KV",
+    "short": "encoder → shared KV",
+    "input": "Prompt tokens (causal encoder)",
+    "blurb": "The causal encoder reads the prompt. The first decoder block projects shared global KV from the final encoder states.",
+    "ffn": "moe"
+   },
+   "callouts": [
+    {
+     "text": "Engram memory: *196B*\ninside encoder\nblocks *2* and *15*",
+     "target": "frame"
+    }
+   ],
+   "viewNote": "The two stacks are the causal language encoder and decoder. The token grid shows local reads in the decoder. Its first block projects global KV from the final encoder states and the rest share it. The vision encoder and DSpark drafter sit outside this view.",
+   "mtpNote": "Separate three-layer DSpark drafter for speculative decoding."
+  },
+  "flag": {
+   "kind": "mainstream",
+   "what": "A causal encoder-decoder at frontier scale: the decoder's global keys and values are projected from a 20-layer causal encoder, so prefill runs only half the network. The idea of writing the global cache once was first shown by YOCO (2024).",
+   "adoptedBy": [],
+   "extraSource": {
+    "title": "You Only Cache Once: Decoder-Decoder Architectures for Language Models (2024)",
+    "url": "https://arxiv.org/abs/2405.05254",
+    "loc": "arXiv, May 2024",
+    "type": "later-work"
+   }
+  }
+ },
+ "inkling2-mini": {
+  "name": "Inkling 2 Mini",
+  "org": "Thinking Machines Lab",
+  "date": "2026-11-20",
+  "family": "looped",
+  "params": {
+   "total": "26.4B",
+   "active": "3.4B"
+  },
+  "arch": {
+   "d": 2304,
+   "vocab": 201024,
+   "ctx": 1048576,
+   "norm": "rmsnorm",
+   "normPlacement": "pre",
+   "pos": "relative",
+   "posLabel": "Learned relative\nposition logits",
+   "act": "swiglu",
+   "tied": false,
+   "mtp": 0,
+   "mtpNote": "A separate three-layer DSpark drafter ships with the weights",
+   "residual": "attnres",
+   "residualGroups": 4,
+   "residualGroupSize": 6,
+   "residualNote": "Four blocks of six layers. Inside the loop the same mechanism also carries the message from the previous pass.",
+   "layers": [
+    {
+     "repeat": 4,
+     "unit": [
+      {
+       "n": 5,
+       "mix": "local",
+       "ffn": "moe"
+      },
+      {
+       "n": 1,
+       "mix": "global",
+       "ffn": "moe"
+      }
+     ]
+    }
+   ],
+   "mixers": {
+    "local": {
+     "type": "swa",
+     "heads": 24,
+     "kvHeads": 8,
+     "headDim": 128,
+     "window": 1024,
+     "sink": true,
+     "gate": true,
+     "pos": "relative logits",
+     "label": "Local sliding-window attention",
+     "short": "Sliding window",
+     "tag": "Local"
+    },
+    "global": {
+     "type": "gqa",
+     "heads": 24,
+     "kvHeads": 8,
+     "headDim": 128,
+     "sink": true,
+     "gate": true,
+     "pos": "relative logits",
+     "label": "Full attention",
+     "short": "Full attention",
+     "tag": "Global",
+     "note": "Dynamic short convolutions on keys and values"
+    }
+   },
+   "ffn": {
+    "moe": {
+     "experts": 128,
+     "active": 8,
+     "shared": 0,
+     "expertHidden": 1152,
+     "act": "swiglu",
+     "router": "sigmoid",
+     "note": "Pruned during training from 384 experts per layer to the 128 most used"
+    }
+   },
+   "loop": {
+    "passes": 3,
+    "start": 6,
+    "end": 18,
+    "note": "Every pass starts from the output of layer 6. Passes 2 and 3 also read a message from the previous pass through learned rank-64 gates. Each pass keeps its own KV cache."
+   },
+   "callouts": [
+    {
+     "text": "*5.4B* effective active\nwith the three passes",
+     "target": "ffn"
+    }
+   ],
+   "viewNote": "The view shows the text decoder. The vision encoder and the three-layer DSpark drafter are outside it. Cache figures count every pass, because each visit of a looped layer keeps its own keys and values. The reference implementation also applies short convolutions (kernel 4) after attention and after the experts; they are not drawn."
+  },
+  "flag": {
+   "kind": "mainstream",
+   "what": "A loop over the middle layers only, released with open weights: layers 7–18 run three times, every pass restarts from the output of the first block, and learned gates pass a message from one pass to the next. Thinking Machines reports that looping the middle 12 layers beat looping the last 12 on 27 of 28 evaluations.",
+   "adoptedBy": []
+  },
+  "links": {
+   "paper": "https://thinkingmachines.ai/news/inkling-2-mini/",
+   "implementation": "https://github.com/huggingface/transformers/blob/main/src/transformers/models/inkling2_loop/modeling_inkling2_loop.py#L913"
+  }
+ },
+ "glm-5.4": {
+  "name": "GLM-5.4",
+  "org": "Z.ai",
+  "date": "2026-11-23",
+  "family": "looped",
+  "params": {
+   "total": "750B",
+   "active": null
+  },
+  "arch": {
+   "d": 6144,
+   "vocab": 154880,
+   "ctx": 1048576,
+   "norm": "rmsnorm",
+   "normPlacement": "pre",
+   "pos": "partial-rope",
+   "posLabel": "Partial RoPE: *64* of\n256 query/key dims",
+   "act": "swiglu",
+   "tied": false,
+   "mtp": 0,
+   "layers": [
+    {
+     "n": 3,
+     "mix": "full",
+     "ffn": "dense"
+    },
+    {
+     "n": 3,
+     "mix": "shared",
+     "ffn": "moe"
+    },
+    {
+     "repeat": 18,
+     "unit": [
+      {
+       "n": 1,
+       "mix": "full",
+       "ffn": "moe"
+      },
+      {
+       "n": 3,
+       "mix": "shared",
+       "ffn": "moe"
+      }
+     ]
+    }
+   ],
+   "mixers": {
+    "full": {
+     "type": "dsa",
+     "heads": 64,
+     "latent": 512,
+     "ropeDim": 64,
+     "qLatent": 2048,
+     "vHeadDim": 256,
+     "topk": 2048,
+     "label": "MLA + DSA (runs the indexer)",
+     "short": "DSA, own indexer",
+     "tag": "DSA"
+    },
+    "shared": {
+     "type": "dsa",
+     "heads": 64,
+     "latent": 512,
+     "ropeDim": 64,
+     "qLatent": 2048,
+     "vHeadDim": 256,
+     "topk": 2048,
+     "label": "MLA + DSA (reuses the index)",
+     "short": "DSA, shared index",
+     "note": "Reuses the top-k chosen by the last indexer layer (IndexShare)",
+     "tag": "DSA·reuse",
+     "reuseIndex": true
+    }
+   },
+   "ffn": {
+    "dense": {
+     "hidden": 12288,
+     "act": "swiglu"
+    },
+    "moe": {
+     "experts": 256,
+     "active": 8,
+     "shared": 1,
+     "expertHidden": 2048,
+     "act": "swiglu",
+     "router": "sigmoid"
+    }
+   },
+   "callouts": [
+    {
+     "text": "Indexer runs in *21* of the\n*106* layer applications",
+     "target": "mixer"
+    }
+   ],
+   "mtpNote": "not reported",
+   "loop": {
+    "passes": 2,
+    "start": 26,
+    "end": 54,
+    "kvWindow": 128,
+    "note": "A per-token gate writes each pass back into the residual stream. Pass 2 runs no indexer: it reuses the sparse KV and the indices chosen in pass 1 and caches only its own last 128 tokens."
+   },
+   "viewNote": "Z.ai has published a blog post with one architecture figure, and no paper, weights or configuration. The layer ranges, the gates and the 128-token second-pass window are read from that figure. Width, heads, experts, vocabulary and context are those of the GLM-5 base as recorded in the GLM-5.2 sheet; the post gives the size only as “the 750B scale”.",
+   "compareNote": "Width, attention heads, expert counts, vocabulary and context are inferred from the GLM-5 family. KV estimates use those assumptions. Z.ai has not published the exact first-pass indexer schedule."
+  },
+  "flag": {
+   "kind": "mainstream",
+   "what": "Looped depth at flagship scale, reached by conversion: 28 middle layers of a pre-trained base at the 750B scale run twice after continued training, and the second pass reuses the sparse KV and the indices of the first instead of keeping a full cache of its own.",
+   "adoptedBy": []
+  },
+  "links": {
+   "paper": "https://z.ai/blog/glm-5.4"
+  }
+ },
+ "gemma4-e2b": {
+  "name": "Gemma 4 E2B",
+  "org": "Google DeepMind",
+  "date": "2026-04-02",
+  "family": "dense",
+  "params": {
+   "total": "5.1B",
+   "active": null
+  },
+  "arch": {
+   "d": 1536,
+   "vocab": 262144,
+   "ctx": 131072,
+   "norm": "rmsnorm",
+   "normPlacement": "sandwich",
+   "pos": "partial-rope",
+   "act": "geglu",
+   "tied": true,
+   "mtp": 0,
+   "posLabel": "RoPE locally, partial RoPE globally",
+   "ple": 256,
+   "compareNote": "5.1B includes the embedding tables. Google gives a separate effective size of 2.3B.",
+   "mtpNote": "Optional Gemma 4 Assistant drafter is separate from the text decoder.",
+   "mixers": {
+    "local": {
+     "type": "swa",
+     "heads": 8,
+     "kvHeads": 1,
+     "headDim": 256,
+     "window": 512,
+     "label": "Local MQA",
+     "short": "Local MQA",
+     "pos": "RoPE",
+     "qkNorm": true,
+     "valueNorm": true,
+     "tag": "Local"
+    },
+    "global": {
+     "type": "mqa",
+     "heads": 8,
+     "kvHeads": 1,
+     "headDim": 512,
+     "label": "Global MQA",
+     "short": "Global MQA",
+     "pos": "partial RoPE",
+     "qkNorm": true,
+     "valueNorm": true,
+     "tag": "Global"
+    },
+    "localReuse": {
+     "type": "swa",
+     "heads": 8,
+     "kvHeads": 1,
+     "headDim": 256,
+     "window": 512,
+     "label": "Local MQA · shared KV",
+     "short": "Local MQA",
+     "pos": "RoPE",
+     "qkNorm": true,
+     "tag": "Local · shared KV",
+     "sourceBlock": 14,
+     "steps": [
+      "Read KV from block 14",
+      "Project and rotate the query",
+      "Attend to shared KV"
+     ]
+    },
+    "globalReuse": {
+     "type": "mqa",
+     "heads": 8,
+     "kvHeads": 1,
+     "headDim": 512,
+     "label": "Global MQA · shared KV",
+     "short": "Global MQA",
+     "pos": "partial RoPE",
+     "qkNorm": true,
+     "tag": "Global · shared KV",
+     "sourceBlock": 15,
+     "steps": [
+      "Read KV from block 15",
+      "Project and rotate the query",
+      "Attend to shared KV"
+     ]
+    }
+   },
+   "layers": [
+    {
+     "repeat": 3,
+     "unit": [
+      {
+       "n": 4,
+       "mix": "local",
+       "ffn": "dense"
+      },
+      {
+       "n": 1,
+       "mix": "global",
+       "ffn": "dense"
+      }
+     ]
+    },
+    {
+     "repeat": 4,
+     "unit": [
+      {
+       "n": 4,
+       "mix": "localReuse",
+       "ffn": "dense"
+      },
+      {
+       "n": 1,
+       "mix": "globalReuse",
+       "ffn": "dense"
+      }
+     ]
+    }
+   ],
+   "ffn": {
+    "dense": {
+     "hidden": 6144,
+     "act": "geglu",
+     "wideFrom": 16,
+     "wideHidden": 12288,
+     "note": "Blocks 1–15 use width 6,144. Blocks 16–35 use width 12,288."
+    }
+   },
+   "callouts": [
+    {
+     "text": "Per-layer token input: *256* dimensions",
+     "target": "embed"
+    }
+   ],
+   "viewNote": "Text decoder. The last local and global KV producers are blocks 14 and 15. The audio and vision encoders are outside this diagram.",
+   "mixerLabel": "Local or global MQA",
+   "drafter": "Gemma Assistant"
+  }
+ },
+ "lfm2.5-1.2b-base": {
+  "name": "LFM2.5 1.2B Base",
+  "org": "Liquid AI",
+  "date": "2026-01-05",
+  "family": "hybrid",
+  "params": {
+   "total": "1.17B",
+   "active": null
+  },
+  "arch": {
+   "d": 2048,
+   "vocab": 65536,
+   "ctx": 32768,
+   "norm": "rmsnorm",
+   "normPlacement": "pre",
+   "pos": "rope",
+   "act": "swiglu",
+   "tied": true,
+   "mtp": 0,
+   "posLabel": "RoPE in the attention blocks",
+   "ffn": {
+    "dense": {
+     "hidden": 8192,
+     "act": "swiglu"
+    }
+   },
+   "mixers": {
+    "liv": {
+     "type": "liv",
+     "label": "Double-gated LIV convolution",
+     "steps": [
+      "Project input gates B, C and values x",
+      "Convolve the gated values B × x",
+      "Multiply by C and project"
+     ],
+     "note": "A short causal filter keeps a bounded history."
+    },
+    "gqa": {
+     "type": "gqa",
+     "heads": 32,
+     "kvHeads": 8,
+     "headDim": 64,
+     "qkNorm": true
+    }
+   },
+   "layers": [
+    {
+     "repeat": 3,
+     "unit": [
+      {
+       "n": 2,
+       "mix": "liv",
+       "ffn": "dense"
+      },
+      {
+       "n": 1,
+       "mix": "gqa",
+       "ffn": "dense"
+      }
+     ]
+    },
+    {
+     "repeat": 3,
+     "unit": [
+      {
+       "n": 1,
+       "mix": "liv",
+       "ffn": "dense"
+      },
+      {
+       "n": 1,
+       "mix": "gqa",
+       "ffn": "dense"
+      }
+     ]
+    },
+    {
+     "n": 1,
+     "mix": "liv",
+     "ffn": "dense"
+    }
+   ],
+   "viewNote": "Ten short convolutions mix neighbouring tokens. Six attention blocks can retrieve information from across the prefix."
+  },
+  "links": {
+   "paper": "https://www.liquid.ai/blog/introducing-lfm2-5-the-next-generation-of-on-device-ai"
+  }
+ },
+ "dory1-4b": {
+  "name": "Dory1.0 4B",
+  "org": "NVIDIA",
+  "date": "2026-10-16",
+  "family": "looped",
+  "params": {
+   "total": "4B",
+   "active": null
+  },
+  "arch": {
+   "d": 2560,
+   "vocab": 131072,
+   "ctx": 262144,
+   "norm": "l2",
+   "normPlacement": "sandwich",
+   "pos": "rope",
+   "act": "swiglu",
+   "tied": false,
+   "mtp": 0,
+   "residual": "ngpt",
+   "residualLabel": "nGPT interpolation",
+   "residualNote": "A learned step interpolates toward the unit-normalized branch output.",
+   "loop": {
+    "start": 8,
+    "end": 28,
+    "passes": 2,
+    "note": "The input representation is injected into each pass. The BF16 checkpoint defaults to separate KV per loop."
+   },
+   "mixers": {
+    "swa": {
+     "type": "swa",
+     "heads": 16,
+     "kvHeads": 4,
+     "headDim": 256,
+     "window": 1024,
+     "gate": true,
+     "qkNorm": "l2"
+    },
+    "gated": {
+     "type": "gated",
+     "heads": 16,
+     "kvHeads": 4,
+     "headDim": 256,
+     "gate": true,
+     "qkNorm": "l2"
+    }
+   },
+   "layers": [
+    {
+     "repeat": 9,
+     "unit": [
+      {
+       "n": 3,
+       "mix": "swa",
+       "ffn": "dense"
+      },
+      {
+       "n": 1,
+       "mix": "gated",
+       "ffn": "dense"
+      }
+     ]
+    }
+   ],
+   "ffn": {
+    "dense": {
+     "hidden": 7168,
+     "act": "swiglu"
+    }
+   },
+   "viewNote": "Eight input blocks feed a recurrent core of 20 blocks, followed by eight output blocks. Two passes through the core produce 56 block applications."
+  }
+ },
+ "zaya1-8b": {
+  "name": "ZAYA1-8B",
+  "org": "Zyphra",
+  "date": "2026-05-06",
+  "family": "moe",
+  "params": {
+   "total": "8.4B",
+   "active": "760M"
+  },
+  "arch": {
+   "d": 2048,
+   "vocab": 262272,
+   "ctx": 131072,
+   "norm": "rmsnorm",
+   "normPlacement": "pre",
+   "pos": "partial-rope",
+   "act": "swiglu",
+   "tied": true,
+   "mtp": 0,
+   "posLabel": "Half-head RoPE",
+   "layers": [
+    {
+     "n": 40,
+     "mix": "cca",
+     "ffn": "moe"
+    }
+   ],
+   "mixers": {
+    "cca": {
+     "type": "cca",
+     "heads": 8,
+     "kvHeads": 2,
+     "headDim": 128,
+     "steps": [
+      "Convolve projected queries and keys",
+      "Form values from current and previous tokens",
+      "Normalize Q/K, apply partial RoPE and attend"
+     ],
+     "note": "CCA uses convolutional downprojection before attention in a compressed space."
+    }
+   },
+   "ffn": {
+    "moe": {
+     "experts": 16,
+     "active": 1,
+     "shared": 0,
+     "expertHidden": 2048,
+     "act": "swiglu",
+     "note": "The router combines its current representation with a running depth average before scoring experts."
+    }
+   },
+   "callouts": [
+    {
+     "text": "Router with *exponential depth averaging*",
+     "target": "ffn"
+    }
+   ],
+   "viewNote": "A convolution compresses the input to attention. A separate router carries information across depth to choose one of 16 experts.",
+   "residual": "scaled",
+   "residualLabel": "Learned affine residual scaling",
+   "residualNote": "Separate per-channel scales and biases transform the carry and the branch before they are added."
+  }
+ },
+ "llama4-maverick": {
+  "name": "Llama 4 Maverick",
+  "org": "Meta",
+  "date": "2025-04-05",
+  "family": "moe",
+  "params": {
+   "total": "400B",
+   "active": "17B"
+  },
+  "arch": {
+   "d": 5120,
+   "vocab": 202048,
+   "ctx": 1048576,
+   "norm": "rmsnorm",
+   "normPlacement": "pre",
+   "pos": "interleaved-rope",
+   "act": "swiglu",
+   "tied": false,
+   "mtp": 0,
+   "posLabel": "RoPE in chunks, NoPE globally",
+   "mixers": {
+    "chunk": {
+     "type": "chunk",
+     "heads": 40,
+     "kvHeads": 8,
+     "headDim": 128,
+     "window": 8192,
+     "label": "Chunked GQA",
+     "pos": "RoPE",
+     "steps": [
+      "Assign tokens to 8,192-token chunks",
+      "Apply RoPE to queries and keys",
+      "Read the causal prefix inside the chunk"
+     ]
+    },
+    "global": {
+     "type": "gqa",
+     "heads": 40,
+     "kvHeads": 8,
+     "headDim": 128,
+     "label": "Global GQA",
+     "pos": "NoPE"
+    }
+   },
+   "layers": [
+    {
+     "repeat": 12,
+     "unit": [
+      {
+       "n": 1,
+       "mix": "chunk",
+       "ffn": "dense"
+      },
+      {
+       "n": 1,
+       "mix": "chunk",
+       "ffn": "moe"
+      },
+      {
+       "n": 1,
+       "mix": "chunk",
+       "ffn": "dense"
+      },
+      {
+       "n": 1,
+       "mix": "global",
+       "ffn": "moe"
+      }
+     ]
+    }
+   ],
+   "ffn": {
+    "dense": {
+     "hidden": 16384,
+     "act": "swiglu"
+    },
+    "moe": {
+     "experts": 128,
+     "active": 1,
+     "shared": 1,
+     "expertHidden": 8192,
+     "act": "swiglu"
+    }
+   },
+   "viewNote": "Text backbone. Chunked layers restart their local attention at each chunk boundary. The vision encoder and early-fusion input path are outside this diagram.",
+   "compareNote": "Counts and routing follow Meta’s release. Decoder dimensions are cross-checked against the Red Hat AI FP8 checkpoint configuration."
+  }
+ },
+ "olala-mini-7a1b": {
+  "name": "Olala v1.0 Mini 7A1B",
+  "org": "OVHcloud",
+  "date": "2026-11-19",
+  "family": "hybrid",
+  "params": {
+   "total": "6.8B",
+   "active": "~1B"
+  },
+  "arch": {
+   "d": 1536,
+   "vocab": 151936,
+   "ctx": 32768,
+   "norm": "geonorm",
+   "normPlacement": "geodesic",
+   "pos": "nope",
+   "act": "relu2",
+   "tied": false,
+   "mtp": 0,
+   "posLabel": "NoPE in attention; rotary state in Mamba-3",
+   "residual": "geodesic",
+   "residualLabel": "GeoNorm update",
+   "residualNote": "The branch update moves the residual along a geodesic on the sphere.",
+   "finalNorm": false,
+   "mixers": {
+    "mamba3": {
+     "type": "mamba3",
+     "stateDim": 128,
+     "steps": [
+      "Project the input and state factors",
+      "Update the Mamba-3 MIMO state",
+      "Read and gate the state output"
+     ],
+     "note": "This checkpoint omits the short convolution in its Mamba-3 branch."
+    },
+    "dtpa": {
+     "type": "dtpa",
+     "heads": 48,
+     "kvHeads": 12,
+     "headDim": 128,
+     "steps": [
+      "Construct rank-4 key and value factors",
+      "Compute signal and noise attention",
+      "Combine differential outputs"
+     ],
+     "note": "36 signal and 12 noise query heads. The released implementation caches the reconstructed keys and values."
+    }
+   },
+   "layers": [
+    {
+     "repeat": 7,
+     "unit": [
+      {
+       "n": 4,
+       "mix": "mamba3",
+       "ffn": "moe"
+      },
+      {
+       "n": 1,
+       "mix": "dtpa",
+       "ffn": "moe"
+      }
+     ]
+    },
+    {
+     "n": 1,
+     "mix": "mamba3",
+     "ffn": "moe"
+    }
+   ],
+   "ffn": {
+    "moe": {
+     "experts": 256,
+     "active": 6,
+     "shared": 1,
+     "expertHidden": 768,
+     "act": "relu2",
+     "latent": 384,
+     "sharedHidden": 1536
+    }
+   },
+   "callouts": [
+    {
+     "text": "Geodesic residual update",
+     "target": "frame"
+    }
+   ],
+   "viewNote": "Four Mamba-3 blocks precede each differential attention block. Every block sends tokens through a latent mixture of experts."
+  }
+ },
+ "mistral-large4": {
+  "name": "Mistral Large 4 1T-A52B",
+  "org": "Mistral AI",
+  "date": "2026-10-29",
+  "family": "moe",
+  "params": {
+   "total": "1T",
+   "active": "52B"
+  },
+  "arch": {
+   "d": 6144,
+   "vocab": 204800,
+   "ctx": 1048576,
+   "norm": "rmsnorm",
+   "normPlacement": "pre",
+   "pos": "interleaved-rope",
+   "act": "swiglu",
+   "tied": false,
+   "mtp": 0,
+   "mixers": {
+    "ropeIndex": {
+     "type": "dsa",
+     "heads": 64,
+     "latent": 512,
+     "ropeDim": 64,
+     "vHeadDim": 128,
+     "topk": 2048,
+     "kvNorm": "rmsnorm",
+     "reuseIndex": false,
+     "short": "DSA",
+     "tag": "RoPE · new index",
+     "label": "RoPE · new index"
+    },
+    "nopeIndex": {
+     "type": "dsa",
+     "heads": 64,
+     "latent": 512,
+     "ropeDim": 0,
+     "vHeadDim": 128,
+     "topk": 2048,
+     "kvNorm": "rmsnorm",
+     "reuseIndex": false,
+     "short": "DSA",
+     "tag": "NoPE · new index",
+     "label": "NoPE · new index"
+    },
+    "ropeRead": {
+     "type": "dsa",
+     "heads": 64,
+     "latent": 512,
+     "ropeDim": 64,
+     "vHeadDim": 128,
+     "topk": 2048,
+     "kvNorm": "rmsnorm",
+     "reuseIndex": true,
+     "short": "DSA",
+     "tag": "RoPE · index reuse",
+     "label": "RoPE · index reuse"
+    },
+    "nopeIndexKV": {
+     "type": "dsa",
+     "heads": 64,
+     "latent": 512,
+     "ropeDim": 0,
+     "vHeadDim": 128,
+     "topk": 2048,
+     "kvNorm": "rmsnorm",
+     "reuseIndex": false,
+     "short": "DSA",
+     "tag": "NoPE · new index, shared KV",
+     "label": "NoPE · new index, shared KV",
+     "sourceBlock": 36,
+     "steps": [
+      "Read latent KV from block 36",
+      "Project this block’s queries",
+      "Select positions and attend"
+     ]
+    }
+   },
+   "layers": [
+    {
+     "n": 1,
+     "mix": "ropeIndex",
+     "ffn": "dense"
+    },
+    {
+     "n": 2,
+     "mix": "ropeIndex",
+     "ffn": "moe"
+    },
+    {
+     "repeat": 3,
+     "unit": [
+      {
+       "n": 1,
+       "mix": "nopeIndex",
+       "ffn": "moe"
+      },
+      {
+       "n": 3,
+       "mix": "ropeIndex",
+       "ffn": "moe"
+      }
+     ]
+    },
+    {
+     "repeat": 6,
+     "unit": [
+      {
+       "n": 1,
+       "mix": "nopeIndex",
+       "ffn": "moe"
+      },
+      {
+       "n": 1,
+       "mix": "ropeIndex",
+       "ffn": "moe"
+      },
+      {
+       "n": 2,
+       "mix": "ropeRead",
+       "ffn": "moe"
+      }
+     ]
+    },
+    {
+     "repeat": 8,
+     "unit": [
+      {
+       "n": 1,
+       "mix": "nopeIndexKV",
+       "ffn": "moe"
+      },
+      {
+       "n": 1,
+       "mix": "ropeIndex",
+       "ffn": "moe"
+      },
+      {
+       "n": 2,
+       "mix": "ropeRead",
+       "ffn": "moe"
+      }
+     ]
+    },
+    {
+     "n": 1,
+     "mix": "nopeIndexKV",
+     "ffn": "moe"
+    }
+   ],
+   "ffn": {
+    "dense": {
+     "hidden": 24576,
+     "act": "swiglu"
+    },
+    "moe": {
+     "experts": 128,
+     "active": 4,
+     "shared": 1,
+     "expertHidden": 6144,
+     "act": "swiglu"
+    }
+   },
+   "posLabel": "Three rotary blocks, then one NoPE block",
+   "compareNote": "52B active includes embeddings and the output head. Mistral gives 49B without them.",
+   "mtpNote": "DSpark draft head shipped with the weights: three dense MLA layers that propose blocks of three tokens.",
+   "mixerLabel": "Indexed latent attention",
+   "viewNote": "A sparse index selects up to 2,048 positions for latent attention. Selected late blocks also read the same latent KV from block 36.",
+   "drafter": "DSpark",
+   "draftLayers": 3
+  },
+  "links": {
+   "paper": "https://huggingface.co/mistralai/Mistral-Large-4-1T-A52B/blob/main/assets/technical_report.pdf"
+  }
+ },
+ "olmicro-2.7b": {
+  "name": "Olmicro 2.7B Base",
+  "org": "Ai2",
+  "date": "2026-11-30",
+  "family": "hybrid",
+  "params": {
+   "total": "2.69B",
+   "active": null
+  },
+  "arch": {
+   "d": 1536,
+   "vocab": 100352,
+   "ctx": 65536,
+   "norm": "rmsnorm",
+   "normPlacement": "sandwich",
+   "pos": "nope",
+   "act": "swiglu",
+   "tied": false,
+   "mtp": 0,
+   "posLabel": "No positional encoding",
+   "mixers": {
+    "delta": {
+     "type": "deltanet",
+     "qkHeads": 16,
+     "vHeads": 16,
+     "qkHeadDim": 128,
+     "headDim": 256
+    },
+    "gated": {
+     "type": "gated",
+     "heads": 16,
+     "kvHeads": 8,
+     "headDim": 128,
+     "gate": true,
+     "qkNorm": true,
+     "pos": "NoPE"
+    }
+   },
+   "layers": [
+    {
+     "repeat": 6,
+     "unit": [
+      {
+       "n": 4,
+       "mix": "delta",
+       "ffn": "dense"
+      },
+      {
+       "n": 1,
+       "mix": "gated",
+       "ffn": "dense"
+      }
+     ]
+    }
+   ],
+   "ffn": {
+    "dense": {
+     "hidden": 12288,
+     "act": "swiglu"
+    }
+   },
+   "viewNote": "Four Gated DeltaNet blocks precede each full attention block. The model learns without explicit positional encoding from the start of training."
+  }
+ },
+ "hy4": {
+  "name": "Hy4 770B-A49B",
+  "org": "Tencent",
+  "date": "2026-11-20",
+  "family": "moe",
+  "params": {
+   "total": "770B",
+   "active": "49B"
+  },
+  "arch": {
+   "d": 6144,
+   "vocab": 120832,
+   "ctx": 1048576,
+   "norm": "rmsnorm",
+   "normPlacement": "pre",
+   "pos": "decoupled-rope",
+   "act": "swiglu",
+   "tied": false,
+   "mtp": 0,
+   "mixers": {
+    "ropeIndex": {
+     "type": "dsa",
+     "heads": 64,
+     "latent": 512,
+     "ropeDim": 64,
+     "vHeadDim": 256,
+     "topk": 2048,
+     "kvNorm": "rmsnorm",
+     "reuseIndex": false,
+     "short": "DSA",
+     "tag": "New index",
+     "label": "New index",
+     "qLatent": 2048,
+     "gate": true
+    },
+    "ropeRead": {
+     "type": "dsa",
+     "heads": 64,
+     "latent": 512,
+     "ropeDim": 64,
+     "vHeadDim": 256,
+     "topk": 2048,
+     "kvNorm": "rmsnorm",
+     "reuseIndex": true,
+     "short": "DSA",
+     "tag": "Index reuse",
+     "label": "Index reuse",
+     "qLatent": 2048,
+     "gate": true
+    }
+   },
+   "layers": [
+    {
+     "n": 1,
+     "mix": "ropeIndex",
+     "ffn": "dense"
+    },
+    {
+     "repeat": 19,
+     "unit": [
+      {
+       "n": 1,
+       "mix": "ropeIndex",
+       "ffn": "moe"
+      },
+      {
+       "n": 3,
+       "mix": "ropeRead",
+       "ffn": "moe"
+      }
+     ]
+    },
+    {
+     "n": 1,
+     "mix": "ropeIndex",
+     "ffn": "moe"
+    }
+   ],
+   "ffn": {
+    "dense": {
+     "hidden": 18432,
+     "act": "swiglu"
+    },
+    "moe": {
+     "experts": 256,
+     "active": 8,
+     "shared": 1,
+     "expertHidden": 2048,
+     "act": "swiglu"
+    }
+   },
+   "posLabel": "RoPE on the separate key component",
+   "residual": "ihc",
+   "residualStreams": 4,
+   "residualLabel": "Identity Hyper-Connections · 4 streams",
+   "residualNote": "The carry path is the identity. Learned reads and writes connect the sublayer to four residual streams.",
+   "drafter": "DFly2",
+   "mtpNote": "Built-in five-layer DFly2 drafter (3.3B parameters) that reuses the backbone KV cache and sparse indices.",
+   "mixerLabel": "Indexed latent attention",
+   "viewNote": "Four residual streams carry information through a gated sparse-attention decoder. Successive blocks can reuse the same index of past tokens.",
+   "callouts": [
+    {
+     "text": "Four-stream *identity carry*",
+     "target": "frame"
+    }
+   ],
+   "draftLayers": 5
+  }
+ },
+ "mimo-v2.6-flash-rl": {
+  "name": "MiMo-V2.6-Flash-RL",
+  "org": "Xiaomi",
+  "date": "2026-09-21",
+  "family": "moe",
+  "params": {
+   "total": "309B",
+   "active": "15B"
+  },
+  "arch": {
+   "d": 4096,
+   "vocab": 152576,
+   "ctx": 1048576,
+   "norm": "rmsnorm",
+   "normPlacement": "pre",
+   "pos": "partial-rope",
+   "act": "swiglu",
+   "tied": false,
+   "mtp": 3,
+   "posLabel": "Partial RoPE",
+   "drafter": "DFlash",
+   "mtpNote": "Three MTP layers from pre-training ship with the weights. For speculative decoding a separate five-layer DFlash drafter proposes seven tokens per forward pass.",
+   "mixers": {
+    "swa": {
+     "type": "swa",
+     "heads": 64,
+     "kvHeads": 8,
+     "headDim": 192,
+     "window": 128,
+     "sink": true,
+     "kvBytes": 5120,
+     "vHeadDim": 128,
+     "note": "Q/K width 192, V width 128."
+    },
+    "global": {
+     "type": "gqa",
+     "heads": 64,
+     "kvHeads": 4,
+     "headDim": 192,
+     "kvBytes": 2560,
+     "vHeadDim": 128,
+     "note": "Q/K width 192, V width 128."
+    }
+   },
+   "layers": [
+    {
+     "n": 1,
+     "mix": "global",
+     "ffn": "dense"
+    },
+    {
+     "n": 4,
+     "mix": "swa",
+     "ffn": "moe"
+    },
+    {
+     "repeat": 7,
+     "unit": [
+      {
+       "n": 1,
+       "mix": "global",
+       "ffn": "moe"
+      },
+      {
+       "n": 5,
+       "mix": "swa",
+       "ffn": "moe"
+      }
+     ]
+    },
+    {
+     "n": 1,
+     "mix": "global",
+     "ffn": "moe"
+    }
+   ],
+   "ffn": {
+    "dense": {
+     "hidden": 16384,
+     "act": "swiglu"
+    },
+    "moe": {
+     "experts": 256,
+     "active": 8,
+     "shared": 0,
+     "expertHidden": 2048,
+     "act": "swiglu",
+     "router": "sigmoid"
+    }
+   },
+   "viewNote": "A 48-block language decoder with three MTP layers. A separate five-layer DFlash drafter proposes tokens for it to verify. Most backbone blocks attend within a 128-token window.",
+   "draftLayers": 5
+  }
+ },
+ "amazon-ergo": {
+  "name": "Amazon Ergo",
+  "org": "Amazon Frontier Model Research",
+  "date": "2026-12-01",
+  "family": "moe",
+  "params": {
+   "total": "1.1T",
+   "active": "55B"
+  },
+  "arch": {
+   "d": 8192,
+   "vocab": 262144,
+   "ctx": 1048576,
+   "norm": "rmsnorm",
+   "normPlacement": "sandwich",
+   "pos": "local-rope",
+   "posLabel": "*RoPE* in local layers,\n*NoPE* in global layers",
+   "act": "relu2",
+   "tied": false,
+   "mtp": 0,
+   "residual": "learned blend",
+   "residualLabel": "Learned blend per hidden dimension",
+   "residualNote": "Each hidden dimension has a learned gate g = σ(s). The update is g × branch + √(1 − g²) × incoming stream.",
+   "layers": [
+    {
+     "n": 1,
+     "mix": "local",
+     "ffn": "dense"
+    },
+    {
+     "n": 2,
+     "mix": "local",
+     "ffn": "moe"
+    },
+    {
+     "n": 1,
+     "mix": "global",
+     "ffn": "moe"
+    },
+    {
+     "repeat": 15,
+     "unit": [
+      {
+       "n": 3,
+       "mix": "local",
+       "ffn": "moe"
+      },
+      {
+       "n": 1,
+       "mix": "global",
+       "ffn": "moe"
+      }
+     ]
+    }
+   ],
+   "mixers": {
+    "local": {
+     "type": "swa",
+     "heads": 64,
+     "kvHeads": 8,
+     "headDim": 128,
+     "qkNorm": true,
+     "window": 512,
+     "pos": "RoPE",
+     "label": "Local grouped-query attention",
+     "short": "Local GQA",
+     "tag": "Local"
+    },
+    "global": {
+     "type": "gqa",
+     "heads": 64,
+     "kvHeads": 8,
+     "headDim": 128,
+     "qkNorm": true,
+     "pos": "NoPE",
+     "label": "Global grouped-query attention",
+     "short": "Global GQA",
+     "tag": "Global"
+    }
+   },
+   "ffn": {
+    "dense": {
+     "hidden": 32768,
+     "act": "relu2"
+    },
+    "moe": {
+     "experts": 256,
+     "active": 8,
+     "shared": 1,
+     "expertHidden": 4096,
+     "sharedHidden": 8192,
+     "act": "relu2",
+     "router": "sigmoid",
+     "expertNorm": true,
+     "routerBias": true,
+     "routedScale": "√8 (2.828)"
+    }
+   },
+   "viewNote": "Every fourth layer can read the entire prefix. The dense feed-forward network appears only in the first layer. Both sublayers write to a single FP32 residual stream through separate learned gates.",
+   "residualFP32": true
+  }
+ }
+}

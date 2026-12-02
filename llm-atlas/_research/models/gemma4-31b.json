@@ -1,0 +1,180 @@
+{
+  "id": "gemma4-31b",
+  "name": "Gemma 4 31B",
+  "org": "Google DeepMind",
+  "date": "2026-03-31",
+  "family": "dense",
+  "params": { "total": "30.7B", "active": null },
+  "arch": {
+    "d": 5376,
+    "vocab": 262144,
+    "ctx": 262144,
+    "n_layers": 60,
+    "norm": "rmsnorm, pre-norm and post-norm (both around each sublayer), plus QK-norm inside attention",
+    "pos": "mixed (p-RoPE: proportional/partial rotary with factor 0.25 and base 1000000 on global layers; plain RoPE with base 10000 on sliding layers)",
+    "act": "gelu (tanh approximation)",
+    "tied_embeddings": true,
+    "mtp_modules": 0,
+    "layer_pattern": "10 blocks of [5 sliding-window attention layers + 1 global attention layer] = 60 layers (50 sliding, 10 global, global at layers 6, 12, ..., 60); dense FFN in every layer",
+    "attention": {
+      "type": "gqa",
+      "heads": 32,
+      "kv_heads": 16,
+      "head_dim": 256,
+      "window": 1024,
+      "notes": "Hybrid: sliding layers use 16 KV heads with head_dim 256 and window 1024; global layers use 4 KV heads with head_dim 512 and can attend to the full 262144-token context. Global layers set K=V (attention_k_eq_v). QK-norm on queries and keys. RoPE base 1000000 on global layers, 10000 on sliding layers."
+    },
+    "ffn": {
+      "type": "dense",
+      "hidden": 21504,
+      "experts": 0,
+      "active_experts": 0,
+      "shared_experts": 0,
+      "expert_hidden": 0,
+      "notes": "No MoE in the 31B; a plain 21504-wide GELU-tanh MLP in all 60 layers."
+    },
+    "residual": "standard",
+    "other": "Final logit softcapping at 30.0. ~550M frozen ViT vision encoder (patch 16, 27 layers, width 1152, 16 heads). An auxiliary 4-layer MTP drafter (width 1024, 3 local + 1 global layer) cross-attends to the main model's KVs and is released separately for speculative decoding, so it is not part of the base checkpoint. Family notes: E2B/E4B add per-layer embeddings (PLE) - each decoder layer owns a small 256-dim embedding table over the 262144-token vocabulary, looked up per token and injected at that layer's input, which is why 5.1B/8B totals act like 2.3B/4.5B; E2B has 35 layers, 4:1 local:global and 20/35 cross-layer KV sharing, E4B has 42 layers, 5:1 and 18/42 sharing, and neither reuses K as V. The 26B-A4B sibling is the MoE variant: 30 layers, 128 experts with top-8 routing plus 1 shared expert, expert width 704."
+  },
+  "arch_sources": {
+    "d": { "url": "https://huggingface.co/google/gemma-4-31B/raw/main/config.json", "loc": "text_config.hidden_size" },
+    "vocab": { "url": "https://huggingface.co/google/gemma-4-31B/raw/main/config.json", "loc": "text_config.vocab_size" },
+    "ctx": { "url": "https://huggingface.co/google/gemma-4-31B/raw/main/config.json", "loc": "text_config.max_position_embeddings" },
+    "n_layers": { "url": "https://huggingface.co/google/gemma-4-31B/raw/main/config.json", "loc": "text_config.num_hidden_layers" },
+    "norm": { "url": "https://arxiv.org/html/2607.02770v2", "loc": "Sec. 2, Model Architecture" },
+    "pos": { "url": "https://huggingface.co/google/gemma-4-31B/raw/main/config.json", "loc": "text_config.rope_parameters" },
+    "act": { "url": "https://huggingface.co/google/gemma-4-31B/raw/main/config.json", "loc": "text_config.hidden_activation" },
+    "tied_embeddings": { "url": "https://huggingface.co/google/gemma-4-31B/raw/main/config.json", "loc": "text_config.tie_word_embeddings" },
+    "mtp_modules": { "url": "https://arxiv.org/html/2607.02770v2", "loc": "Sec. 2.6, Multi-Token Prediction Drafter" },
+    "layer_pattern": { "url": "https://huggingface.co/google/gemma-4-31B/raw/main/config.json", "loc": "text_config.layer_types" },
+    "attention": { "url": "https://huggingface.co/google/gemma-4-31B/raw/main/config.json", "loc": "text_config (num_attention_heads, num_key_value_heads, num_global_key_value_heads, head_dim, global_head_dim, sliding_window, attention_k_eq_v)" },
+    "ffn": { "url": "https://huggingface.co/google/gemma-4-31B/raw/main/config.json", "loc": "text_config.intermediate_size" },
+    "residual": { "url": "https://arxiv.org/html/2607.02770v2", "loc": "Sec. 2, Model Architecture (no non-standard residual scheme described)" },
+    "other": { "url": "https://ai.google.dev/gemma/docs/core/model_card_4", "loc": "Models Overview; Dense Models table; Mixture-of-Experts (MoE) Model table" }
+  },
+  "novelty": [
+    {
+      "mechanism": "Keys reused as values (unified K/V) in global attention layers",
+      "status": "made-mainstream-here",
+      "earliest_known": "Do Transformers Need Three Projections? Systematic Study of QKV Variants (Kayyam et al., 2026) - https://arxiv.org/abs/2606.04032",
+      "evidence": {
+        "text": "Gemma 4 sets keys equal to values only on the global-attention layers (skipped on E2B/E4B) to halve that part of the KV cache, and the report credits Kayyam et al. (2026) for the idea.",
+        "quote": "We improve memory efficiency by re-using keys as values in the global attention layers (except in E2B and E4B)",
+        "url": "https://arxiv.org/html/2607.02770v2",
+        "loc": "Sec. 2, Long-context efficiency"
+      }
+    },
+    {
+      "mechanism": "Proportional RoPE (p-RoPE) with partial rotation, applied only on global layers",
+      "status": "adopted",
+      "earliest_known": "Round and Round We Go! What makes Rotary Positional Encodings useful? (Barbero et al., ICLR 2025) - https://arxiv.org/abs/2410.06205",
+      "evidence": {
+        "text": "Global layers rotate only a quarter of each head (p=0.25) with base 1000000 while sliding layers keep ordinary RoPE at base 10000; the report lists this among optimizations that cut global KV cache by up to 37.5%.",
+        "quote": "To optimize memory for long contexts, global layers feature unified Keys and Values, and apply Proportional RoPE (p-RoPE).",
+        "url": "https://ai.google.dev/gemma/docs/core/model_card_4",
+        "loc": "Models Overview"
+      }
+    },
+    {
+      "mechanism": "5:1 sliding-window to global attention interleaving (4:1 on E2B)",
+      "status": "adopted",
+      "earliest_known": "Gemma 3 Technical Report (2025) - https://arxiv.org/abs/2503.19786",
+      "evidence": {
+        "text": "The report says the local-to-global ratio pattern follows Gemma 3, using five local layers per global layer everywhere except E2B, which keeps four.",
+        "quote": "that is, 4-to-1 local attention blocks for E2B and 5-to-1 for the rest.",
+        "url": "https://arxiv.org/html/2607.02770v2",
+        "loc": "Sec. 2, Long-context efficiency"
+      }
+    },
+    {
+      "mechanism": "Per-layer embeddings (PLE) for the small on-device variants",
+      "status": "adopted",
+      "earliest_known": "Gemma 3n (Google DeepMind, 2025) - https://ai.google.dev/gemma/docs/gemma-3n",
+      "evidence": {
+        "text": "E2B and E4B give every decoder layer its own small token embedding table, so a large share of parameters is used only for lookups and the effective size stays far below the total.",
+        "quote": "E2B and E4B use per-layer embeddings as in Gemma 3n",
+        "url": "https://arxiv.org/html/2607.02770v2",
+        "loc": "Sec. 2, Model Architecture"
+      }
+    }
+  ],
+  "adopted_by": [],
+  "summary": "Dense 31B decoder with 5:1 sliding/global attention, unified keys and values and p-RoPE on global layers, giving 256K context with a smaller KV cache.",
+  "explanation": [
+    {
+      "text": "Gemma 4 31B is a dense decoder-only transformer with 60 layers of width 5376 and 32 attention heads.",
+      "quote": "\"hidden_size\": 5376",
+      "url": "https://huggingface.co/google/gemma-4-31B/raw/main/config.json",
+      "loc": "text_config"
+    },
+    {
+      "text": "Attention alternates five 1024-token sliding-window layers with one full-attention layer, and the last layer is always global.",
+      "quote": "The models employ a hybrid attention mechanism that interleaves local sliding window attention with full global attention, ensuring the final layer is always global.",
+      "url": "https://ai.google.dev/gemma/docs/core/model_card_4",
+      "loc": "Models Overview"
+    },
+    {
+      "text": "In the ten global layers, four KV heads of width 512 share a key/value projection. Proportional RoPE (p-RoPE) rotates a quarter of the key coordinates. Sharing the projection allows the optimised cache described in the report.",
+      "quote": "To optimize memory for long contexts, global layers feature unified Keys and Values, and apply Proportional RoPE (p-RoPE).",
+      "url": "https://ai.google.dev/gemma/docs/core/model_card_4",
+      "loc": "Models Overview"
+    },
+    {
+      "text": "The E2B/E4B variants instead spend parameters on per-layer embeddings: a 256-dim lookup table per decoder layer over the 262144-token vocabulary, which is why 5.1B/8B totals behave like 2.3B/4.5B models.",
+      "quote": "PLE gives each decoder layer its own small embedding for every token.",
+      "url": "https://ai.google.dev/gemma/docs/core/model_card_4",
+      "loc": "Dense Models"
+    }
+  ],
+  "strengths": [
+    {
+      "text": "The report attributes up to 37.5% lower global KV cache to K/V sharing, p-RoPE and its KV-cache optimizations combined, which is what makes 256K context practical.",
+      "quote": "these optimizations reduce the global KV cache footprint by up to 37.5%",
+      "url": "https://arxiv.org/html/2607.02770v2",
+      "loc": "Sec. 1, Introduction"
+    },
+    {
+      "text": "One architecture family spans phone-class (E2B, E4B) to workstation (31B) deployment.",
+      "quote": "Their diverse sizes make them deployable in environments ranging from high-end phones to laptops and servers",
+      "url": "https://ai.google.dev/gemma/docs/core/model_card_4",
+      "loc": "Models Overview"
+    },
+    {
+      "text": "The 12B sibling removes separate encoders entirely and feeds raw patches and waveforms to the decoder, cutting multimodal latency and allowing single-pass fine-tuning.",
+      "quote": "This unified approach means all modalities flow straight into a single decoder-only transformer, reducing multimodal latency and allowing the entire model to be fine-tuned in one pass.",
+      "url": "https://ai.google.dev/gemma/docs/core/model_card_4",
+      "loc": "Dense Models"
+    }
+  ],
+  "weaknesses": [
+    {
+      "text": "The official limitations note that the model is not a knowledge base and can produce incorrect or outdated facts.",
+      "origin": "paper-limitations",
+      "quote": "Models generate responses based on information they learned from their training datasets, but they are not knowledge bases.",
+      "url": "https://ai.google.dev/gemma/docs/core/model_card_4",
+      "loc": "Limitations"
+    },
+    {
+      "text": "Nuance, sarcasm and figurative language are named failure modes for this family.",
+      "origin": "paper-limitations",
+      "quote": "Models might struggle to grasp subtle nuances, sarcasm, or figurative language.",
+      "url": "https://ai.google.dev/gemma/docs/core/model_card_4",
+      "loc": "Limitations"
+    },
+    {
+      "text": "Capability is bounded by the coverage and quality of the pre-training data, and the 31B variant has no audio input.",
+      "origin": "paper-limitations",
+      "quote": "The quality and diversity of the training data significantly influence the model's capabilities.",
+      "url": "https://ai.google.dev/gemma/docs/core/model_card_4",
+      "loc": "Limitations"
+    }
+  ],
+  "links": {
+    "paper": "https://arxiv.org/abs/2607.02770",
+    "config": "https://huggingface.co/google/gemma-4-31B/blob/main/config.json"
+  },
+  "unreachable": [
+    "https://ai.google.dev/gemma/docs/gemma-3n/model-card"
+  ],
+  "confidence_notes": "The brief said there is no paper, but the official model card links a technical report (arXiv:2607.02770), which I used and cite. All 31B dimensions come from the Hugging Face config.json; the report and model card give parameter counts and the layer pattern but no LLM dimension table. head_dim is 256 on sliding layers and 512 on global layers, so 'head_dim' follows the config's base field and the global value is in attention.notes. mtp_modules is 0 because the MTP drafter is a separate 4-layer checkpoint released on 2026-04-16, not part of the base model. The 2026-03-31 date is from the official releases page ('Release of Gemma 4 in E2B, E4B, 31B and 26B A4B sizes'), while the HF repo was created 2026-03-12. 'residual: standard' is an inference: neither the report nor the model card describes hyper-connections or any other residual variant. PLE details (256-dim per-layer tables, 20/35 and 18/42 KV sharing) come from the E2B/E4B config.json files; the Gemma 3n docs URL listed as unreachable served a generic landing page instead of the model card. The 31B has no audio encoder per the dense model table."
+}

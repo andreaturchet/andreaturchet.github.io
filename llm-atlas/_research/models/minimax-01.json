@@ -1,0 +1,225 @@
+{
+ "id": "minimax-01",
+ "name": "MiniMax-Text-01",
+ "org": "MiniMax",
+ "date": "2025-01-14",
+ "family": "hybrid",
+ "params": {
+  "total": "456B",
+  "active": "45.9B"
+ },
+ "arch": {
+  "d": 6144,
+  "vocab": 200064,
+  "ctx": 1000000,
+  "n_layers": 80,
+  "norm": "rmsnorm, post-norm (PostNorm placed after the residual add, with DeepNorm scaling; config postnorm=true, layernorm alpha 3.5566 / beta 1.0)",
+  "pos": "partial-rope",
+  "act": "swiglu",
+  "tied_embeddings": false,
+  "layer_pattern": "80 layers = 10 repetitions of [7 lightning-attention (TransNormer) blocks + 1 softmax-attention block]; MoE FFN in every layer",
+  "attention": {
+   "type": "lightning",
+   "heads": 64,
+   "kv_heads": 64,
+   "head_dim": 128,
+   "window": 0,
+   "notes": "Lightning attention in 70 of 80 layers: tiled linear attention with a left-product intra-block term and a right-product inter-block term over a running KV state, so training cost is linear in sequence length. The derivation omits normalization, SiLU activation and gating, which the block does include. No positional embedding in these layers."
+  },
+  "secondary_mixer": {
+   "type": "gqa",
+   "heads": 64,
+   "notes": "Full softmax attention in every 8th layer (10 of 80). GQA with group size 8 (8 KV heads), head_dim 128. RoPE applied to half of the head dimension (rotary_dim 64); paper Sec. 2 gives base frequency 10000, config rope_theta is 10000000."
+  },
+  "ffn": {
+   "type": "moe",
+   "hidden": 9216,
+   "experts": 32,
+   "active_experts": 2,
+   "shared_experts": 0,
+   "expert_hidden": 9216,
+   "router": "softmax",
+   "notes": "Top-2 of 32 experts per token, no shared expert (config shared_intermediate_size=0). Token-drop capacity limits per expert. Paper Eq. 1 uses a softmax gate; the config field shared_moe_mode is \"sigmoid\". A global router all-gathers per-expert token counts across expert-parallel groups before dispatch."
+  },
+  "residual": "standard",
+  "other": "Trained on contexts up to 1M tokens and extrapolates to 4M tokens at inference (NIAH pressure test); config max_position_embeddings is 10240000. Long-context training uses varlen ring attention for the softmax layers and LASP+ (all-gather of local KV prefix sums) for the lightning layers."
+ },
+ "arch_sources": {
+  "d": {
+   "url": "https://arxiv.org/html/2501.08313",
+   "loc": "Sec. 2 Model Architecture"
+  },
+  "vocab": {
+   "url": "https://huggingface.co/MiniMaxAI/MiniMax-Text-01/raw/main/config.json",
+   "loc": "config.json vocab_size"
+  },
+  "ctx": {
+   "url": "https://arxiv.org/html/2501.08313",
+   "loc": "Abstract"
+  },
+  "n_layers": {
+   "url": "https://arxiv.org/html/2501.08313",
+   "loc": "Sec. 2 Model Architecture"
+  },
+  "norm": {
+   "url": "https://arxiv.org/html/2501.08313",
+   "loc": "Sec. 2.3, Table 5; config.json postnorm"
+  },
+  "pos": {
+   "url": "https://arxiv.org/html/2501.08313",
+   "loc": "Sec. 2 Model Architecture; config.json rotary_dim / rope_theta"
+  },
+  "act": {
+   "url": "https://huggingface.co/MiniMaxAI/MiniMax-Text-01/raw/main/config.json",
+   "loc": "config.json hidden_act; Fig. 3"
+  },
+  "tied_embeddings": {
+   "url": "https://huggingface.co/MiniMaxAI/MiniMax-Text-01/raw/main/config.json",
+   "loc": "config.json tie_word_embeddings"
+  },
+  "layer_pattern": {
+   "url": "https://arxiv.org/html/2501.08313",
+   "loc": "Sec. 2 Model Architecture; config.json attn_type_list"
+  },
+  "attention": {
+   "url": "https://arxiv.org/html/2501.08313",
+   "loc": "Sec. 2.2.1; Sec. 2 Model Architecture"
+  },
+  "secondary_mixer": {
+   "url": "https://arxiv.org/html/2501.08313",
+   "loc": "Sec. 2 Model Architecture"
+  },
+  "ffn": {
+   "url": "https://arxiv.org/html/2501.08313",
+   "loc": "Sec. 2.1; Sec. 2 Model Architecture; config.json"
+  },
+  "residual": {
+   "url": "https://arxiv.org/html/2501.08313",
+   "loc": "Sec. 2.3 (Pre vs Post Layer Normalization)"
+  },
+  "other": {
+   "url": "https://arxiv.org/html/2501.08313",
+   "loc": "Sec. 4.2 Long-Context Extension; Sec. 3.2; config.json max_position_embeddings"
+  }
+ },
+ "novelty": [
+  {
+   "mechanism": "Lightning (linear) attention at 456B scale",
+   "status": "made-mainstream-here",
+   "earliest_known": "Various Lengths, Constant Speed: Efficient Language Modeling with Lightning Attention (Qin et al., 2024, ICML), https://arxiv.org/abs/2405.17381",
+   "evidence": {
+    "text": "The report presents itself as the first large-scale deployment of linear attention in a frontier-scale model, using lightning attention in 70 of 80 layers.",
+    "quote": "We demonstrate the first successful large-scale implementation of linear attention.",
+    "url": "https://arxiv.org/html/2501.08313",
+    "loc": "Sec. 1, contributions"
+   }
+  },
+  {
+   "mechanism": "Interleaving linear-attention layers with periodic full softmax attention (7:1)",
+   "status": "made-mainstream-here",
+   "earliest_known": "Jamba: A Hybrid Transformer-Mamba Language Model (2024), which interleaved Transformer and Mamba blocks at 52B, https://arxiv.org/abs/2403.19887",
+   "evidence": {
+    "text": "Pure lightning attention failed on retrieval, so the design keeps one softmax-attention block after every seven linear blocks.",
+    "quote": "one transformer block with softmax attention follows every seven transnormer blocks",
+    "url": "https://arxiv.org/html/2501.08313",
+    "loc": "Sec. 1 Introduction"
+   }
+  },
+  {
+   "mechanism": "Global router for cross-expert-parallel MoE load balancing",
+   "status": "introduced-here",
+   "earliest_known": "Builds on the GShard auxiliary load-balancing loss (Lepikhin et al., 2020, arXiv:2006.16668); the cross-EP global dispatch itself appears new here",
+   "evidence": {
+    "text": "An extra all-gather synchronizes per-expert token counts across expert-parallel groups before dispatch, reducing token drop under a fixed capacity.",
+    "quote": "we implement a global token dispatching strategy across EP groups",
+    "url": "https://arxiv.org/html/2501.08313",
+    "loc": "Sec. 2.1, Global Router"
+   }
+  }
+ ],
+ "adopted_by": [
+  {
+   "model": "MiniMax-M1",
+   "mechanism": "Hybrid lightning + softmax attention MoE",
+   "url": "https://arxiv.org/abs/2506.13585",
+   "quote": "powered by a hybrid Mixture-of-Experts (MoE) architecture combined with a lightning attention mechanism"
+  }
+ ],
+ "summary": "A 456B-parameter MoE that runs lightning (linear) attention in 70 of 80 layers, keeping full attention every eighth layer to preserve retrieval.",
+ "explanation": [
+  {
+   "text": "The stack alternates seven linear (TransNormer/lightning) blocks with one softmax-attention block, repeated ten times to 80 layers.",
+   "quote": "one transformer block with softmax attention follows every seven transnormer blocks",
+   "url": "https://arxiv.org/html/2501.08313",
+   "loc": "Sec. 1 Introduction"
+  },
+  {
+   "text": "Every layer uses a top-2-of-32 MoE feed-forward network with expert hidden size 9216.",
+   "quote": "each layer incorporates 32 experts with a top-2 routing strategy",
+   "url": "https://arxiv.org/html/2501.08313",
+   "loc": "Sec. 2 Model Architecture"
+  },
+  {
+   "text": "The authors chose post-norm with DeepNorm over the usual pre-norm, which they say reduces a deep model's effective depth; in their ablation post-norm scored higher on every metric.",
+   "quote": "PostNorm consistently outperforms PreNorm across all evaluated metrics.",
+   "url": "https://arxiv.org/html/2501.08313",
+   "loc": "Sec. 2.3, Table 5"
+  },
+  {
+   "text": "Training ran at 1M tokens and the linear layers let inference extrapolate four times further.",
+   "quote": "The context window of MiniMax-Text-01 can reach up to 1 million tokens during training and extrapolate to 4 million tokens during inference at an affordable cost.",
+   "url": "https://arxiv.org/html/2501.08313",
+   "loc": "Abstract"
+  }
+ ],
+ "strengths": [
+  {
+   "text": "Linear layers give roughly constant training throughput as sequence length grows, unlike FlashAttention-2.",
+   "quote": "lightning attention achieves a constant training speed irrespective of the sequence length and is the sole linear model that outperforms FlashAttention2.",
+   "url": "https://arxiv.org/html/2501.08313",
+   "loc": "Sec. 2.2.4"
+  },
+  {
+   "text": "The hybrid recovers retrieval and length extrapolation, matching or beating pure softmax attention on those tasks.",
+   "quote": "the hybrid-lightning attention not only matches but surpasses the retrieval and extrapolation capabilities of softmax attention",
+   "url": "https://arxiv.org/html/2501.08313",
+   "loc": "Sec. 2.2.2.3"
+  },
+  {
+   "text": "First reported deployment of linear attention at hundreds of billions of parameters, with kernels and parallelism built for it.",
+   "quote": "We demonstrate the first successful large-scale implementation of linear attention.",
+   "url": "https://arxiv.org/html/2501.08313",
+   "loc": "Sec. 1, contributions"
+  }
+ ],
+ "weaknesses": [
+  {
+   "text": "The architecture still relies on full softmax attention for one eighth of its layers, so context scaling is not fully linear end to end.",
+   "origin": "paper-limitations",
+   "quote": "The model currently retains a 1/8 component with vanilla softmax attention.",
+   "url": "https://arxiv.org/html/2501.08313",
+   "loc": "Sec. 7 Conclusion and Future work"
+  },
+  {
+   "text": "Long-context evaluation was judged artificial, with little measurement of long-document reasoning.",
+   "origin": "paper-limitations",
+   "quote": "Current evaluation datasets for long-context retrieval tasks are primarily designed for artificial or simplified scenarios",
+   "url": "https://arxiv.org/html/2501.08313",
+   "loc": "Sec. 7 Conclusion and Future work"
+  },
+  {
+   "text": "Later MiniMax work reports that at larger scale the hybrid design showed clear deficits on multi-hop reasoning, which motivated MiniMax-M2 returning to full attention in every layer.",
+   "origin": "later-work",
+   "quote": "The price paid became obvious at a larger scale: the model had clear deficits in complex, multi-hop reasoning tasks.",
+   "url": "https://huggingface.co/blog/MiniMax-AI/why-did-m2-end-up-as-a-full-attention-model",
+   "loc": "Sec. III, Benchmarks are a Leaky Abstraction"
+  }
+ ],
+ "links": {
+  "paper": "https://arxiv.org/abs/2501.08313",
+  "config": "https://huggingface.co/MiniMaxAI/MiniMax-Text-01/blob/main/config.json",
+  "code": "https://github.com/MiniMax-AI/MiniMax-Text-01"
+ },
+ "unreachable": [],
+ "confidence_notes": "ctx is set to the 1M training length; the paper claims 4M extrapolation at inference and the config's max_position_embeddings is 10240000. Paper Sec. 2 states RoPE base frequency 10000 while config.json has rope_theta 10000000; the config value is quoted here but the discrepancy is unresolved. Router type is ambiguous: paper Eq. 1 uses a softmax over top-k gate logits, while config has shared_moe_mode=\"sigmoid\". The M2 explanation comes from a Hugging Face community article by the MiniMax-AI account (published 30 Oct 2025), not a peer-reviewed report; it is used only as later-work context. Whether the 7:1 hybrid interleave itself counts as new is arguable; Jamba (2024) is the earliest interleaved sub-quadratic/attention hybrid I found, but it mixes Mamba rather than linear attention. Lightning attention is credited by the paper to Qin et al. (2024, ICML), several of whose authors are MiniMax staff."
+}

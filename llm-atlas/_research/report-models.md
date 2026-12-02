@@ -1,0 +1,13 @@
+### inkling2-mini: 16 ok, 0 not found
+### glm-5.4: 17 ok, 0 not found
+### gemma4-e2b: 8 ok, 0 not found
+### lfm2.5-1.2b-base: 11 ok, 0 not found
+### dory1-4b: 11 ok, 0 not found
+### zaya1-8b: 11 ok, 0 not found
+### llama4-maverick: 9 ok, 0 not found
+### olala-mini-7a1b: 11 ok, 0 not found
+### mistral-large4: 11 ok, 0 not found
+### olmicro-2.7b: 10 ok, 0 not found
+### hy4: 10 ok, 0 not found
+### mimo-v2.6-flash-rl: 9 ok, 0 not found
+### amazon-ergo: 10 ok, 0 not found

@@ -1,0 +1,92 @@
+{
+ "id": "mistral-large4",
+ "summary": "A sparse index selects up to 2,048 positions for latent attention. Selected late blocks also read the same latent KV from block 36.",
+ "links": {
+  "paper": "https://huggingface.co/mistralai/Mistral-Large-4-1T-A52B",
+  "config": "https://huggingface.co/mistralai/Mistral-Large-4-1T-A52B/blob/main/config.json",
+  "implementation": "https://github.com/huggingface/transformers/blob/main/src/transformers/models/mistral_large4/modeling_mistral_large4.py"
+ },
+ "explanation": [
+  {
+   "text": "Sparse attention selects up to 2,048 positions. Some blocks recompute the index while others read the previous selection.",
+   "quote": "We therefore share a single DSA indexer among the former SWA layers within each of these groups.",
+   "url": "https://huggingface.co/mistralai/Mistral-Large-4-1T-A52B/blob/main/assets/technical_report.pdf",
+   "loc": "§ 3.2.3 · DeepSeek Sparse Attention (DSA)",
+   "ok": true
+  },
+  {
+   "text": "Blocks 40, 44 and every fourth block through 72 reuse the latent cache of block 36. Block numbers here start at one.",
+   "quote": "The resulting architecture removed sliding-window constraints and CLA, while preserving YOCO sharing among the original global-attention layers in the second half of the network.",
+   "url": "https://huggingface.co/mistralai/Mistral-Large-4-1T-A52B/blob/main/assets/technical_report.pdf",
+   "loc": "§ 3.2.2 · Scaling up to the full model",
+   "ok": true
+  },
+  {
+   "text": "The checkpoint ships a DSpark draft head next to the backbone: three dense MLA layers that propose blocks of three tokens with a recurrent Markov head.",
+   "quote": "The checkpoint ships a DSpark draft head next to the target weights: 3 dense MLA draft layers in BF16 that propose a block of 3 tokens with a recurrent Markov head.",
+   "url": "https://huggingface.co/mistralai/Mistral-Large-4-1T-A52B",
+   "loc": "Model card · Speculative decoding (DSpark)",
+   "ok": true
+  },
+  {
+   "text": "Every fourth block is one of the original global layers and still uses no positional encoding (NoPE).",
+   "quote": "The original NoPE/global layers remained NoPE; their second-half YOCO consumers continued to reuse the KV representation from the first half.",
+   "url": "https://huggingface.co/mistralai/Mistral-Large-4-1T-A52B/blob/main/assets/technical_report.pdf",
+   "loc": "§ 3.2.2 · Scaling up to the full model",
+   "ok": true
+  },
+  {
+   "text": "The other blocks were sliding-window layers in Mistral's first design. Model surgery turned them into independent full-context attention layers, with LeRoPE and SSMax added for flexibility.",
+   "quote": "Former SWA layers became independent full-context attention layers, with LeRoPE and SSMax providing additional flexibility.",
+   "url": "https://huggingface.co/mistralai/Mistral-Large-4-1T-A52B/blob/main/assets/technical_report.pdf",
+   "loc": "§ 3.2.2 · Scaling up to the full model",
+   "ok": true
+  }
+ ],
+ "strengths": [
+  {
+   "text": "Nine late blocks can read prior KV without allocating a new latent cache.",
+   "quote": "Full-attention layers in the second half of the transformer attend to the KV cache produced by the first half instead of maintaining their own KV cache.",
+   "url": "https://huggingface.co/mistralai/Mistral-Large-4-1T-A52B/blob/main/assets/technical_report.pdf",
+   "loc": "§ 3.1 · Agentic penalty on architecture",
+   "ok": true
+  },
+  {
+   "text": "DSpark speculative decoding does not change the target model's outputs. Mistral measured up to 1.9x higher throughput than serving the target model alone.",
+   "quote": "DSpark speeds up decoding without changing the target model's outputs: we measured up to 1.9x higher throughput than serving the target model alone.",
+   "url": "https://huggingface.co/mistralai/Mistral-Large-4-1T-A52B",
+   "loc": "Model card · Speculative decoding (DSpark)",
+   "ok": true
+  },
+  {
+   "text": "From layer 16 on (counting from zero), former sliding-window layers with highly similar attention patterns share one DSA indexer, which reduces indexer overhead.",
+   "quote": "To further reduce indexer overhead, we analyzed cross-layer attention patterns and found high similarity among former SWA layers within the original hybrid-attention groups starting at L16. We therefore share a single DSA indexer among the former SWA layers",
+   "url": "https://huggingface.co/mistralai/Mistral-Large-4-1T-A52B/blob/main/assets/technical_report.pdf",
+   "loc": "§ 3.2.3 · DeepSeek Sparse Attention (DSA)",
+   "ok": true
+  }
+ ],
+ "weaknesses": [
+  {
+   "text": "The published active count depends on whether embeddings and the output layer are included.",
+   "quote": "52 billion including embeddings and output layers",
+   "url": "https://huggingface.co/mistralai/Mistral-Large-4-1T-A52B",
+   "loc": "Model card",
+   "ok": true
+  },
+  {
+   "text": "Under plain tensor parallelism the KV cache is replicated across ranks, which severely limits concurrency and the KV-cache hit rate.",
+   "quote": "naive tensor parallelism (TP) gives the best latency but suffers from KV replication across TP ranks, severely limiting the system's concurrency and KV-cache hit rate.",
+   "url": "https://huggingface.co/mistralai/Mistral-Large-4-1T-A52B/blob/main/assets/technical_report.pdf",
+   "loc": "§ 6 · Production inference",
+   "ok": true
+  },
+  {
+   "text": "Mistral set out to remove the KV-cache compression of its first design and bring the model close to full attention, temporarily sacrificing inference optimizations for model performance.",
+   "quote": "The goal was to remove KV-cache compression mechanisms to achieve an architecture as close as possible to a full-attention model. Although this approach temporarily sacrificed inference optimizations, we prioritized model performance.",
+   "url": "https://huggingface.co/mistralai/Mistral-Large-4-1T-A52B/blob/main/assets/technical_report.pdf",
+   "loc": "§ 3.2 · Model surgery",
+   "ok": true
+  }
+ ]
+}

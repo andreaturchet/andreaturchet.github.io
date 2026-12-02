@@ -1,0 +1,277 @@
+{
+ "id": "qwen3-235b",
+ "name": "Qwen3-235B-A22B",
+ "org": "Qwen Team, Alibaba Cloud",
+ "date": "2025-04-29",
+ "family": "moe",
+ "params": {
+  "total": "235B",
+  "active": "22B"
+ },
+ "arch": {
+  "d": 4096,
+  "vocab": 151936,
+  "ctx": 131072,
+  "n_layers": 94,
+  "norm": "RMSNorm, pre-normalization (before attention and before FFN)",
+  "pos": "rope",
+  "act": "swiglu",
+  "tied_embeddings": false,
+  "mtp_modules": 0,
+  "layer_pattern": "94 identical decoder layers, each = GQA self-attention (QK-Norm) + MoE FFN with 128 experts and top-8 routing; no dense FFN layers, no shared experts",
+  "attention": {
+   "type": "gqa",
+   "heads": 64,
+   "kv_heads": 4,
+   "head_dim": 128,
+   "window": 0,
+   "notes": "No sliding window (config sliding_window is null). QKV bias removed relative to Qwen2; QK-Norm applied to queries and keys for training stability. RoPE base frequency raised from 10000 to 1000000 with ABF, plus YaRN and Dual Chunk Attention for a four-fold inference-time context extension."
+  },
+  "ffn": {
+   "type": "moe",
+   "hidden": 12288,
+   "experts": 128,
+   "active_experts": 8,
+   "shared_experts": 0,
+   "expert_hidden": 1536,
+   "router": "top-8 selection with gate probabilities renormalized over the selected experts (norm_topk_prob = true)",
+   "notes": "Fine-grained expert segmentation following Qwen2.5-MoE/DeepSeekMoE; no shared experts, unlike Qwen2.5-MoE. Router auxiliary loss coefficient 0.001, computed with a global-batch load-balancing loss. The 12288 value is config intermediate_size and is not used by the MoE layers; each expert uses moe_intermediate_size 1536."
+  },
+  "residual": "standard",
+  "other": "Byte-level BPE tokenizer with 151936 entries in config.json (the report text states 151,669). attention_bias false, attention_dropout 0, bf16 weights, Apache 2.0. Post-training adds unified thinking and non-thinking modes selected through the chat template, plus a user-set thinking-token budget."
+ },
+ "arch_sources": {
+  "d": {
+   "url": "https://huggingface.co/Qwen/Qwen3-235B-A22B/raw/main/config.json",
+   "loc": "hidden_size"
+  },
+  "vocab": {
+   "url": "https://huggingface.co/Qwen/Qwen3-235B-A22B/raw/main/config.json",
+   "loc": "vocab_size"
+  },
+  "ctx": {
+   "url": "https://arxiv.org/html/2505.09388v1",
+   "loc": "Table 2 (Context Length 128K); native 32768 with YaRN per model card"
+  },
+  "n_layers": {
+   "url": "https://arxiv.org/html/2505.09388v1",
+   "loc": "Table 2"
+  },
+  "norm": {
+   "url": "https://arxiv.org/html/2505.09388v1",
+   "loc": "Sec. 2"
+  },
+  "pos": {
+   "url": "https://arxiv.org/html/2505.09388v1",
+   "loc": "Sec. 2 and Sec. 3.2"
+  },
+  "act": {
+   "url": "https://arxiv.org/html/2505.09388v1",
+   "loc": "Sec. 2"
+  },
+  "tied_embeddings": {
+   "url": "https://huggingface.co/Qwen/Qwen3-235B-A22B/raw/main/config.json",
+   "loc": "tie_word_embeddings"
+  },
+  "mtp_modules": {
+   "url": "https://huggingface.co/Qwen/Qwen3-235B-A22B/raw/main/config.json",
+   "loc": "config.json (architecture Qwen3MoeForCausalLM; no multi-token-prediction keys)"
+  },
+  "layer_pattern": {
+   "url": "https://arxiv.org/html/2505.09388v1",
+   "loc": "Sec. 2"
+  },
+  "attention.type": {
+   "url": "https://arxiv.org/html/2505.09388v1",
+   "loc": "Sec. 2"
+  },
+  "attention.heads": {
+   "url": "https://huggingface.co/Qwen/Qwen3-235B-A22B/raw/main/config.json",
+   "loc": "num_attention_heads / num_key_value_heads / head_dim"
+  },
+  "attention.window": {
+   "url": "https://huggingface.co/Qwen/Qwen3-235B-A22B/raw/main/config.json",
+   "loc": "sliding_window / use_sliding_window"
+  },
+  "ffn.experts": {
+   "url": "https://arxiv.org/html/2505.09388v1",
+   "loc": "Sec. 2"
+  },
+  "ffn.expert_hidden": {
+   "url": "https://huggingface.co/Qwen/Qwen3-235B-A22B/raw/main/config.json",
+   "loc": "moe_intermediate_size"
+  },
+  "ffn.router": {
+   "url": "https://huggingface.co/Qwen/Qwen3-235B-A22B/raw/main/config.json",
+   "loc": "num_experts_per_tok / norm_topk_prob / router_aux_loss_coef"
+  },
+  "ffn.notes": {
+   "url": "https://arxiv.org/html/2505.09388v1",
+   "loc": "Sec. 2"
+  },
+  "residual": {
+   "url": "https://arxiv.org/html/2505.09388v1",
+   "loc": "Sec. 2"
+  },
+  "other": {
+   "url": "https://arxiv.org/html/2505.09388v1",
+   "loc": "Sec. 2 and Sec. 4.3"
+  }
+ },
+ "novelty": [
+  {
+   "mechanism": "128-expert fine-grained MoE with top-8 routing and no shared experts",
+   "status": "adopted",
+   "earliest_known": "DeepSeekMoE: Towards Ultimate Expert Specialization in Mixture-of-Experts Language Models (2024), https://arxiv.org/abs/2401.06066",
+   "evidence": {
+    "text": "The report follows Qwen2.5-MoE and fine-grained expert segmentation, but drops the shared experts that DeepSeekMoE introduced, so all capacity sits in routed experts.",
+    "quote": "Unlike Qwen2.5-MoE, the Qwen3-MoE design excludes shared experts.",
+    "url": "https://arxiv.org/html/2505.09388v1",
+    "loc": "Sec. 2"
+   }
+  },
+  {
+   "mechanism": "QK-Norm inside grouped-query attention",
+   "status": "adopted",
+   "earliest_known": "Query-Key Normalization for Transformers (2020), https://arxiv.org/abs/2010.04245; popularized at scale by Scaling Vision Transformers to 22 Billion Parameters (2023), https://arxiv.org/abs/2302.05442",
+   "evidence": {
+    "text": "Qwen3 removes the QKV bias used in Qwen2 and applies normalization to queries and keys to keep training stable, citing the ViT-22B paper.",
+    "quote": "introduce QK-Norm",
+    "url": "https://arxiv.org/html/2505.09388v1",
+    "loc": "Sec. 2"
+   }
+  },
+  {
+   "mechanism": "Global-batch load-balancing loss for MoE routers",
+   "status": "adopted",
+   "earliest_known": "Demons in the Detail: On Implementing Load Balancing Loss for Training Specialized Mixture-of-Expert Models (2025), https://arxiv.org/abs/2501.11873",
+   "evidence": {
+    "text": "Qwen3 computes the router auxiliary loss over the global batch rather than per micro-batch, which the cited paper argues encourages expert specialization.",
+    "quote": "we adopt the global-batch load balancing loss",
+    "url": "https://arxiv.org/html/2505.09388v1",
+    "loc": "Sec. 2"
+   }
+  },
+  {
+   "mechanism": "Single model with thinking and non-thinking modes",
+   "status": "made-mainstream-here",
+   "earliest_known": "No earlier open-weight model found in this session; the report presents it as Qwen3's key innovation (Qwen3 Technical Report, 2025)",
+   "evidence": {
+    "text": "Instead of shipping a reasoning model and a chat model separately, Qwen3 trains one weight set that switches modes through the chat template.",
+    "quote": "A key innovation in Qwen3 is the integration of thinking mode (for complex, multi-step reasoning) and non-thinking mode (for rapid, context-driven responses) into a unified framework.",
+    "url": "https://arxiv.org/html/2505.09388v1",
+    "loc": "Abstract"
+   }
+  },
+  {
+   "mechanism": "User-controlled thinking-token budget",
+   "status": "made-mainstream-here",
+   "earliest_known": "s1: Simple test-time scaling (2025), which introduced budget forcing, https://arxiv.org/abs/2501.19393",
+   "evidence": {
+    "text": "A user-supplied token threshold truncates the reasoning trace and inserts a stop-thinking instruction, letting latency trade off against accuracy at inference time.",
+    "quote": "Qwen3 introduces a thinking budget mechanism, allowing users to allocate computational resources adaptively during inference",
+    "url": "https://arxiv.org/html/2505.09388v1",
+    "loc": "Abstract"
+   }
+  }
+ ],
+ "adopted_by": [
+  {
+   "model": "DeepSeek-V3.1",
+   "mechanism": "One weight set serving both thinking and non-thinking modes",
+   "url": "https://api-docs.deepseek.com/news/news250821",
+   "quote": "Hybrid inference: Think & Non-Think"
+  }
+ ],
+ "summary": "A 94-layer sparse MoE (235B total, 22B active) pairing GQA with QK-Norm and top-8 routing, with thinking and non-thinking modes in one set of weights.",
+ "explanation": [
+  {
+   "text": "The backbone is a 94-layer decoder-only Transformer with hidden size 4096 and no dense FFN layers.",
+   "quote": "Number of Layers: 94",
+   "url": "https://huggingface.co/Qwen/Qwen3-235B-A22B/raw/main/README.md",
+   "loc": "Model Overview"
+  },
+  {
+   "text": "Attention is grouped-query with 64 query heads and 4 KV heads at head dimension 128, with normalization on queries and keys.",
+   "quote": "introduce QK-Norm",
+   "url": "https://arxiv.org/html/2505.09388v1",
+   "loc": "Sec. 2"
+  },
+  {
+   "text": "Every layer routes each token to 8 of 128 experts with a 1536-wide expert FFN, so per-token compute stays near that of a much smaller dense model.",
+   "quote": "The Qwen3 MoE models have 128 total experts with 8 activated experts per token.",
+   "url": "https://arxiv.org/html/2505.09388v1",
+   "loc": "Sec. 2"
+  },
+  {
+   "text": "There are no shared experts, so the whole FFN capacity is conditional on the router.",
+   "quote": "Unlike Qwen2.5-MoE, the Qwen3-MoE design excludes shared experts.",
+   "url": "https://arxiv.org/html/2505.09388v1",
+   "loc": "Sec. 2"
+  },
+  {
+   "text": "Post-training fuses reasoning and direct-answer behaviour into the same weights, selected by /think and /no_think flags in the chat template.",
+   "quote": "A key innovation in Qwen3 is the integration of thinking mode (for complex, multi-step reasoning) and non-thinking mode (for rapid, context-driven responses) into a unified framework.",
+   "url": "https://arxiv.org/html/2505.09388v1",
+   "loc": "Abstract"
+  }
+ ],
+ "strengths": [
+  {
+   "text": "Strong parameter efficiency: the base model beats DeepSeek-V3-Base on 14 of 15 benchmarks with roughly a third of the total parameters.",
+   "quote": "outperforms DeepSeek-V3-Base on 14 out of 15 evaluation benchmarks",
+   "url": "https://arxiv.org/html/2505.09388v1",
+   "loc": "Sec. 3.3, Qwen3-235B-A22B-Base"
+  },
+  {
+   "text": "Efficient activation footprint: only 22B of the 235B parameters run per token, keeping inference cost well below a dense model of the same quality.",
+   "quote": "is an MoE model with a total of 235 billion parameters and 22 billion activated ones per token",
+   "url": "https://arxiv.org/html/2505.09388v1",
+   "loc": "Sec. 1"
+  },
+  {
+   "text": "Long-context handling is competitive with similar-size Qwen2.5 models on RULER when thinking is off.",
+   "quote": "In non-thinking mode, Qwen3 outperforms Qwen2.5 models of a similar size in long-context processing tasks.",
+   "url": "https://arxiv.org/html/2505.09388v1",
+   "loc": "Appendix A.1.1"
+  },
+  {
+   "text": "One deployment serves both fast chat and long reasoning, and the reasoning length can be capped by a token budget.",
+   "quote": "Qwen3 introduces a thinking budget mechanism, allowing users to allocate computational resources adaptively during inference",
+   "url": "https://arxiv.org/html/2505.09388v1",
+   "loc": "Abstract"
+  }
+ ],
+ "weaknesses": [
+  {
+   "text": "Alibaba later abandoned the unified thinking/non-thinking design for this generation, saying separately trained Instruct and Thinking models give better quality; the 2507 refresh split the model in two.",
+   "origin": "later-work",
+   "quote": "we decided to stop using hybrid thinking mode",
+   "url": "https://www.theregister.com/software/2025/07/31/alibaba-admits-qwen3s-hybrid-thinking-mode-was-dumb/1284173",
+   "loc": "para. 2"
+  },
+  {
+   "text": "Fusing the two modes and then applying general RL cost accuracy on hard reasoning: thinking-mode AIME'24 and LiveCodeBench scores fell after those stages, a trade-off the authors accepted.",
+   "origin": "paper-limitations",
+   "quote": "the performance in thinking mode actually decreases after these two training stages",
+   "url": "https://arxiv.org/html/2505.09388v1",
+   "loc": "Sec. 4.7"
+  },
+  {
+   "text": "Long-context retrieval is worse in thinking mode than in non-thinking mode (RULER average 92.2 versus 95.0), which the authors attribute to reasoning getting in the way of retrieval.",
+   "origin": "paper-limitations",
+   "quote": "may instead interfere with the retrieval process",
+   "url": "https://arxiv.org/html/2505.09388v1",
+   "loc": "Appendix A.1.1"
+  }
+ ],
+ "links": {
+  "paper": "https://arxiv.org/abs/2505.09388",
+  "config": "https://huggingface.co/Qwen/Qwen3-235B-A22B/raw/main/config.json",
+  "code": "https://github.com/QwenLM/Qwen3"
+ },
+ "unreachable": [
+  "https://www.theregister.com/2025/07/31/alibaba_admits_qwen3s_hybrid_thinking/ (404; the working article URL is used instead)"
+ ],
+ "confidence_notes": "Release date 2025-04-29 comes from the Qwen blog post 'Qwen3: Think Deeper, Act Faster'; the arXiv report is dated 2025-05-14. Context length: the report's Table 2 lists 128K, the model card states 32768 natively and 131072 with YaRN, and config.json has max_position_embeddings 40960 (32768 outputs plus 8192 prompts), so 131072 is recorded here. Vocabulary: config.json says 151936 while the report text says 151,669; the config value is used. The router is described as top-k with renormalized probabilities because config.json sets norm_topk_prob true but never names the softmax explicitly. No multi-token-prediction module is mentioned anywhere and config.json has no MTP keys, so mtp_modules is 0. The 12288 'hidden' FFN value is the config intermediate_size, which the MoE layers do not use."
+}

@@ -1,0 +1,233 @@
+{
+ "id": "sliding-window",
+ "title": "Local attention: the sliding window",
+ "plain_explanation": "In a standard transformer every token attends to every earlier token, so cost grows with the square of sequence length. Sliding-window attention replaces that full history with a fixed band: token i may look only at the w-1 tokens immediately before it, plus itself. The band moves with the query, so the attention matrix becomes a diagonal stripe instead of a full triangle, and cost grows linearly in sequence length. Stacking layers restores range: each layer lets information travel one more window, so after k layers a token can indirectly see about k times w positions. At inference the KV cache can become a ring buffer holding only the last w keys and values. Because distant tokens then need many hops, practical designs interleave a few global layers, a few global tokens, or initial sink tokens that every query can always attend to.",
+ "steps": [
+  "Project each token into a query, key and value vector, as in ordinary self-attention.",
+  "For query at position i, draw a band covering positions i-w+1 through i; mask every key outside the band to zero weight.",
+  "Slide the band one position to the right for the next query, so the stripe of allowed score cells moves along the diagonal of the attention matrix.",
+  "Softmax and weighted sum run only over the w keys inside the band, giving O(n*w) work per layer instead of O(n^2).",
+  "Stack layers: layer k hands information at most w positions further, so the reachable context grows to roughly k*w.",
+  "At generation time, write each new key and value into slot i mod w of a fixed-size ring buffer, overwriting the oldest entry.",
+  "Every few layers, swap in a global layer (or keep a few sink tokens) so a query can jump outside its local band."
+ ],
+ "origin": [
+  {
+   "what": "First restricted transformer self-attention to a local neighborhood: each query block attends only to a memory block of nearby positions, making attention cost linear in the number of positions rather than quadratic.",
+   "paper": "Image Transformer (2018)",
+   "url": "https://arxiv.org/html/1802.05751v3",
+   "quote": "By restricting the self-attention mechanism to attend to local neighborhoods we significantly increase the size of images the model can process in practice",
+   "loc": "Abstract",
+   "ok": true
+  },
+  {
+   "what": "Brought local windows into a decoder language model as one head of a factorized pattern: one head attends to the previous l positions, a second head to every l-th position, so any input can still reach any output through a short path of layers.",
+   "paper": "Generating Long Sequences with Sparse Transformers (2019)",
+   "url": "https://arxiv.org/html/1904.10509",
+   "quote": "These methods can be more efficient than full attention while still providing global context to any given position.",
+   "loc": "Section 4.1, Qualitative assessment of learned attention patterns",
+   "ok": true
+  },
+  {
+   "what": "Named and formalized sliding-window attention for long documents: a fixed window of w tokens per layer gives O(n*w) cost, and a small set of task-chosen global tokens restores full-sequence routing.",
+   "paper": "Longformer: The Long-Document Transformer (2020)",
+   "url": "https://arxiv.org/html/2004.05150v2",
+   "quote": "our attention pattern employs a fixed-size window attention surrounding each token",
+   "loc": "Section 3.1, Attention Pattern / Sliding Window",
+   "ok": true
+  }
+ ],
+ "milestones": [
+  {
+   "year": 2018,
+   "model_or_paper": "Image Transformer",
+   "what_changed": "Showed that local self-attention neighborhoods can replace full attention at image scale, decoupling receptive field from parameter count.",
+   "url": "https://arxiv.org/html/1802.05751v3",
+   "quote": "By restricting the self-attention mechanism to attend to local neighborhoods we significantly increase the size of images the model can process in practice",
+   "loc": "Abstract",
+   "ok": true
+  },
+  {
+   "year": 2019,
+   "model_or_paper": "Sparse Transformer",
+   "what_changed": "Combined a local window with a strided or fixed global pattern so signals still propagate across the whole sequence in a constant number of layers.",
+   "url": "https://arxiv.org/html/1904.10509",
+   "quote": "These methods can be more efficient than full attention while still providing global context to any given position.",
+   "loc": "Section 4.1",
+   "ok": true
+  },
+  {
+   "year": 2020,
+   "model_or_paper": "Longformer",
+   "what_changed": "Packaged windowed attention plus symmetric global attention as a drop-in replacement for standard self-attention, with a custom CUDA kernel; pretrained and finetuned on document tasks.",
+   "url": "https://arxiv.org/html/2004.05150v2",
+   "quote": "a token with a global attention attends to all tokens across the sequence, and all tokens in the sequence attend to it",
+   "loc": "Section 3.1, Global Attention",
+   "ok": true
+  },
+  {
+   "year": 2023,
+   "model_or_paper": "Mistral 7B",
+   "what_changed": "Took sliding-window attention into a widely used open decoder-only LLM: window 4096, 32 layers, grouped-query attention, and a rolling buffer KV cache.",
+   "url": "https://arxiv.org/html/2310.06825v1",
+   "quote": "this reduces the cache memory usage by 8x, without impacting the model quality",
+   "loc": "Section 2, Rolling Buffer Cache",
+   "ok": true
+  },
+  {
+   "year": 2023,
+   "model_or_paper": "StreamingLLM / attention sinks",
+   "what_changed": "Showed that pure window attention collapses once the first tokens leave the cache, and that keeping a few initial tokens as attention sinks restores perplexity without fine-tuning.",
+   "url": "https://arxiv.org/html/2309.17453v4",
+   "quote": "Window attention, where only the most recent KVs are cached, is a natural approach — but we show that it fails when the text length surpasses the cache size.",
+   "loc": "Abstract",
+   "ok": true
+  },
+  {
+   "year": 2024,
+   "model_or_paper": "Gemma 2",
+   "what_changed": "Interleaved one local and one global layer throughout the network, with a 4096-token window and an 8192-token global span, instead of using local layers everywhere.",
+   "url": "https://arxiv.org/html/2408.00118v3",
+   "quote": "The sliding window size of local attention layers is set to 4096 tokens, while the span of the global attention layers is set to 8192 tokens.",
+   "loc": "Section 2, Model Architecture",
+   "ok": true
+  },
+  {
+   "year": 2025,
+   "model_or_paper": "Gemma 3",
+   "what_changed": "Raised the ratio to five local layers per global layer and cut the local span to 1024 tokens, explicitly to shrink KV-cache memory at 128K context.",
+   "url": "https://arxiv.org/html/2503.19786v1",
+   "quote": "we interleave multiple local layers between each global layer, and assign a smaller span of only 1024 tokens to the local layers",
+   "loc": "Section 1, Introduction",
+   "ok": true
+  },
+  {
+   "year": 2025,
+   "model_or_paper": "gpt-oss-120b / gpt-oss-20b",
+   "what_changed": "Used a much narrower band in a frontier-scale mixture-of-experts model: attention blocks alternate between 128-token banded windows and fully dense layers, with a learned bias in the softmax denominator that lets a head attend to nothing.",
+   "url": "https://arxiv.org/html/2508.10925v1",
+   "quote": "attention blocks alternate between banded window and fully dense patterns",
+   "loc": "Section 2.2, Architecture",
+   "ok": true
+  }
+ ],
+ "measured_effects": [
+  {
+   "claim": "On Enwik8 at 12,288-token context, the fixed sparse pattern matched dense attention's bits-per-byte while running a little over twice as fast per iteration.",
+   "number": "0.99 vs 1.00 BPC; 0.55 vs 1.31 time/iter",
+   "url": "https://arxiv.org/html/1904.10509",
+   "quote": "Sparse patterns showed increased speed and also better loss on the datasets where we could compare both",
+   "loc": "Table 2",
+   "ok": true
+  },
+  {
+   "claim": "On text8 character language modeling, growing the window from 32 to 512 tokens from bottom to top layer gave lower development BPC than the reverse schedule or a fixed window.",
+   "number": "1.21 vs 1.24 vs 1.23 BPC",
+   "url": "https://arxiv.org/html/2004.05150v2",
+   "quote": "We observe that increasing the window size from the bottom to the top layer leads to the best performance",
+   "loc": "Section 4.2.2, Table 4 (150K steps, phase 1)",
+   "ok": true
+  },
+  {
+   "claim": "Mistral 7B's rolling buffer cache caps stored keys and values at the window size, cutting KV memory on long sequences with no reported quality loss.",
+   "number": "8x reduction at 32k tokens",
+   "url": "https://arxiv.org/html/2310.06825v1",
+   "quote": "this reduces the cache memory usage by 8x, without impacting the model quality",
+   "loc": "Section 2, Rolling Buffer Cache",
+   "ok": true
+  },
+  {
+   "claim": "With a 4096-token window, modified FlashAttention and xFormers kernels made sliding-window attention about twice as fast as a vanilla attention baseline at 16K sequence length.",
+   "number": "2x speedup at 16K, W=4096",
+   "url": "https://arxiv.org/html/2310.06825v1",
+   "quote": "yield a 2x speed improvement over a vanilla attention baseline",
+   "loc": "Section 2, Sliding Window Attention",
+   "ok": true
+  },
+  {
+   "claim": "For the Gemma 2 9B model, shrinking the sliding window at inference from 4096 to 1024 tokens changed validation perplexity only marginally.",
+   "number": "1.63 at 4096, 1.63 at 2048, 1.64 at 1024",
+   "url": "https://arxiv.org/html/2408.00118v3",
+   "quote": "we can change the sliding window size of the local attention layers of the models during inference with moderate impact on perplexity",
+   "loc": "Section 5, Table 10",
+   "ok": true
+  },
+  {
+   "claim": "In Gemma 3's ablation, replacing all-global attention with a local/global mix and a 1024-token sliding window cut KV-cache memory overhead at 32k context from 60% to under 15%.",
+   "number": "60% down to less than 15%",
+   "url": "https://arxiv.org/html/2503.19786v1",
+   "quote": "results in a memory overhead of 60%, while this is reduced to less than 15% with 1:3 and sliding windows of 1024",
+   "loc": "Section 5.2, Impact on KV cache memory",
+   "ok": true
+  },
+  {
+   "claim": "Llama-2-13B with pure window attention (1024 recent tokens, no initial tokens) had catastrophically high perplexity on PG19; keeping 4 initial tokens alongside 1020 recent ones brought it back to normal.",
+   "number": "5158.07 vs 5.40 perplexity",
+   "url": "https://arxiv.org/html/2309.17453v4",
+   "quote": "The perplexity is restored when we reintroduce the initial four tokens alongside the recent 1020 tokens (4+1020).",
+   "loc": "Section 3.1, Table 1",
+   "ok": true
+  }
+ ],
+ "tradeoffs": [
+  {
+   "claim": "A pure sliding window has no path to tokens that fall out of the cache; when the first tokens are evicted, attention scores shift and the model breaks. This is why sink tokens or global layers are needed.",
+   "url": "https://arxiv.org/html/2309.17453v4",
+   "quote": "Window attention, where only the most recent KVs are cached, is a natural approach — but we show that it fails when the text length surpasses the cache size.",
+   "loc": "Abstract",
+   "ok": true
+  },
+  {
+   "claim": "Local layers alone are not enough for tasks that need a whole-document summary; Longformer's WikiHop ablation drops 8.3 accuracy points when global attention is removed.",
+   "url": "https://arxiv.org/html/2004.05150v2",
+   "quote": "Longformer benefits from longer sequences, global attention, separate projection matrices for global attention, MLM pretraining, and longer training.",
+   "loc": "Section 6.5, Table 10",
+   "ok": true
+  },
+  {
+   "claim": "The strided variant of the local-window idea did not transfer to text: unlike images, text has no periodic structure that the stride can exploit.",
+   "url": "https://arxiv.org/html/1904.10509",
+   "quote": "For data without a periodic structure, like text, however, we find that the network can fail to properly route information with the strided pattern",
+   "loc": "Section 4.3, Two-dimensional factorized attention",
+   "ok": true
+  },
+  {
+   "claim": "A window limits how far information moves per layer, so long-range dependencies must be relayed through many layers rather than read directly.",
+   "url": "https://arxiv.org/html/2310.06825v1",
+   "quote": "SWA exploits the stacked layers of a transformer to attend information beyond the window size",
+   "loc": "Section 2, Sliding Window Attention",
+   "ok": true
+  },
+  {
+   "claim": "Window patterns must match pretraining: adding dilation to a model initialized from RoBERTa weights hurt downstream performance in Longformer's setup.",
+   "url": "https://arxiv.org/html/2004.05150v2",
+   "quote": "likely because it is not compatible with the pretrained RoBERTa weights.",
+   "loc": "Section 5, Attention Pattern, footnote 6",
+   "ok": true
+  },
+  {
+   "claim": "Local/global interleaving buys long context but does not extend it indefinitely: Gemma 3 degrades quickly past its 128K training range.",
+   "url": "https://arxiv.org/html/2503.19786v1",
+   "quote": "Our models generalize to 128K, but rapidly degrade as we continue to scale.",
+   "loc": "Section 5.3, Enabling long context",
+   "ok": true
+  },
+  {
+   "claim": "A window also removes the model's ability to dump surplus softmax mass on far-away tokens, which is why gpt-oss adds a learned bias to the softmax denominator so a head can attend to nothing.",
+   "url": "https://arxiv.org/html/2508.10925v1",
+   "quote": "Each attention head has a learned bias in the denominator of the softmax, similar to off-by-one attention and attention sinks",
+   "loc": "Section 2.2, Architecture",
+   "ok": true
+  }
+ ],
+ "formulas": [
+  "Allowed key set for query i: S_i = { j : max(0, i - w + 1) <= j <= i }",
+  "Per-layer cost: full attention O(n^2 * d); sliding window O(n * w * d)",
+  "Receptive field after L layers: L * w (with dilation d: L * d * w) — Longformer Section 3.1",
+  "Information reach after k layers: k * W — Mistral 7B Section 2",
+  "KV cache bytes = 2 * L * H_kv * d_head * bytes_per_element * T_cached, where T_cached = min(T, w) for a pure window",
+  "Hybrid local/global cache ≈ 2 * H_kv * d_head * bytes * (n_global * T + n_local * min(T, w))"
+ ],
+ "unreachable": [],
+ "confidence_notes": "Attribution is graded, not absolute. Image Transformer (ICML 2018) is the earliest source I found that restricts transformer self-attention to local neighborhoods, but it is a vision model using block-local memory windows, not a per-token sliding band. Sparse Transformer (2019) introduced a local-window head alongside a strided/fixed head in a decoder LM; its strided pattern is not a pure sliding window. Longformer (2020) is the paper that named 'sliding window' attention, added global attention, and made it a drop-in replacement, so it is the best candidate for 'made it mainstream'; Mistral 7B (2023) is what made it common in open decoder-only LLMs. Gemma 3's report labels the ablation ratio inconsistently ('1 global for every 5 local layers' vs '1:3' in the KV-cache ablation), so I quote the numbers without reinterpreting the ratio direction. Mistral's 131K figure is explicitly theoretical (window 4096 x 32 layers), not a measured context length. All quotes were copied from the pages fetched in this session; the Sparse Transformer page is the arXiv HTML v1 rendering, where LaTeX duplication makes some inline math unquotable, so I chose prose-only sentences."
+}

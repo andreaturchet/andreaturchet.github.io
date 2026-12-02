@@ -1,0 +1,242 @@
+{
+ "id": "olmo2-7b",
+ "name": "OLMo 2 7B",
+ "org": "Allen Institute for AI (Ai2)",
+ "date": "2024-11-26",
+ "family": "dense",
+ "params": {
+  "total": "7B",
+  "active": null
+ },
+ "arch": {
+  "d": 4096,
+  "vocab": 100352,
+  "ctx": 4096,
+  "n_layers": 32,
+  "norm": "rmsnorm, post-norm placement: RMSNorm is applied to the outputs of the attention and MLP sub-layers inside the residual, plus an extra RMSNorm on queries and keys (QK-norm)",
+  "pos": "rope",
+  "act": "swiglu",
+  "tied_embeddings": false,
+  "mtp_modules": 0,
+  "layer_pattern": "32 x [attention sub-layer, then RMSNorm after the residual add; MLP sub-layer, then RMSNorm after the residual add]; RMSNorm on Q and K inside each attention sub-layer; no bias terms anywhere",
+  "attention": {
+   "type": "mha",
+   "heads": 32,
+   "kv_heads": 32,
+   "head_dim": 128,
+   "window": 0,
+   "notes": "Multi-head attention with 32 query and 32 key/value heads, no attention bias and no dropout; RMSNorm applied to query and key projections before the attention logits (QK-norm); RoPE with theta 500000; full causal attention over 4096 tokens"
+  },
+  "ffn": {
+   "type": "dense",
+   "hidden": 11008,
+   "experts": 0,
+   "active_experts": 0,
+   "shared_experts": 0,
+   "expert_hidden": 0,
+   "router": "none",
+   "notes": "SwiGLU feed-forward with hidden size set to roughly 8/3 d and rounded up to a multiple of 128 (11008); no bias terms"
+  },
+  "residual": "standard",
+  "other": "Z-loss with weight 1e-5 added to the language-modelling loss; no weight decay on embeddings; AdamW epsilon 1e-8; parameters initialised from a normal distribution with mean 0 and standard deviation 0.02, without depth-dependent scaling of later layers; input and output embeddings are untied; tokenizer vocabulary borrowed from cl100k with 100352 entries"
+ },
+ "arch_sources": {
+  "d": {
+   "url": "https://huggingface.co/allenai/OLMo-2-1124-7B/raw/main/config.json",
+   "loc": "config.json"
+  },
+  "vocab": {
+   "url": "https://huggingface.co/allenai/OLMo-2-1124-7B/raw/main/config.json",
+   "loc": "config.json"
+  },
+  "ctx": {
+   "url": "https://huggingface.co/allenai/OLMo-2-1124-7B/raw/main/config.json",
+   "loc": "config.json"
+  },
+  "n_layers": {
+   "url": "https://huggingface.co/allenai/OLMo-2-1124-7B/raw/main/config.json",
+   "loc": "config.json"
+  },
+  "norm": {
+   "url": "https://arxiv.org/html/2501.00656v3",
+   "loc": "Sec. 2.1"
+  },
+  "pos": {
+   "url": "https://arxiv.org/html/2501.00656v3",
+   "loc": "Sec. 2.1"
+  },
+  "act": {
+   "url": "https://arxiv.org/html/2501.00656v3",
+   "loc": "Sec. 2.1"
+  },
+  "tied_embeddings": {
+   "url": "https://huggingface.co/allenai/OLMo-2-1124-7B/raw/main/config.json",
+   "loc": "config.json"
+  },
+  "mtp_modules": {
+   "url": "https://huggingface.co/allenai/OLMo-2-1124-7B/raw/main/config.json",
+   "loc": "config.json (no multi-token-prediction heads)"
+  },
+  "layer_pattern": {
+   "url": "https://arxiv.org/html/2501.00656v3",
+   "loc": "Sec. 2.1, equations 1-2"
+  },
+  "attention": {
+   "url": "https://arxiv.org/html/2501.00656v3",
+   "loc": "Table 3 (heads) and Sec. 2.1 (QK-norm, RoPE theta)"
+  },
+  "ffn": {
+   "url": "https://arxiv.org/html/2501.00656v3",
+   "loc": "Sec. 2.1"
+  },
+  "residual": {
+   "url": "https://arxiv.org/html/2501.00656v3",
+   "loc": "Sec. 2.1, equations 1-2"
+  },
+  "other": {
+   "url": "https://arxiv.org/html/2501.00656v3",
+   "loc": "Table 1 and Sec. 3.2/3.4"
+  }
+ },
+ "novelty": [
+  {
+   "mechanism": "reordered layer norm (post-norm applied to sub-layer outputs inside the residual)",
+   "status": "adopted",
+   "earliest_known": "Swin Transformer V2: Scaling Up Capacity and Resolution (Liu et al., 2021), https://arxiv.org/abs/2111.09883",
+   "evidence": {
+    "text": "The paper credits Liu et al. (2021) with proposing the reordering of layer norm to stabilize training, and applies it to every block.",
+    "quote": "This strategy was first proposed by Liu et al. (2021) to stabilize training.",
+    "url": "https://arxiv.org/html/2501.00656v3",
+    "loc": "Sec. 2.1",
+    "ok": true
+   }
+  },
+  {
+   "mechanism": "QK-norm (RMSNorm on query and key projections)",
+   "status": "adopted",
+   "earliest_known": "Scaling Vision Transformers to 22 Billion Parameters (Dehghani et al., 2023), https://arxiv.org/abs/2302.05442",
+   "evidence": {
+    "text": "The paper states that QK-norm originated in Dehghani et al. (2023) and uses it to keep attention logits from becoming large enough to destabilize training.",
+    "quote": "QK-norm was first developed in Dehghani et al. (2023a).",
+    "url": "https://arxiv.org/html/2501.00656v3",
+    "loc": "Sec. 3.3.2",
+    "ok": true
+   }
+  },
+  {
+   "mechanism": "pairing post-norm placement with QK-norm as a stability recipe for LLM pretraining",
+   "status": "made-mainstream-here",
+   "earliest_known": "2 OLMo 2 Furious (2024) for the paired ablation; the two components come from Swin Transformer V2 (2021) and ViT-22B (2023)",
+   "evidence": {
+    "text": "The ablation reports that neither change works on its own, but the combination improves both the growth and the spikiness of the gradient norm; later open models copied the pairing.",
+    "quote": "In isolation, neither of these changes yield good results, but together they improve both the growth and the spikiness of the L2 norm of the gradient.",
+    "url": "https://arxiv.org/html/2501.00656v3",
+    "loc": "Sec. 3.3.2",
+    "ok": true
+   }
+  }
+ ],
+ "adopted_by": [
+  {
+   "model": "Olmo 3 7B / 32B",
+   "mechanism": "post-norm block layout with QK-norm",
+   "url": "https://arxiv.org/html/2512.13961v2",
+   "quote": "Olmo 3 modeling and training largely follows that of OLMo 2.",
+   "ok": true
+  }
+ ],
+ "summary": "Dense fully open 7B Transformer that normalises each sublayer output before the residual addition and uses QK-norm to stabilize long pretraining runs.",
+ "explanation": [
+  {
+   "text": "OLMo 2 7B is a dense decoder-only Transformer of about 7B parameters, the smallest of the three sizes described in the paper.",
+   "quote": "OLMo 2 includes a family of dense autoregressive language models at 7B, 13B and 32B scales",
+   "url": "https://arxiv.org/abs/2501.00656",
+   "loc": "Abstract",
+   "ok": true
+  },
+  {
+   "text": "Normalization is RMSNorm applied to each sub-layer's output, inside the residual, rather than to its input.",
+   "quote": "Reordered norm: We normalize the outputs to the attention and feedforward (MLP) layers within each transformer block, instead of the inputs.",
+   "url": "https://arxiv.org/html/2501.00656v3",
+   "loc": "Sec. 2.1",
+   "ok": true
+  },
+  {
+   "text": "Queries and keys receive their own RMSNorm before attention, which prevents oversized attention logits.",
+   "quote": "we normalize the key and query projections with RMSNorm before calculating attention. This avoids attention logits being too large, which can lead to training loss divergence.",
+   "url": "https://arxiv.org/html/2501.00656v3",
+   "loc": "Sec. 2.1",
+   "ok": true
+  },
+  {
+   "text": "Positions are supplied by RoPE with theta 500000 instead of learned absolute embeddings.",
+   "quote": "We replace absolute positional embeddings with rotary positional embeddings",
+   "url": "https://arxiv.org/html/2501.00656v3",
+   "loc": "Sec. 2.1",
+   "ok": true
+  },
+  {
+   "text": "The feed-forward block uses SwiGLU at hidden size 11008.",
+   "quote": "We use the SwiGLU activation function",
+   "url": "https://arxiv.org/html/2501.00656v3",
+   "loc": "Sec. 2.1",
+   "ok": true
+  }
+ ],
+ "strengths": [
+  {
+   "text": "Applying layer norm after the attention and MLP sub-layers together with QK-norm improved stability relative to a standard pre-attention layer norm.",
+   "quote": "Applying layer norm after the attention and feedforward layers along with a QK-norm improves stability compared to a more standard pre-attention layer norm.",
+   "url": "https://arxiv.org/html/2501.00656v3",
+   "loc": "Figure 7 caption",
+   "ok": true
+  },
+  {
+   "text": "The family reaches strong benchmark scores for its training compute, which the authors place on a performance-to-FLOP Pareto frontier.",
+   "quote": "Our OLMo 2 base models sit at the Pareto frontier of performance to training compute",
+   "url": "https://arxiv.org/abs/2501.00656",
+   "loc": "Abstract",
+   "ok": true
+  },
+  {
+   "text": "Weights, training data, code, recipes, logs and intermediate checkpoints are all released, so the model can be inspected and reproduced.",
+   "quote": "model weights, full training data, training code and recipes, training logs and thousands of intermediate checkpoints",
+   "url": "https://arxiv.org/abs/2501.00656",
+   "loc": "Abstract",
+   "ok": true
+  }
+ ],
+ "weaknesses": [
+  {
+   "text": "Pretraining and mid-training used a 4096-token context; the successor Olmo 3 doubled this to 8192 tokens.",
+   "origin": "later-work",
+   "quote": "We train with a context window of 8192 tokens (increased from 4096 tokens for OLMo 2) during pretraining and midtraining stages.",
+   "url": "https://arxiv.org/html/2512.13961v2",
+   "loc": "Sec. 3.2",
+   "ok": true
+  },
+  {
+   "text": "The learning-rate sweep was cut short by compute cost, so the boundaries of the stable learning-rate range were not mapped.",
+   "origin": "paper-limitations",
+   "quote": "Due to cost concerns we did not explore the full range of learning rates. This is the main limitation of this line of experimentation.",
+   "url": "https://arxiv.org/html/2501.00656v3",
+   "loc": "Sec. 4.1",
+   "ok": true
+  },
+  {
+   "text": "The released base model has no safety filtering and can be prompted to produce harmful or sensitive content.",
+   "origin": "paper-limitations",
+   "quote": "Like any base language model or fine-tuned model without safety filtering, these models can easily be prompted by users to generate harmful and sensitive content.",
+   "url": "https://huggingface.co/allenai/OLMo-2-1124-7B",
+   "loc": "Bias, Risks, and Limitations (model card)",
+   "ok": true
+  }
+ ],
+ "links": {
+  "paper": "https://arxiv.org/abs/2501.00656",
+  "config": "https://huggingface.co/allenai/OLMo-2-1124-7B/blob/main/config.json",
+  "code": "https://github.com/allenai/OLMo"
+ },
+ "unreachable": [],
+ "confidence_notes": "Architecture numbers come from the HF config.json (d 4096, 32 layers, vocab 100352, 4096 context, untied embeddings, rope_theta 500000) and Table 3 of the paper (32/32 MHA); head_dim 128 is derived as 4096/32 since config.json has no head_dim field. Total parameter count is the paper's nominal 7B; summing the config gives about 7.3B including untied embeddings. Date 2024-11-26 is the Ai2 announcement of the released weights; the arXiv paper appeared 2024-12-31. The paper has no dedicated Limitations section, so inline caveats were used and labelled paper-limitations; the safety weakness comes from the HF model card's own limitations section rather than the arXiv paper. For the reordered-norm origin I relied on the paper's citation and the Ai2 blog link to Liu et al. 2021 (Swin Transformer V2, arXiv 2111.09883) without fetching that paper directly; QK-norm origin likewise comes from the paper's attribution to Dehghani et al. 2023 (arXiv 2302.05442)."
+}

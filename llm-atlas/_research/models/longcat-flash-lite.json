@@ -1,0 +1,203 @@
+{
+  "id": "longcat-flash-lite",
+  "name": "LongCat-Flash-Lite",
+  "org": "Meituan LongCat Team",
+  "date": "2026-01-29",
+  "family": "moe",
+  "params": { "total": "68.5B", "active": "2.9B-4.5B" },
+  "arch": {
+    "d": 3072,
+    "vocab": 131072,
+    "ctx": 262144,
+    "n_layers": 14,
+    "norm": "rmsnorm, pre-norm (RMSNorm before every attention and dense-FFN sub-layer, RMSNorm on the Q-LoRA and KV-LoRA paths inside MLA, final RMSNorm)",
+    "pos": "mixed (decoupled partial-rope): per QK head 128 dims carry no position information and 64 dims are rotated, with RoPE applied to a shared decoupled key; extended by YaRN",
+    "act": "swiglu (SiLU-gated)",
+    "tied_embeddings": false,
+    "mtp_modules": 0,
+    "layer_pattern": "14 shortcut layers; each = [RMSNorm -> MLA -> + residual] -> [RMSNorm -> dense SwiGLU FFN -> + residual] -> [RMSNorm -> MLA -> + residual] -> [RMSNorm -> dense SwiGLU FFN -> + residual + one MoE block output computed in the first sub-layer]",
+    "attention": {
+      "type": "mla",
+      "heads": 32,
+      "head_dim": 192,
+      "window": 0,
+      "notes": "q_lora_rank 1536, kv_lora_rank 512, qk_nope_head_dim 128, qk_rope_head_dim 64, v_head_dim 128; no separate KV heads, the cache stores the compressed latent plus the shared rotary key; scale-correction factors on the Q and KV low-rank paths; YaRN factor 10 from a 32768 training length"
+    },
+    "ffn": {
+      "type": "moe",
+      "hidden": 6144,
+      "experts": 256,
+      "active_experts": 12,
+      "shared_experts": 0,
+      "expert_hidden": 1024,
+      "router": "softmax with a learned expert bias (auxiliary-loss-free style) over 256 routed plus 128 identity experts",
+      "notes": "384-expert pool per layer: 256 SwiGLU experts plus 128 identity ('zero') experts, and the top-12 selection spans both, so FFN compute per token varies; routed_scaling_factor 6.0; two dense SwiGLU FFNs of width 6144 also run in every layer alongside the MoE"
+    },
+    "residual": "other (Shortcut-connected MoE): ordinary pre-norm residuals around each sub-layer, plus a cross-sub-layer shortcut that adds the first sub-layer's MoE output after the second dense FFN",
+    "other": "N-gram embedding branch replaces expert capacity: 12 hashed lookup tables (n-gram orders 2-4 times 4 split sub-tables), each 256-dimensional and projected back to 3072, summed with the base token embedding and divided by 13; each table has about 10.2M rows (78 times the 131072-token vocabulary), giving 31.4B parameters, 46% of the model"
+  },
+  "arch_sources": {
+    "d": { "url": "https://huggingface.co/meituan-longcat/LongCat-Flash-Lite/raw/main/config.json", "loc": "config.json: hidden_size" },
+    "vocab": { "url": "https://huggingface.co/meituan-longcat/LongCat-Flash-Lite/raw/main/config.json", "loc": "config.json: vocab_size" },
+    "ctx": { "url": "https://huggingface.co/meituan-longcat/LongCat-Flash-Lite", "loc": "Model Introduction" },
+    "n_layers": { "url": "https://huggingface.co/meituan-longcat/LongCat-Flash-Lite/raw/main/config.json", "loc": "config.json: num_layers" },
+    "norm": { "url": "https://raw.githubusercontent.com/huggingface/transformers/main/src/transformers/models/longcat_flash/modeling_longcat_flash.py", "loc": "LongcatFlashDecoderLayer.forward" },
+    "pos": { "url": "https://huggingface.co/meituan-longcat/LongCat-Flash-Lite/raw/main/config.json", "loc": "config.json: qk_nope_head_dim, qk_rope_head_dim, rope_scaling" },
+    "act": { "url": "https://raw.githubusercontent.com/huggingface/transformers/main/src/transformers/models/longcat_flash/modeling_longcat_flash.py", "loc": "LongcatFlashMLP" },
+    "tied_embeddings": { "url": "https://raw.githubusercontent.com/huggingface/transformers/main/src/transformers/models/longcat_flash/configuration_longcat_flash.py", "loc": "LongcatFlashConfig: tie_word_embeddings = False" },
+    "mtp_modules": { "url": "https://arxiv.org/html/2601.21204v2", "loc": "Sec. 6.4 (EAGLE-3 draft model used instead of in-model MTP heads)" },
+    "layer_pattern": { "url": "https://raw.githubusercontent.com/huggingface/transformers/main/src/transformers/models/longcat_flash/modeling_longcat_flash.py", "loc": "LongcatFlashDecoderLayer" },
+    "attention": { "url": "https://huggingface.co/meituan-longcat/LongCat-Flash-Lite/raw/main/config.json", "loc": "config.json: q_lora_rank, kv_lora_rank, qk_rope_head_dim, v_head_dim, qk_nope_head_dim, rope_scaling" },
+    "ffn": { "url": "https://arxiv.org/html/2601.21204v2", "loc": "Sec. 6.1 Architecture" },
+    "residual": { "url": "https://raw.githubusercontent.com/huggingface/transformers/main/src/transformers/models/longcat_flash/modeling_longcat_flash.py", "loc": "LongcatFlashDecoderLayer.forward (shortcut_mlp_output)" },
+    "other": { "url": "https://huggingface.co/meituan-longcat/LongCat-Flash-Lite/raw/main/modeling_longcat_ngram.py", "loc": "NgramEmbedding.__init__ and forward" }
+  },
+  "novelty": [
+    {
+      "mechanism": "N-gram embedding layer (hashed n-gram lookup tables added to token embeddings)",
+      "status": "made-mainstream-here",
+      "earliest_known": "Canine: Pre-training an Efficient Tokenization-Free Encoder for Language Representation (2022), https://aclanthology.org/2022.tacl-1.5/ ; LLM-scale version: Over-Tokenized Transformer: Vocabulary is Generally Worth Scaling (2025), https://arxiv.org/abs/2501.16975",
+      "evidence": {
+        "text": "The paper treats n-gram vocabulary expansion as an existing direction and adopts the over-encoding form of it; its own contribution is the scaling comparison against experts and the first large open model that puts ~46% of its parameters into such tables.",
+        "quote": "Another key direction is vocabulary expansion via n-grams to densify information per token.",
+        "url": "https://arxiv.org/html/2601.21204v2",
+        "loc": "Sec. 1"
+      }
+    },
+    {
+      "mechanism": "Embedding scaling as a sparsity axis instead of expert scaling",
+      "status": "introduced-here",
+      "earliest_known": "No earlier paper found that studies this trade-off; Engram (Cheng et al., 2026, https://arxiv.org/abs/2601.07372) is a concurrent work on scalable lookup memory",
+      "evidence": {
+        "text": "The paper claims a Pareto advantage for embedding parameters over expert parameters in high-sparsity regimes, based on from-scratch scaling runs at 280M, 790M and 1.3B activated parameters.",
+        "quote": "we identify specific regimes where embedding scaling achieves a superior Pareto frontier compared to expert scaling",
+        "url": "https://arxiv.org/html/2601.21204v2",
+        "loc": "Abstract"
+      }
+    },
+    {
+      "mechanism": "Per-Layer N-gram Embedding (PLNE)",
+      "status": "introduced-here",
+      "earliest_known": "This paper (2026); builds on Per-Layer Embedding as used in Gemma 3n (2024)",
+      "evidence": {
+        "text": "PLNE injects n-gram embedding outputs into each layer's SwiGLU gate instead of using a single input embedding; the authors report only marginal gains and did not use it for the final model.",
+        "quote": "Building upon PLE, we propose Per-Layer N-gram Embedding (PLNE), a novel extension that replaces the base embedding outputs with N-gram Embedding outputs at each layer",
+        "url": "https://arxiv.org/html/2601.21204v2",
+        "loc": "Sec. 5.2"
+      }
+    },
+    {
+      "mechanism": "Shortcut-connected MoE with identity (zero-computation) experts",
+      "status": "adopted",
+      "earliest_known": "MoE++: Accelerating Mixture-of-Experts Methods with Zero-Computation Experts (2024), https://arxiv.org/abs/2410.07348 ; Shortcut-connected Expert Parallelism (2024), https://arxiv.org/abs/2404.05019",
+      "evidence": {
+        "text": "LongCat-Flash-Lite inherits both mechanisms from LongCat-Flash: a pool that mixes real experts with identity experts, so per-token FFN compute varies, and a cross-sub-layer shortcut that widens the communication overlap window.",
+        "quote": "In each shortcut layer, the MoE module consists of 256 FFN experts and 128 zero-experts, and each token selects 12 experts.",
+        "url": "https://arxiv.org/html/2601.21204v2",
+        "loc": "Sec. 6.1 Architecture"
+      }
+    },
+    {
+      "mechanism": "MLA with decoupled RoPE and NoPE dimensions",
+      "status": "adopted",
+      "earliest_known": "DeepSeek-V2: A Strong, Economical, and Efficient Mixture-of-Experts Language Model (2024), https://arxiv.org/abs/2405.04434",
+      "evidence": {
+        "text": "The attention block is DeepSeek-style MLA: low-rank query and KV compression, with the positional part carried by a small rotary slice of each head and the rest left unrotated.",
+        "quote": "MLA from Deepseek V3 with a Q-LoRA rank and LoRA scaling.",
+        "url": "https://raw.githubusercontent.com/huggingface/transformers/main/src/transformers/models/longcat_flash/modeling_longcat_flash.py",
+        "loc": "LongcatFlashMLA docstring"
+      }
+    }
+  ],
+  "adopted_by": [
+    {
+      "model": "LongCat-2.0",
+      "mechanism": "N-gram Embedding",
+      "url": "https://huggingface.co/meituan-longcat/LongCat-2.0/raw/main/README.md",
+      "quote": "LongCat-2.0 inherits N-gram Embedding from"
+    }
+  ],
+  "summary": "A 68.5B-parameter MoE that spends 46% of its weights on hashed N-gram embedding tables instead of experts, keeping about 3B active parameters.",
+  "explanation": [
+    {
+      "text": "LongCat-Flash-Lite keeps the LongCat-Flash decoder but moves a large share of total capacity out of FFN experts and into embedding tables.",
+      "quote": "LongCat-Flash-Lite includes 31.4B N-gram Embedding parameters, accounting for 46% of the total.",
+      "url": "https://arxiv.org/html/2601.21204v2",
+      "loc": "Sec. 6.1 Architecture"
+    },
+    {
+      "text": "Each token's input vector is the base embedding plus twelve hashed bigram/trigram/4-gram lookups, so the extra parameters cost lookups rather than matrix multiplies.",
+      "quote": "the computational cost of embedding lookups scales with the number of input tokens rather than the total number of embedding parameters",
+      "url": "https://arxiv.org/html/2601.21204v2",
+      "loc": "Sec. 4.1"
+    },
+    {
+      "text": "Each of the 14 shortcut layers runs two MLA attention sub-layers with dense SwiGLU FFNs and one MoE block whose 128 identity experts make per-token compute vary.",
+      "quote": "In each shortcut layer, the MoE module consists of 256 FFN experts and 128 zero-experts, and each token selects 12 experts.",
+      "url": "https://arxiv.org/html/2601.21204v2",
+      "loc": "Sec. 6.1 Architecture"
+    },
+    {
+      "text": "MoE output is carried on a cross-sub-layer shortcut, so its dispatch and combine communication can overlap the dense FFN compute of the same layer.",
+      "quote": "ScMoE introduces a cross-layer shortcut that reorders the execution pipeline.",
+      "url": "https://arxiv.org/html/2509.01322v2",
+      "loc": "Sec. 2.2"
+    },
+    {
+      "text": "The trade is fewer activated expert parameters for more memory-bound embedding reads, which the authors convert into latency gains with multi-step speculative decoding and an N-gram cache.",
+      "quote": "This architectural transformation maintains the total model parameters while reducing the number of activated parameters within MoE layers",
+      "url": "https://arxiv.org/html/2601.21204v2",
+      "loc": "Sec. 4.1"
+    }
+  ],
+  "strengths": [
+    {
+      "text": "Beats an identically trained, parameter-matched MoE baseline on most base-model benchmarks.",
+      "quote": "LongCat-Flash-Lite demonstrates substantial performance improvements over LongCat-Flash-Lite-Vanilla across the majority of benchmarks in all three domains.",
+      "url": "https://arxiv.org/html/2601.21204v2",
+      "loc": "Sec. 6.2 Base Model Evaluation"
+    },
+    {
+      "text": "Reports strong agentic tool-use and coding scores for its active-parameter budget.",
+      "quote": "In SWE-Bench, it achieves an accuracy of 54.4, outperforming all baselines",
+      "url": "https://arxiv.org/html/2601.21204v2",
+      "loc": "Sec. 6.3 Chat Model Evaluation"
+    },
+    {
+      "text": "Shifts parameters from memory-heavy MoE layers to cheap lookups, which lowers decode-time I/O.",
+      "quote": "The N-gram Embedding mechanism effectively redistributes parameters from the MoE layers to the embedding space.",
+      "url": "https://arxiv.org/html/2601.21204v2",
+      "loc": "Sec. 4.1"
+    }
+  ],
+  "weaknesses": [
+    {
+      "text": "Returns diminish once n-gram tables take too much of the parameter budget; past roughly half, the MoE baseline wins at equal parameters.",
+      "origin": "paper-limitations",
+      "quote": "when a model allocates an excessive proportion of its parameter budget to N-gram Embedding, its performance becomes inferior to that of parameter-equivalent MoE baselines",
+      "url": "https://arxiv.org/html/2601.21204v2",
+      "loc": "Sec. 3.2.1"
+    },
+    {
+      "text": "The advantage shrinks as models get deeper, which limits the recipe to relatively shallow stacks.",
+      "origin": "paper-limitations",
+      "quote": "as model depth surpasses 20 layers, the performance advantage of N-gram Embedding over the baseline experiences a pronounced contraction",
+      "url": "https://arxiv.org/html/2601.21204v2",
+      "loc": "Sec. 3.3.2"
+    },
+    {
+      "text": "Hash collisions merge unrelated n-grams into one vector, so table sizes must be chosen carefully and still cap precision.",
+      "origin": "paper-limitations",
+      "quote": "hash collisions force a single embedding vector to superimpose the semantics of multiple distinct n-grams",
+      "url": "https://arxiv.org/html/2601.21204v2",
+      "loc": "Sec. 3.2.2"
+    }
+  ],
+  "links": {
+    "paper": "https://arxiv.org/abs/2601.21204",
+    "config": "https://huggingface.co/meituan-longcat/LongCat-Flash-Lite/raw/main/config.json",
+    "code": "https://huggingface.co/meituan-longcat/LongCat-Flash-Lite/tree/main"
+  },
+  "unreachable": [],
+  "confidence_notes": "Architecture numbers come from the model repo config.json; the paper is used for parameters, expert counts and training facts. Context length is reported as 262144 because both the model card ('256k') and Sec. 6.1 state 256k, while config.json sets max_position_embeddings to 327680 (a RoPE cache bound). head_dim is given as 192 = 128 NoPE + 64 RoPE query/key dims, with v_head_dim 128. kv_heads is omitted because MLA keeps a single compressed latent cache rather than per-head KV. mtp_modules is set to 0: the config has no mtp_* keys and Sec. 6.4 uses an external EAGLE-3 draft model. The 2.9B-4.5B active range is the paper's own figure and depends on how many identity experts each token selects. Release date is the arXiv v1 / HF paper date of 2026-01-29; the exact weight upload timestamp was not checked."
+}

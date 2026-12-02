@@ -1,0 +1,81 @@
+{
+ "id": "dory1-4b",
+ "summary": "Eight input blocks feed a recurrent core of 20 blocks, followed by eight output blocks. Two passes through the core produce 56 block applications.",
+ "links": {
+  "paper": "https://huggingface.co/nvidia/NVIDIA-Nemotron-Labs-Dory1.0-4B-BF16",
+  "config": "https://huggingface.co/nvidia/NVIDIA-Nemotron-Labs-Dory1.0-4B-BF16/blob/main/config.json",
+  "implementation": "https://github.com/huggingface/transformers/blob/main/src/transformers/models/dory/modeling_dory.py"
+ },
+ "explanation": [
+  {
+   "text": "Eight input blocks feed a recurrent core of 20 blocks, followed by eight output blocks. Two passes through the core produce 56 block applications.",
+   "quote": "the Input and Output blocks have 8 layers each, while the Recurrent block has 20 layers",
+   "url": "https://huggingface.co/nvidia/NVIDIA-Nemotron-Labs-Dory1.0-4B-BF16",
+   "loc": "Model card"
+  },
+  {
+   "text": "Cache estimates use the released per-loop setting. Each pass owns its attention cache.",
+   "quote": "\"recurrent_kv_cache_mode\": \"per_loop\"",
+   "url": "https://huggingface.co/nvidia/NVIDIA-Nemotron-Labs-Dory1.0-4B-BF16/blob/main/config.json",
+   "loc": "Checkpoint configuration"
+  },
+  {
+   "text": "The attention and feed-forward branches interpolate toward normalized updates. The residual stays on the unit sphere.",
+   "quote": "the residual is an interpolation towards the normalized update",
+   "url": "https://github.com/huggingface/transformers/blob/main/src/transformers/models/dory/modeling_dory.py",
+   "loc": "DoryDecoderLayer"
+  },
+  {
+   "text": "In each group of four blocks, three use sliding-window attention over 1,024 tokens and the fourth uses full attention.",
+   "quote": "The model employs a normalized-GPT architecture with interleaved hybrid sliding window attention (SWA) and full attention layers.",
+   "url": "https://huggingface.co/nvidia/NVIDIA-Nemotron-Labs-Dory1.0-4B-BF16",
+   "loc": "Model card · Model Summary"
+  },
+  {
+   "text": "In the optional last-loop mode, only the final pass writes each recurrent layer's KV cache and earlier passes read it, so cache memory does not grow with the loop count.",
+   "quote": "keeps a single KV cache per recurrent layer, written only by the last loop (earlier loops read it), so cache memory does not grow with the loop count",
+   "url": "https://github.com/huggingface/transformers/blob/main/src/transformers/models/dory/configuration_dory.py",
+   "loc": "configuration_dory.py · DoryConfig docstring"
+  }
+ ],
+ "strengths": [
+  {
+   "text": "Shared weights let inference revisit the core while retaining a direct input signal.",
+   "quote": "the input is reinjected into every loop",
+   "url": "https://huggingface.co/nvidia/NVIDIA-Nemotron-Labs-Dory1.0-4B-BF16",
+   "loc": "Model card"
+  },
+  {
+   "text": "One checkpoint serves different compute budgets: changing the number of passes through the shared core trades inference compute for accuracy without retraining.",
+   "quote": "By changing how many times the shared block of layers is applied, you can trade inference compute for accuracy to suit each task, with no retraining and no model swap.",
+   "url": "https://huggingface.co/nvidia/NVIDIA-Nemotron-Labs-Dory1.0-4B-BF16",
+   "loc": "Model card · Highlights"
+  },
+  {
+   "text": "With last-loop caching enabled, the KV cache is no larger than that of an equivalent non-looped model, whatever the loop count.",
+   "quote": "When enabled, Dory carries no KV-cache overhead relative to an equivalent non-looped model, regardless of the inference loop count.",
+   "url": "https://huggingface.co/nvidia/NVIDIA-Nemotron-Labs-Dory1.0-4B-BF16",
+   "loc": "Model card · Highlights"
+  }
+ ],
+ "weaknesses": [
+  {
+   "text": "With per-loop caching, increasing recurrence costs both compute and cache memory.",
+   "quote": "The command above uses per-loop caching, which stores a separate KV cache for each recurrent loop, so KV cache memory grows with the loop count.",
+   "url": "https://huggingface.co/nvidia/NVIDIA-Nemotron-Labs-Dory1.0-4B-BF16",
+   "loc": "Model card · Reducing the KV Cache Memory Overhead"
+  },
+  {
+   "text": "Returns diminish with more passes: NVIDIA reports that most of the accuracy gain from looping comes from the second loop.",
+   "quote": "Most of the accuracy gain from looping comes from the second loop, with smaller gains beyond that",
+   "url": "https://huggingface.co/nvidia/NVIDIA-Nemotron-Labs-Dory1.0-4B-BF16",
+   "loc": "Model card · Quick Start Guide · Choosing the Loop Count"
+  },
+  {
+   "text": "Each extra pass adds 20 block applications per token (36 with one pass, 56 with two, 96 with four), and NVIDIA advises one loop when minimizing compute per token is the priority.",
+   "quote": "Use one loop when minimizing compute per token is the priority.",
+   "url": "https://huggingface.co/nvidia/NVIDIA-Nemotron-Labs-Dory1.0-4B-BF16",
+   "loc": "Model card · Quick Start Guide · Choosing the Loop Count"
+  }
+ ]
+}

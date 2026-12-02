@@ -1,0 +1,203 @@
+{
+  "id": "jamba",
+  "name": "Jamba",
+  "org": "AI21 Labs",
+  "date": "2024-03-28",
+  "family": "hybrid",
+  "params": { "total": "52B", "active": "12B" },
+  "arch": {
+    "d": 4096,
+    "vocab": 65536,
+    "ctx": 262144,
+    "n_layers": 32,
+    "norm": "rmsnorm, pre-norm: one RMSNorm before the attention or Mamba sub-block and one before the FFN sub-block; extra RMSNorm on the Mamba inner dt, B and C projections",
+    "pos": "none",
+    "act": "swiglu",
+    "tied_embeddings": false,
+    "mtp_modules": 0,
+    "layer_pattern": "4 Jamba blocks x 8 layers: 1 attention layer + 7 Mamba layers per block (attention at 0-based indices 4, 12, 20 and 28, i.e. the 5th layer of every block); MoE FFN in 16 of 32 layers (every other layer, 0-based odd indices, i.e. layers 2, 4, ... 32 in 1-based counting); the other 16 layers, including all 4 attention layers, use a dense SwiGLU FFN",
+    "attention": {
+      "type": "gqa",
+      "heads": 32,
+      "kv_heads": 8,
+      "head_dim": 128,
+      "window": 0,
+      "notes": "Full causal attention with no positional encoding (no RoPE). Present in only 4 of 32 layers, which keeps the KV cache at 4GB for a 256K-token context. Q/K/V/O projections are bias-free; FlashAttention-2 and SDPA implementations exist."
+    },
+    "secondary_mixer": {
+      "type": "mamba",
+      "heads": 0,
+      "notes": "Mamba-1 selective SSM in 28 of 32 layers: d_state 16, d_conv 4, expand 2 (inner size 8192), dt_rank 256, conv bias on, input/output projection bias off, SiLU-gated output, RMSNorm on dt/B/C."
+    },
+    "ffn": {
+      "type": "moe",
+      "hidden": 14336,
+      "experts": 16,
+      "active_experts": 2,
+      "shared_experts": 0,
+      "expert_hidden": 14336,
+      "router": "softmax",
+      "notes": "Top-2 of 16 experts per token with an auxiliary load-balancing loss (coefficient 0.001), no shared expert and no token dropping. MoE replaces the MLP every second layer, so 16 layers are MoE and 16 are dense MLPs of the same width; the average is about 8 experts per layer."
+    },
+    "residual": "standard",
+    "other": "The model uses no explicit positional information at all; the interleaved Mamba layers supply position implicitly. Inference uses a hybrid cache that holds KV tensors only for the 4 attention layers and constant-size convolution plus SSM states for the 28 Mamba layers. BPE tokenizer with each digit as a separate token. Released as a base model under Apache 2.0; fits a single 80GB GPU at 140K tokens with int8 weights."
+  },
+  "arch_sources": {
+    "d": { "url": "https://huggingface.co/ai21labs/Jamba-v0.1/raw/main/config.json", "loc": "hidden_size" },
+    "vocab": { "url": "https://huggingface.co/ai21labs/Jamba-v0.1/raw/main/config.json", "loc": "vocab_size" },
+    "ctx": { "url": "https://huggingface.co/ai21labs/Jamba-v0.1/raw/main/config.json", "loc": "max_position_embeddings" },
+    "n_layers": { "url": "https://huggingface.co/ai21labs/Jamba-v0.1/raw/main/config.json", "loc": "num_hidden_layers" },
+    "norm": { "url": "https://huggingface.co/ai21labs/Jamba-v0.1/raw/main/modeling_jamba.py", "loc": "JambaAttentionDecoderLayer and JambaMambaDecoderLayer (input_layernorm, pre_ff_layernorm); JambaMambaMixer (dt_layernorm, b_layernorm, c_layernorm)" },
+    "pos": { "url": "https://arxiv.org/html/2403.19887v2", "loc": "Sec. 2" },
+    "act": { "url": "https://arxiv.org/html/2403.19887v2", "loc": "Sec. 2" },
+    "tied_embeddings": { "url": "https://huggingface.co/ai21labs/Jamba-v0.1/raw/main/config.json", "loc": "tie_word_embeddings" },
+    "layer_pattern": { "url": "https://huggingface.co/ai21labs/Jamba-v0.1/raw/main/config.json", "loc": "attn_layer_offset, attn_layer_period, expert_layer_offset, expert_layer_period" },
+    "attention": { "url": "https://huggingface.co/ai21labs/Jamba-v0.1/raw/main/config.json", "loc": "num_attention_heads, num_key_value_heads, sliding_window" },
+    "secondary_mixer": { "url": "https://huggingface.co/ai21labs/Jamba-v0.1/raw/main/config.json", "loc": "mamba_d_state, mamba_d_conv, mamba_expand, mamba_dt_rank" },
+    "ffn": { "url": "https://huggingface.co/ai21labs/Jamba-v0.1/raw/main/config.json", "loc": "num_experts, num_experts_per_tok, intermediate_size, router_aux_loss_coef" },
+    "residual": { "url": "https://huggingface.co/ai21labs/Jamba-v0.1/raw/main/modeling_jamba.py", "loc": "decoder layer forward pass (residual = residual + hidden_states)" },
+    "params": { "url": "https://arxiv.org/html/2403.19887v2", "loc": "Table 1" }
+  },
+  "novelty": [
+    {
+      "mechanism": "Interleaved attention-Mamba hybrid at production scale (1 attention layer per 7 Mamba layers)",
+      "status": "made-mainstream-here",
+      "earliest_known": "Hungry Hungry Hippos: Towards Language Modeling with State Space Models (H3), 2022, https://arxiv.org/abs/2212.14052",
+      "evidence": {
+        "text": "Hybrid attention-SSM stacks existed earlier at small scale (H3 with two attention layers at 125M parameters, StripedHyena at 7B), but the paper presents Jamba as the first production-grade hybrid of this kind, and releases its weights openly.",
+        "quote": "All of this renders Jamba the first production-grade Attention-SSM hybrid model.",
+        "url": "https://arxiv.org/html/2403.19887v2",
+        "loc": "Sec. 1"
+      }
+    },
+    {
+      "mechanism": "Mixture-of-experts MLPs inside a hybrid attention-SSM model",
+      "status": "made-mainstream-here",
+      "earliest_known": "MoE-Mamba: Efficient Selective State Space Models with Mixture of Experts, 2024, https://arxiv.org/abs/2401.04081",
+      "evidence": {
+        "text": "The paper states that adding MoE to the hybrid attention-Mamba stack improved results at 7B scale, and uses MoE on alternating layers to reach 52B total with 12B active parameters.",
+        "quote": "MoE improves the performance of the hybrid Attention-Mamba architecture at large scale",
+        "url": "https://arxiv.org/html/2403.19887v2",
+        "loc": "Sec. 6.3"
+      }
+    },
+    {
+      "mechanism": "No explicit positional encoding in a large hybrid model",
+      "status": "adopted",
+      "earliest_known": "Transformer Language Models without Positional Encodings Still Learn Positional Information (Haviv et al.), 2022, https://arxiv.org/abs/2203.16634",
+      "evidence": {
+        "text": "Jamba drops positional embeddings and RoPE entirely, arguing that the Mamba layers, which precede the attention layers, provide implicit position information; an ablation with RoPE gave similar results.",
+        "quote": "explicit positional information is not needed in Jamba",
+        "url": "https://arxiv.org/html/2403.19887v2",
+        "loc": "Sec. 6"
+      }
+    },
+    {
+      "mechanism": "RMSNorm on Mamba inner activations to stop loss spikes",
+      "status": "introduced-here",
+      "earliest_known": "Jamba, 2024, https://arxiv.org/abs/2403.19887",
+      "evidence": {
+        "text": "Training the 52B model produced loss spikes caused by large activations inside the Mamba layers; adding RMSNorm to the internal dt, B and C activations fixed them.",
+        "quote": "inner parts of the Mamba layers suffer from large activation values, leading to the spikes",
+        "url": "https://arxiv.org/html/2403.19887v2",
+        "loc": "Sec. 6.4"
+      }
+    }
+  ],
+  "adopted_by": [
+    {
+      "model": "Jamba-1.5-Large",
+      "mechanism": "Same 1:7 attention-to-Mamba block with MoE every second layer, scaled to 398B total and 94B active parameters",
+      "url": "https://arxiv.org/html/2408.12570v1",
+      "quote": "Jamba-1.5-Large follows the same Jamba structure but with a larger capacity."
+    },
+    {
+      "model": "Mamba-2-Hybrid (NVIDIA, An Empirical Study of Mamba-based Language Models)",
+      "mechanism": "Interleaving a minority of full-attention layers among SSM layers together with MLP layers",
+      "url": "https://arxiv.org/abs/2406.07887",
+      "quote": "We also compare these models to a hybrid architecture consisting of 43% Mamba-2, 7% attention, and 50% MLP layers"
+    }
+  ],
+  "summary": "Hybrid decoder interleaving 4 attention layers among 28 Mamba layers, with MoE every other layer: 12B active of 52B parameters at 256K context.",
+  "explanation": [
+    {
+      "text": "The model is built from four repeated blocks of eight layers, each block holding one attention layer and seven Mamba layers.",
+      "quote": "In our implementation we have a sequence of 4 Jamba blocks.",
+      "url": "https://arxiv.org/html/2403.19887v2",
+      "loc": "Sec. 3.1"
+    },
+    {
+      "text": "Every second layer replaces its MLP with a sparse MoE of 16 experts, of which the top two are used per token.",
+      "quote": "we apply MoE at every other layer, with 16 experts and the top-2 experts used at each token",
+      "url": "https://arxiv.org/html/2403.19887v2",
+      "loc": "Sec. 1"
+    },
+    {
+      "text": "No positional embeddings or RoPE are used anywhere; position is left to the recurrent Mamba layers.",
+      "quote": "we do not use any explicit positional information",
+      "url": "https://arxiv.org/html/2403.19887v2",
+      "loc": "Sec. 2"
+    },
+    {
+      "text": "Large-scale training spiked until RMSNorm was inserted inside the Mamba layers, on the dt, B and C activations.",
+      "quote": "this stabilized training and prevented additional loss spikes",
+      "url": "https://arxiv.org/html/2403.19887v2",
+      "loc": "Sec. 6.4"
+    },
+    {
+      "text": "The attention and MLP blocks otherwise use standard parts: grouped-query attention with 8 KV heads and a SwiGLU feed-forward.",
+      "quote": "Other architecture details are standard, including grouped-query attention (GQA), SwiGLU activation function",
+      "url": "https://arxiv.org/html/2403.19887v2",
+      "loc": "Sec. 2"
+    }
+  ],
+  "strengths": [
+    {
+      "text": "KV cache is 4GB at a 256K-token context, against 32GB for Mistral and Mixtral at the same length.",
+      "quote": "Jamba provides a substantial reduction in the KV cache memory requirements.",
+      "url": "https://arxiv.org/html/2403.19887v2",
+      "loc": "Table 1"
+    },
+    {
+      "text": "Throughput is about three times Mixtral's at a 128K-token context, because only four layers run attention.",
+      "quote": "with 128K tokens its throughput is 3x that of Mixtral",
+      "url": "https://arxiv.org/html/2403.19887v2",
+      "loc": "Sec. 3.2"
+    },
+    {
+      "text": "At 1.3B parameters the hybrid beat both pure attention and pure Mamba models on the reported benchmarks and log-probabilities.",
+      "quote": "the hybrid Jamba model outperforms the pure attention or Mamba models",
+      "url": "https://arxiv.org/html/2403.19887v2",
+      "loc": "Sec. 6.1"
+    },
+    {
+      "text": "With int8 weights the full model runs on one 80GB GPU at contexts up to 140K tokens.",
+      "quote": "fitting in a single 80GB GPU even when processing 140K-token texts",
+      "url": "https://arxiv.org/html/2403.19887v2",
+      "loc": "Sec. 7"
+    }
+  ],
+  "weaknesses": [
+    {
+      "text": "The released checkpoint is a pretrained base model with no instruction tuning, alignment or moderation, so it is not usable as a chat model without further training.",
+      "origin": "paper-limitations",
+      "quote": "The Jamba model released is a pretrained base model, which did not go through alignment or instruction tuning, and does not have moderation mechanisms.",
+      "url": "https://arxiv.org/html/2403.19887v2",
+      "loc": "Sec. 1, important notice"
+    },
+    {
+      "text": "Later work on the same architecture reports activation magnitudes in specific experts and the last Mamba layers growing to enormous values, which breaks FP16 inference and quantization.",
+      "origin": "later-work",
+      "quote": "namely outputs of specific experts as well as the the output of the last Mamba layers, were gradually increasing in magnitude for certain input tokens",
+      "url": "https://arxiv.org/html/2408.12570v1",
+      "loc": "Sec. 3.2"
+    }
+  ],
+  "links": {
+    "paper": "https://arxiv.org/abs/2403.19887",
+    "config": "https://huggingface.co/ai21labs/Jamba-v0.1/blob/main/config.json",
+    "code": "https://huggingface.co/ai21labs/Jamba-v0.1"
+  },
+  "unreachable": [],
+  "confidence_notes": "Date is the joint paper, blog post and weight release of 28 March 2024. Layer indices are taken from the config offsets (attn_layer_offset 4, period 8; expert_layer_offset 1, period 2), which yield attention at 0-based layers 4/12/20/28 and MoE at 0-based odd layers; the paper describes the same layout only qualitatively. Total and active parameter counts (52B/12B) come from the paper, not from summing the config. The NVIDIA Mamba-2-Hybrid entry in adopted_by is a hybrid design in the same spirit but that paper does not explicitly credit Jamba for the layer ratio. The 256K figure is the supported context; the model was trained on contexts up to 1M tokens."
+}

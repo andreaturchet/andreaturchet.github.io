@@ -1,0 +1,198 @@
+{
+  "id": "glm-5.2",
+  "name": "GLM-5.2",
+  "org": "Z.ai (Zhipu AI)",
+  "date": "2026-06-16",
+  "family": "moe",
+  "params": {
+    "total": "744B",
+    "active": "40B"
+  },
+  "arch": {
+    "d": 6144,
+    "vocab": 154880,
+    "ctx": 1048576,
+    "n_layers": 78,
+    "norm": "rmsnorm (pre-norm: input_layernorm before attention, post_attention_layernorm before FFN)",
+    "pos": "partial-rope (64 of 256 qk dims rotated, theta 8000000, interleaved)",
+    "act": "swiglu",
+    "tied_embeddings": false,
+    "mtp_modules": 1,
+    "layer_pattern": "78 layers: layers 1-3 dense FFN (intermediate 12288), layers 4-78 MoE FFN; MLA+DSA attention in every layer; indexer layout F on layers 1-3 then F,S,S,S repeating, so 21 full indexers and 57 shared layers",
+    "attention": {
+      "type": "dsa",
+      "heads": 64,
+      "kv_heads": 64,
+      "head_dim": 256,
+      "window": 0,
+      "notes": "MLA backbone with q_lora_rank 2048, kv_lora_rank 512, qk_nope_head_dim 192, qk_rope_head_dim 64, v_head_dim 256; DSA lightning indexer has 32 heads of 128 dims and selects top-2048 tokens (index_topk 2048); index_topk_freq 4 and index_skip_topk_offset 3 mean the indexer runs on 1 of every 4 layers and the next 3 reuse its top-k; indexer RoPE is interleaved"
+    },
+    "ffn": {
+      "type": "moe",
+      "hidden": 12288,
+      "experts": 256,
+      "active_experts": 8,
+      "shared_experts": 1,
+      "expert_hidden": 2048,
+      "router": "sigmoid (noaux_tc, topk_group 1, routed_scaling_factor 2.5, norm_topk_prob true)",
+      "notes": "First 3 layers use a dense SwiGLU MLP (first_k_dense_replace 3); the other 75 layers route each token to 8 of 256 experts and add one shared expert of the same 2048 width"
+    },
+    "residual": "standard",
+    "other": "MTP head (num_nextn_predict_layers 1) whose indexer output is also shared across speculative steps (index_share_for_mtp_iteration true); IndexShare was applied from mid-training at 128K sequences before the context was extended to 1M"
+  },
+  "arch_sources": {
+    "params": {
+      "url": "https://github.com/zai-org/GLM-5",
+      "loc": "Download Model table (GLM-5.2: 744B-A40B)"
+    },
+    "d": {
+      "url": "https://huggingface.co/zai-org/GLM-5.2/raw/main/config.json",
+      "loc": "config.json, hidden_size"
+    },
+    "vocab": {
+      "url": "https://huggingface.co/zai-org/GLM-5.2/raw/main/config.json",
+      "loc": "config.json, vocab_size"
+    },
+    "ctx": {
+      "url": "https://huggingface.co/zai-org/GLM-5.2/raw/main/config.json",
+      "loc": "config.json, max_position_embeddings"
+    },
+    "n_layers": {
+      "url": "https://huggingface.co/zai-org/GLM-5.2/raw/main/config.json",
+      "loc": "config.json, num_hidden_layers"
+    },
+    "norm": {
+      "url": "https://raw.githubusercontent.com/huggingface/transformers/main/src/transformers/models/glm_moe_dsa/modeling_glm_moe_dsa.py",
+      "loc": "GlmMoeDsaDecoderLayer.forward"
+    },
+    "pos": {
+      "url": "https://huggingface.co/zai-org/GLM-5.2/raw/main/config.json",
+      "loc": "config.json, qk_rope_head_dim / qk_nope_head_dim / rope_parameters"
+    },
+    "act": {
+      "url": "https://huggingface.co/zai-org/GLM-5.2/raw/main/config.json",
+      "loc": "config.json, hidden_act"
+    },
+    "tied_embeddings": {
+      "url": "https://huggingface.co/zai-org/GLM-5.2/raw/main/config.json",
+      "loc": "config.json, tie_word_embeddings"
+    },
+    "mtp_modules": {
+      "url": "https://huggingface.co/zai-org/GLM-5.2/raw/main/config.json",
+      "loc": "config.json, num_nextn_predict_layers"
+    },
+    "layer_pattern": {
+      "url": "https://huggingface.co/zai-org/GLM-5.2/raw/main/config.json",
+      "loc": "config.json, mlp_layer_types and indexer_types"
+    },
+    "attention": {
+      "url": "https://huggingface.co/zai-org/GLM-5.2/raw/main/config.json",
+      "loc": "config.json, attention and indexer keys"
+    },
+    "ffn": {
+      "url": "https://huggingface.co/zai-org/GLM-5.2/raw/main/config.json",
+      "loc": "config.json, MoE keys"
+    },
+    "residual": {
+      "url": "https://raw.githubusercontent.com/huggingface/transformers/main/src/transformers/models/glm_moe_dsa/modeling_glm_moe_dsa.py",
+      "loc": "GlmMoeDsaDecoderLayer.forward (hidden_states = residual + hidden_states)"
+    },
+    "other": {
+      "url": "https://huggingface.co/zai-org/GLM-5.2/raw/main/config.json",
+      "loc": "config.json, index_share_for_mtp_iteration"
+    }
+  },
+  "novelty": [
+    {
+      "mechanism": "IndexShare (published as IndexCache): one DSA lightning-indexer top-k reused by the next three layers",
+      "status": "made-mainstream-here",
+      "earliest_known": "Cross-layer top-k index reuse is older: TidalDecode (2024, https://arxiv.org/abs/2410.05076), then OmniKV, LessIsMore, DELTA and Kascade (2025, https://arxiv.org/abs/2512.16391); all of them read indices off full-attention anchor layers. Reusing a DSA indexer, which has no full-attention oracle, is proposed in IndexCache (arXiv 2603.12201, 12 Mar 2026).",
+      "evidence": {
+        "text": "The mechanism paper says earlier cross-layer sharing schemes depend on full attention to produce the indices, which DSA removes; it proposes sharing the lightning indexer's own top-k instead, and GLM-5.2 ships that layout at 1M context.",
+        "quote": "However, all of these approaches require full attention layers as the oracle, which DSA removes completely.",
+        "url": "https://arxiv.org/html/2603.12201v1",
+        "loc": "Sec. 5.2"
+      }
+    }
+  ],
+  "adopted_by": [
+    {
+      "model": "GLM-5.3",
+      "mechanism": "IndexShare, inherited through the unchanged GLM-5.2 base model",
+      "url": "https://github.com/zai-org/GLM-5",
+      "quote": "GLM-5.3 uses the same base model as GLM-5.2"
+    }
+  ],
+  "summary": "A 744B-parameter MoE on MLA with DSA, notable for sharing one lightning-indexer top-k across each group of four attention layers.",
+  "explanation": [
+    {
+      "text": "It keeps GLM-5's backbone: a 744B-parameter MoE with 40B active parameters and MLA, whose compressed key and value vectors keep the KV cache small.",
+      "quote": "offers superior GPU memory savings and faster processing for long-context sequences.",
+      "url": "https://arxiv.org/html/2602.15763v2",
+      "loc": "Sec. 2.1, Multi-latent Attention"
+    },
+    {
+      "text": "DSA turns that attention sparse: a small lightning indexer scores all past tokens and the core attention runs only over the selected top-k.",
+      "quote": "GLM-5 adopts DSA to significantly reduce training and inference costs while maintaining long-context fidelity.",
+      "url": "https://arxiv.org/html/2602.15763v2",
+      "loc": "Abstract"
+    },
+    {
+      "text": "IndexShare is the 5.2 change: only 21 of the 78 layers compute an indexer, and each one's top-k is reused by the three layers that follow it.",
+      "quote": "F layers compute and cache fresh indices; S layers reuse the cached indices",
+      "url": "https://arxiv.org/html/2603.12201v1",
+      "loc": "Figure 2"
+    },
+    {
+      "text": "The shipped config is 78 layers of width 6144, 256 routed experts with 8 active plus one shared expert, and 1,048,576 maximum positions.",
+      "quote": "A solid 1M-token context that stably sustains long-horizon work",
+      "url": "https://huggingface.co/zai-org/GLM-5.2",
+      "loc": "Introduction"
+    }
+  ],
+  "strengths": [
+    {
+      "text": "It removes most of the indexer cost that dominates long-context prefill, cutting three quarters of indexer computations in the reference profile.",
+      "quote": "by eliminating 75% of the indexer computations",
+      "url": "https://arxiv.org/html/2603.12201v1",
+      "loc": "Sec. 4.2"
+    },
+    {
+      "text": "Quality is retained when retained layers are chosen well: on GLM-5 the searched 1/4 pattern stayed within 0.4 points of the full-indexer long-context average.",
+      "quote": "at 1/4 retention it remains within 0.4 points",
+      "url": "https://arxiv.org/html/2603.12201v1",
+      "loc": "Sec. 4.5, Table 4"
+    },
+    {
+      "text": "The speculative-decoding path also benefits, because the MTP layer shares indices across its steps and the model card reports a longer acceptance length.",
+      "quote": "We also improve GLM-5.2’s MTP layer for speculative decoding, increasing the acceptance length by up to 20%",
+      "url": "https://huggingface.co/zai-org/GLM-5.2",
+      "loc": "Introduction"
+    }
+  ],
+  "weaknesses": [
+    {
+      "text": "Reuse follows a fixed 1-in-4 layout rather than a searched one; in the mechanism's training-free test on GLM-5, uniform 1/4 interleaving lost 5.7 long-context points (78.4 to 72.7), so quality depends on sharing-aware training.",
+      "origin": "later-work",
+      "quote": "uniform interleaving degrades at aggressive retention, while the searched pattern recovers quality",
+      "url": "https://arxiv.org/html/2603.12201v1",
+      "loc": "Sec. 4.5, Table 4"
+    },
+    {
+      "text": "There is little headroom below the shipped ratio: removing seven of eight indexers already degrades long-context results substantially in the same study.",
+      "origin": "later-work",
+      "quote": "when retaining only 1/8 of the indexer layers, we observe a substantial degradation",
+      "url": "https://arxiv.org/html/2603.12201v1",
+      "loc": "Sec. 4.3"
+    }
+  ],
+  "links": {
+    "paper": "https://arxiv.org/abs/2602.15763",
+    "config": "https://huggingface.co/zai-org/GLM-5.2/raw/main/config.json",
+    "code": "https://github.com/zai-org/GLM-5"
+  },
+  "unreachable": [
+    "https://z.ai/blog/glm-5.2"
+  ],
+  "confidence_notes": "GLM-5.2 has no standalone technical report: the model card cites the GLM-5 report (arXiv 2602.15763) for the base architecture and the IndexCache paper (arXiv 2603.12201) for the new indexer sharing, which Z.ai brands IndexShare. Architecture numbers come from the Hugging Face config.json (78 layers, 6144 hidden, 256 experts, 8 active, 1,048,576 positions); the GLM-5 paper describes a slightly different 80-layer, 744B model, and the official GitHub table lists GLM-5.2 as 744B-A40B while the safetensors metadata sums to about 753B including embeddings and MTP weights. The date is the Hugging Face repository creation timestamp (2026-06-16); blog image filenames carry 2026-06-17. The z.ai blog page is a client-side app with no text in its HTML, so its content was read from the JavaScript bundle and is not quoted. The claim that earlier cross-layer index reuse (TidalDecode, OmniKV, Kascade) requires full-attention anchors is taken from the IndexCache related-work section; I did not read those papers in full. Norm placement and the residual form were confirmed in the Transformers implementation rather than stated in prose, and residual 'standard' is inferred from that code. Both weaknesses come from the IndexCache study, which predates GLM-5.2's release, so 'later-work' here means a separate paper rather than a strictly later one."
+}

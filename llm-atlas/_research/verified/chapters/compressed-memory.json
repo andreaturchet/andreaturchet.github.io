@@ -1,0 +1,293 @@
+{
+ "id": "compressed-memory",
+ "title": "Compressed memory and the return of the encoder-decoder",
+ "plain_explanation": "Every token leaves a key and a value in every transformer layer, so a long prompt fills memory with a cache that grows with context length times depth. This chapter is about shrinking that cache, then reorganising the network so less of it is ever written. Compression happens on three independent axes: fewer key/value heads, pooling several tokens into one entry, and letting a group of layers share a single cache. A small indexer then picks which compressed entries each query reads, while a sliding window keeps the newest tokens uncompressed. The encoder-decoder returns in a narrow, practical form. The lower half of the stack runs once over the prompt and produces the global keys and values; the upper half projects its cache from that single hidden state, so prefill pays for half the layers and decoding reads one shared cache. DeepSeek-V4.1-Flash reports 890 bytes of global KV cache per token using this design.",
+ "steps": [
+  "Prompt tokens enter the stack; under plain attention every layer writes its own K and V for every token, so cache size is layers multiplied by tokens.",
+  "In CSA layers, each block of m consecutive token positions (m = 4 in DeepSeek-V4) is mixed by learned softmax weights into a single compressed K/V entry, shrinking the sequence axis by 4.",
+  "A lightweight indexer scores the compressed entries for the current query and keeps only the top-k (512 in V4-Flash, 1024 in V4-Pro); a 128-token sliding window stays uncompressed for local detail.",
+  "In HCA layers, 128 tokens collapse into one entry and attention is dense instead of sparse, so those layers read a very short cache.",
+  "Layers marked Reuse copy the main K/V and the top-k index list from the last layer that computed them, instead of writing their own cache entries.",
+  "Layer 20 of 40 ends the causal encoder; the decoder's global K/V is projected from layer 20's hidden state with per-layer weights, so prefill stops after the encoder half.",
+  "Decode runs only the 20 decoder layers, reading the shared compressed cache plus a local window, while the encoder's local sliding-window states are replayed from the last 128 tokens."
+ ],
+ "origin": [
+  {
+   "what": "The attention-only Transformer, introduced as an encoder-decoder for sequence-to-sequence tasks: the decoder reads the encoder output through a separate attention sub-layer.",
+   "paper": "Attention Is All You Need (2017)",
+   "url": "https://arxiv.org/abs/1706.03762",
+   "quote": "We propose a new simple network architecture, the Transformer, based solely on attention mechanisms, dispensing with recurrence and convolutions entirely.",
+   "loc": "Abstract",
+   "ok": true
+  },
+  {
+   "what": "Sharing one set of key/value heads across all query heads (multi-query attention), which shrinks the cached tensors rather than the sequence.",
+   "paper": "Fast Transformer Decoding: One Write-Head is All You Need (2019)",
+   "url": "https://arxiv.org/abs/1911.02150",
+   "quote": "greatly reducing the size of these tensors and hence the memory bandwidth requirements of incremental decoding.",
+   "loc": "Abstract",
+   "ok": true
+  },
+  {
+   "what": "Cross-layer KV sharing: adjacent layers reuse one layer's K/V projections instead of each computing and caching its own.",
+   "paper": "Reducing Transformer Key-Value Cache Size with Cross-Layer Attention (2024)",
+   "url": "https://arxiv.org/abs/2405.12981",
+   "quote": "we show that it is possible to take Multi-Query Attention a step further by also sharing key and value heads between adjacent layers",
+   "loc": "Abstract",
+   "ok": true
+  },
+  {
+   "what": "Writing the global cache once: a self-decoder produces one set of global keys and values and every cross-decoder layer reuses it, the direct ancestor of the causal encoder-decoder split.",
+   "paper": "You Only Cache Once: Decoder-Decoder Architectures for Language Models (2024)",
+   "url": "https://arxiv.org/abs/2405.05254",
+   "quote": "The self-decoder efficiently encodes global key-value (KV) caches that are reused by the cross-decoder via cross-attention.",
+   "loc": "Abstract",
+   "ok": true
+  }
+ ],
+ "milestones": [
+  {
+   "year": 2017,
+   "model_or_paper": "Transformer",
+   "what_changed": "Established the encoder-decoder stack built only on attention, with the decoder attending to encoder outputs.",
+   "url": "https://arxiv.org/abs/1706.03762",
+   "quote": "We propose a new simple network architecture, the Transformer, based solely on attention mechanisms, dispensing with recurrence and convolutions entirely.",
+   "loc": "Abstract",
+   "ok": true
+  },
+  {
+   "year": 2019,
+   "model_or_paper": "Multi-query attention",
+   "what_changed": "Made all query heads share one key/value head, an early and widely adopted way to shrink the per-token cache without touching the sequence.",
+   "url": "https://arxiv.org/abs/1911.02150",
+   "quote": "greatly reducing the size of these tensors and hence the memory bandwidth requirements of incremental decoding.",
+   "loc": "Abstract",
+   "ok": true
+  },
+  {
+   "year": 2019,
+   "model_or_paper": "T5",
+   "what_changed": "Made the encoder-decoder the default for a unified text-to-text pretraining recipe, and reported it beating decoder-only and prefix-LM variants at equal compute.",
+   "url": "https://arxiv.org/html/1910.10683",
+   "quote": "For all tasks, the encoder-decoder architecture with the denoising objective performed best.",
+   "loc": "Section 3.2.4, Table 2",
+   "ok": true
+  },
+  {
+   "year": 2024,
+   "model_or_paper": "DeepSeek-V2 (MLA)",
+   "what_changed": "Compressed the per-token key/value state into a low-rank latent vector, cutting the cache by 93.3% relative to DeepSeek 67B.",
+   "url": "https://arxiv.org/abs/2405.04434",
+   "quote": "MLA guarantees efficient inference through significantly compressing the Key-Value (KV) cache into a latent vector",
+   "loc": "Abstract",
+   "ok": true
+  },
+  {
+   "year": 2024,
+   "model_or_paper": "YOCO",
+   "what_changed": "Split the stack into self-decoder and cross-decoder so the global KV cache is produced once and reused by the upper half; prefill can exit early.",
+   "url": "https://arxiv.org/abs/2405.05254",
+   "quote": "The self-decoder efficiently encodes global key-value (KV) caches that are reused by the cross-decoder via cross-attention.",
+   "loc": "Abstract",
+   "ok": true
+  },
+  {
+   "year": 2024,
+   "model_or_paper": "Cross-Layer Attention (CLA)",
+   "what_changed": "Showed that adjacent layers can share K/V projections, halving the cache at 1B and 3B parameters with a small perplexity cost.",
+   "url": "https://arxiv.org/abs/2405.12981",
+   "quote": "we show that it is possible to take Multi-Query Attention a step further by also sharing key and value heads between adjacent layers",
+   "loc": "Abstract",
+   "ok": true
+  },
+  {
+   "year": 2026,
+   "model_or_paper": "DeepSeek-V4",
+   "what_changed": "Interleaved Compressed Sparse Attention (pool every 4 tokens, then top-k selection) with Heavily Compressed Attention (pool every 128 tokens, dense), reaching 1M-token contexts.",
+   "url": "https://arxiv.org/html/2606.19348v1",
+   "quote": "whereas HCA applies more aggressive compression to the KV caches but keeps dense attention.",
+   "loc": "Section 1",
+   "ok": true
+  },
+  {
+   "year": 2026,
+   "model_or_paper": "DeepSeek-V4.1-Flash",
+   "what_changed": "Added a 20-layer causal encoder plus 20-layer decoder whose global KV is projected from the encoder's last hidden state, combined with cross-layer CSA2 reuse and FP4 KV, for 890 bytes of global cache per token.",
+   "url": "https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash/resolve/main/DeepSeek_V41_Tech_Report.pdf",
+   "quote": "the Causal Encoder-Decoder (CED) architecture, inspired by YoCo (Sun et al., 2024)",
+   "loc": "Section 2.2, page 9",
+   "ok": true
+  }
+ ],
+ "measured_effects": [
+  {
+   "claim": "In T5's controlled architecture comparison at matched FLOPs, the encoder-decoder with a denoising objective beat the decoder-only language model on every benchmark reported.",
+   "number": "GLUE 83.28 vs 74.70; SQuAD 80.88 vs 61.14; CNN/Daily Mail 19.24 vs 17.93",
+   "url": "https://arxiv.org/html/1910.10683",
+   "quote": "For all tasks, the encoder-decoder architecture with the denoising objective performed best.",
+   "loc": "Section 3.2.4, Table 2",
+   "ok": true
+  },
+  {
+   "claim": "Even when encoder and decoder share parameters, explicit encoder-decoder attention beat a decoder-only prefix LM of the same size and cost.",
+   "number": "GLUE 82.81 vs 81.82; SQuAD 80.63 vs 78.94",
+   "url": "https://arxiv.org/html/1910.10683",
+   "quote": "We also note that the shared parameter encoder-decoder outperforms the decoder-only prefix LM, suggesting that the addition of an explicit encoder-decoder attention is beneficial.",
+   "loc": "Section 3.2.4, Table 2",
+   "ok": true
+  },
+  {
+   "claim": "Latent KV compression made DeepSeek-V2's cache dramatically smaller than the earlier dense model.",
+   "number": "93.3% smaller KV cache than DeepSeek 67B",
+   "url": "https://arxiv.org/abs/2405.04434",
+   "quote": "reduces the KV cache by 93.3%",
+   "loc": "Abstract",
+   "ok": true
+  },
+  {
+   "claim": "Sharing K/V between pairs of adjacent layers halved the cache at 1B parameters, with a small perplexity cost after learning-rate tuning.",
+   "number": "10,240 to 5,120 bytes per token; validation perplexity 12.39 to 12.43",
+   "url": "https://arxiv.org/html/2405.12981v1",
+   "quote": "CLA significantly reduces KV cache memory footprint, shrinking it by a factor equal to the sharing factor",
+   "loc": "Section 2.3 and Table 3",
+   "ok": true
+  },
+  {
+   "claim": "Because the upper half of a YOCO model only cross-attends, prefill can stop after the self-decoder, sharply cutting time to first token.",
+   "number": "512K-token context: 180 s to under 6 s",
+   "url": "https://arxiv.org/html/2405.05254v2",
+   "quote": "YOCO reduces the Transformer prefilling latency from 180 seconds to less than six seconds",
+   "loc": "Section 1 and Section 4.4, Figure 8",
+   "ok": true
+  },
+  {
+   "claim": "At 1M tokens, YOCO's total inference memory stayed low while a comparable Transformer needed several times more.",
+   "number": "12.4 GB total inference memory at 1M tokens; Transformer uses 9.4x as much",
+   "url": "https://arxiv.org/html/2405.05254v2",
+   "quote": "the overall inference memory usage is only 12.4GB",
+   "loc": "Section 4.4",
+   "ok": true
+  },
+  {
+   "claim": "At 1M-token context, DeepSeek-V4-Pro needs a fraction of DeepSeek-V3.2's decode compute and cache.",
+   "number": "27% of single-token inference FLOPs and 10% of the KV cache",
+   "url": "https://arxiv.org/html/2606.19348v1",
+   "quote": "attains only 27% of the single-token FLOPs (measured in equivalent FP8 FLOPs) and 10% of the KV cache size",
+   "loc": "Section 1",
+   "ok": true
+  },
+  {
+   "claim": "The smaller DeepSeek-V4-Flash model compresses further at the same 1M-token setting.",
+   "number": "10% of single-token FLOPs and 7% of the KV cache versus DeepSeek-V3.2",
+   "url": "https://arxiv.org/html/2606.19348v1",
+   "quote": "it achieves only 10% of the single-token FLOPs and 7% of the KV cache size compared with DeepSeek-V3.2.",
+   "loc": "Section 1",
+   "ok": true
+  },
+  {
+   "claim": "Storing only the rotary-embedding dimensions in BF16 and the rest of each KV entry in FP8 nearly halved cache size in DeepSeek-V4.",
+   "number": "close to a 50% reduction versus pure BF16 storage",
+   "url": "https://arxiv.org/html/2606.19348v1",
+   "quote": "This hybrid representation reduces the KV cache size by nearly half compared with pure BF16 storage.",
+   "loc": "Section 2.3.4",
+   "ok": true
+  },
+  {
+   "claim": "Adding CED, cross-layer CSA2 reuse and FP4 KV brought the resident global cache of DeepSeek-V4.1-Flash down to a few hundred bytes per token.",
+   "number": "890 bytes per token, about 1/4 of DeepSeek-V4-Flash",
+   "url": "https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash/resolve/main/DeepSeek_V41_Tech_Report.pdf",
+   "quote": "These designs reduce its global KV cache footprint (always in HBM) to 890 bytes",
+   "loc": "Abstract",
+   "ok": true
+  },
+  {
+   "claim": "Replaying only the last window instead of the full layer-by-layer history shrinks the cache that must be persisted to SSD or host memory.",
+   "number": "about 1/8 of DeepSeek-V4-Flash",
+   "url": "https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash/resolve/main/DeepSeek_V41_Tech_Report.pdf",
+   "quote": "reduced to approximately 1/8 of that of DeepSeek-V4-Flash.",
+   "loc": "Section 1",
+   "ok": true
+  },
+  {
+   "claim": "CED lets the same model do less work per token while reading the prompt than while generating.",
+   "number": "8B activated parameters per token in prefill versus 16B in decode",
+   "url": "https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash/resolve/main/DeepSeek_V41_Tech_Report.pdf",
+   "quote": "to activate only 8B parameters per token during prefill, compared with 16B during decode,",
+   "loc": "Section 6",
+   "ok": true
+  },
+  {
+   "claim": "With CED the decoder's global K/V is projected from the encoder's final hidden state, so prefill no longer runs the full depth.",
+   "number": "prefill cost falls from O(NL) to O(NL/2 + n_win*L/2)",
+   "url": "https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash/resolve/main/DeepSeek_V41_Tech_Report.pdf",
+   "quote": "effectively halving the overall computation.",
+   "loc": "Section 2.2, page 9",
+   "ok": true
+  }
+ ],
+ "tradeoffs": [
+  {
+   "claim": "Cross-layer sharing saves memory but not attention bandwidth: each layer still re-reads the shared cache during decoding.",
+   "url": "https://arxiv.org/html/2405.12981v1",
+   "quote": "CLA therefore has no direct effect on the latency of the core attention computation during decoding.",
+   "loc": "Section 2.3",
+   "ok": true
+  },
+  {
+   "claim": "Layers that share a cache become a placement constraint under pipeline parallelism.",
+   "url": "https://arxiv.org/html/2405.12981v1",
+   "quote": "either different layers which share a KV cache must be kept in the same pipeline stage, or else KV activations must be communicated between pipeline stages.",
+   "loc": "Section 2.3",
+   "ok": true
+  },
+  {
+   "claim": "Caching once is not caching nothing: the self-decoder still keeps a bounded local cache.",
+   "url": "https://arxiv.org/html/2405.05254v2",
+   "quote": "Strictly, self-decoder also needs to store a certain number of caches.",
+   "loc": "Section 1, footnote 1",
+   "ok": true
+  },
+  {
+   "claim": "Compression runs behind the token stream, so unfinished blocks must be buffered until enough tokens arrive to form a compressed entry.",
+   "url": "https://arxiv.org/html/2606.19348v1",
+   "quote": "When the number of remaining tokens is insufficient for compression, all pending tokens and their associated hidden states must be retained in a buffer until the compression operation can be executed.",
+   "loc": "Section 3.5.1",
+   "ok": true
+  },
+  {
+   "claim": "Compressed blocks cannot be attended within themselves without breaking causality, which is why every CSA/HCA layer also needs an uncompressed sliding window.",
+   "url": "https://arxiv.org/html/2606.19348v1",
+   "quote": "In order to strictly preserve causality in CSA and HCA, each query attends to only preceding compressed KV blocks.",
+   "loc": "Section 2.3.3",
+   "ok": true
+  },
+  {
+   "claim": "The decoder still computes sliding-window attention layer by layer, and the replay needed to rebuild those local states is a real cost on short multi-turn prompts.",
+   "url": "https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash/resolve/main/DeepSeek_V41_Tech_Report.pdf",
+   "quote": "this computational overhead in the decoder",
+   "loc": "Section 2.2, page 9",
+   "ok": true
+  }
+ ],
+ "formulas": [
+  "KV cache bytes per token = 2 * layers * kv_heads * head_dim * bytes_per_element (the 2 covers K and V)",
+  "With cross-layer sharing factor s: bytes per token = 2 * (layers / s) * kv_heads * head_dim * bytes_per_element",
+  "With sequence compression of m tokens into one entry: bytes per token ~= 2 * (layers / s) * kv_heads * head_dim * bytes_per_element / m",
+  "CSA compressed entry: C_i = sum_{j=1..2m} softmax_row([Z^a; Z^b])_j * [C^a; C^b]_j, with overlapping windows and effective stride m",
+  "HCA compressed entry: C_i = sum_{j=1..m_prime} softmax(Z_j) * C_j, with no overlap and m_prime much greater than m",
+  "CED decoder KV projection: C_l = H_{L/2} W_l^{KV}, Z_l = H_{L/2} W_l^{Z}, for l > L/2",
+  "CED prefill cost: O(N*L) becomes O(N*L/2 + n_win*L/2)",
+  "YOCO KV memory complexity: O(L*N*D) becomes O((N+L)*D)"
+ ],
+ "unreachable": [
+  {
+   "url": "https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash/raw/main/DeepSeek_V41_Tech_Report.pdf",
+   "reason": "Returned a Git LFS pointer file rather than the PDF. The same file downloaded correctly from /resolve/main/ and is the source of all DeepSeek-V4.1 quotes."
+  },
+  {
+   "url": "https://arxiv.org/abs/1901.09382",
+   "reason": "Wrong arXiv identifier: this is an astrophysics paper, not Compressive Transformers. Nothing from it was used."
+  }
+ ],
+ "confidence_notes": "High confidence on the four DeepSeek-V4/V4.1 numbers quoted from their own reports, and on the T5, CLA, YoCo and MLA figures, all read from the named tables/sections. Attribution care: YoCo (submitted 8 May 2024) already reuses one global KV across its upper half, so it predates CLA (21 May 2024) as a KV-reuse-across-layers design; CLA is the paper that named and systematically tested adjacent-layer sharing, and is the work DeepSeek-V4.1 cites for the layer dimension. CED is DeepSeek's 2026 extension of YoCo and the V4.1 report says so explicitly; I did not find any earlier use of the name Causal Encoder-Decoder. The T5 architecture result comes from 220M-parameter models fine-tuned for 2^18 steps, not from an LLM-scale comparison, so it supports the architecture claim only at that scale. DeepSeek-V4's FLOPs/KV percentages are described in the paper as estimates from Figure 1, and the 890 bytes/token figure bundles cross-layer sharing, sequence compression and FP4 storage, so it is not directly comparable with the 16-bit bytes-per-token numbers from CLA. The V4.1 report is a Hugging Face PDF with no explicit publication date on its title page; 2026 is inferred from the V4 paper (April 2026) and its reference list. Clause-level quotes from the V4.1 PDF were restricted to text that sits on a single extracted line to avoid line-break mismatch."
+}

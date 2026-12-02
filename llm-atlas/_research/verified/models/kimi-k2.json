@@ -1,0 +1,250 @@
+{
+ "id": "kimi-k2",
+ "name": "Kimi K2",
+ "org": "Moonshot AI (Kimi Team)",
+ "date": "2025-07-28",
+ "family": "moe",
+ "params": {
+  "total": "1.04T",
+  "active": "32B"
+ },
+ "arch": {
+  "d": 7168,
+  "vocab": 163840,
+  "ctx": 131072,
+  "n_layers": 61,
+  "norm": "rmsnorm, pre-norm (RMSNorm before attention and before FFN in each block; rms_norm_eps 1e-06)",
+  "pos": "partial-rope (MLA decoupled RoPE on 64 of 192 query/key dims, rope_theta 50000, YaRN factor 32 extending 4096 to 131072)",
+  "act": "swiglu",
+  "tied_embeddings": false,
+  "mtp_modules": 0,
+  "layer_pattern": "1 dense FFN layer (layer 0) followed by 60 MoE layers; every layer is pre-norm RMSNorm -> MLA attention -> FFN, with MoE FFN using 384 routed experts plus 1 shared expert and top-8 routing",
+  "attention": {
+   "type": "mla",
+   "heads": 64,
+   "kv_heads": 0,
+   "head_dim": 192,
+   "window": 0,
+   "notes": "No per-head KV: MLA compresses keys and values into a single shared 512-dim latent (kv_lora_rank 512), with q_lora_rank 1536; per-head dims are 128 nope + 64 rope for Q/K and v_head_dim 128, giving 192. Full causal attention, no sliding window. QK-Norm is not used; QK-Clip rescales Q/K weights during training instead. Attention has no bias."
+  },
+  "ffn": {
+   "type": "moe",
+   "hidden": 18432,
+   "experts": 384,
+   "active_experts": 8,
+   "shared_experts": 1,
+   "expert_hidden": 2048,
+   "router": "sigmoid (noaux_tc top-k over 384 experts in one group, norm_topk_prob true, routed_scaling_factor 2.827)",
+   "notes": "hidden 18432 is the dense FFN width of the single dense layer (layer 0); all other layers use MoE with moe_intermediate_size 2048. No expert grouping (n_group 1), unlike DeepSeek-V3."
+  },
+  "residual": "standard",
+  "other": "Trained with MuonClip: Muon plus QK-Clip, which rescales Q/K projection weights per head after each update when the max attention logit exceeds tau = 100; 15.5T pre-training tokens; FP8 e4m3 blockwise (128x128) weights; YaRN long-context extension; no multi-token-prediction heads."
+ },
+ "arch_sources": {
+  "d": {
+   "url": "https://huggingface.co/moonshotai/Kimi-K2-Instruct/raw/main/config.json",
+   "loc": "hidden_size"
+  },
+  "vocab": {
+   "url": "https://huggingface.co/moonshotai/Kimi-K2-Instruct/raw/main/config.json",
+   "loc": "vocab_size"
+  },
+  "ctx": {
+   "url": "https://huggingface.co/moonshotai/Kimi-K2-Instruct/raw/main/config.json",
+   "loc": "max_position_embeddings; rope_scaling"
+  },
+  "n_layers": {
+   "url": "https://huggingface.co/moonshotai/Kimi-K2-Instruct/raw/main/config.json",
+   "loc": "num_hidden_layers"
+  },
+  "norm": {
+   "url": "https://huggingface.co/moonshotai/Kimi-K2-Instruct/raw/main/modeling_deepseek.py",
+   "loc": "DeepseekV3DecoderLayer: input_layernorm and post_attention_layernorm are DeepseekV3RMSNorm, applied before each sublayer"
+  },
+  "pos": {
+   "url": "https://huggingface.co/moonshotai/Kimi-K2-Instruct/raw/main/config.json",
+   "loc": "qk_rope_head_dim, rope_theta, rope_scaling (yarn, factor 32)"
+  },
+  "act": {
+   "url": "https://arxiv.org/html/2507.20534v2",
+   "loc": "Sec. 2.4.3 (SwiGLU recomputed); config.json hidden_act = silu"
+  },
+  "tied_embeddings": {
+   "url": "https://huggingface.co/moonshotai/Kimi-K2-Instruct/raw/main/config.json",
+   "loc": "tie_word_embeddings"
+  },
+  "mtp_modules": {
+   "url": "https://huggingface.co/moonshotai/Kimi-K2-Instruct/raw/main/config.json",
+   "loc": "num_nextn_predict_layers"
+  },
+  "layer_pattern": {
+   "url": "https://huggingface.co/moonshotai/Kimi-K2-Instruct/raw/main/config.json",
+   "loc": "first_k_dense_replace = 1; moe_layer_freq = 1; moe_intermediate_size vs intermediate_size"
+  },
+  "attention": {
+   "url": "https://huggingface.co/moonshotai/Kimi-K2-Instruct/raw/main/config.json",
+   "loc": "num_attention_heads, q_lora_rank, kv_lora_rank, qk_nope_head_dim, qk_rope_head_dim, v_head_dim"
+  },
+  "ffn": {
+   "url": "https://huggingface.co/moonshotai/Kimi-K2-Instruct/raw/main/config.json",
+   "loc": "n_routed_experts, num_experts_per_tok, n_shared_experts, n_group, scoring_func, topk_method, routed_scaling_factor"
+  },
+  "residual": {
+   "url": "https://huggingface.co/moonshotai/Kimi-K2-Instruct/raw/main/modeling_deepseek.py",
+   "loc": "DeepseekV3DecoderLayer.forward: residual + hidden_states after attention and after MLP"
+  }
+ },
+ "novelty": [
+  {
+   "mechanism": "MuonClip (Muon + QK-Clip weight clipping)",
+   "status": "introduced-here",
+   "earliest_known": "Kimi K2 (2025) itself; an arXiv abstract search for QK-Clip returned only K2 and a later follow-up, so no earlier proposal was found",
+   "evidence": {
+    "text": "The paper presents MuonClip, which adds QK-Clip to Muon: after each optimizer step it rescales query and key weights per head when the maximum attention logit exceeds a threshold, avoiding attention logit explosion without QK-Norm.",
+    "quote": "We propose the MuonClip optimizer, which improves upon Muon with a novel QK-clip technique to address training instability while enjoying the advanced token efficiency of Muon.",
+    "url": "https://arxiv.org/html/2507.20534v2",
+    "loc": "Abstract",
+    "ok": true
+   }
+  },
+  {
+   "mechanism": "Ultra-sparse MoE at 1T scale (sparsity 48, 384 experts)",
+   "status": "made-mainstream-here",
+   "earliest_known": "DeepSeekMoE: Towards Ultimate Expert Specialization in Mixture-of-Experts Language Models (2024), https://arxiv.org/abs/2401.06066",
+   "evidence": {
+    "text": "Fine-grained MoE with one shared expert comes from DeepSeekMoE and DeepSeek-V3; K2 raises routed experts from 256 to 384 at fixed active count, i.e. sparsity 48, and documents the loss gain for higher sparsity.",
+    "quote": "which motivated us to increase the number of experts to 384, compared to 256 in DeepSeek-V3",
+    "url": "https://arxiv.org/html/2507.20534v2",
+    "loc": "Sec. 2.3 (Model Architecture)",
+    "ok": true
+   }
+  },
+  {
+   "mechanism": "Multi-head Latent Attention (MLA)",
+   "status": "adopted",
+   "earliest_known": "DeepSeek-V2: A Strong, Economical, and Efficient Mixture-of-Experts Language Model (2024), https://arxiv.org/abs/2405.04434",
+   "evidence": {
+    "text": "K2 reuses MLA from DeepSeek-V2/DeepSeek-V3, which compresses the KV cache into a latent vector.",
+    "quote": "employing Multi-head Latent Attention (MLA)",
+    "url": "https://arxiv.org/html/2507.20534v2",
+    "loc": "Sec. 2.3 (Model Architecture)",
+    "ok": true
+   }
+  },
+  {
+   "mechanism": "Muon optimizer",
+   "status": "adopted",
+   "earliest_known": "Muon: an optimizer for hidden layers in neural networks (Jordan et al., 2024), cited as ref. 34 in K2; scaled to LLMs in Muon is Scalable for LLM Training (2025), https://arxiv.org/abs/2502.16982",
+   "evidence": {
+    "text": "Muon and its update-RMS scaling are taken from prior work (Jordan et al. 2024; Moonlight 2025); K2's contribution is the QK-Clip addition that makes it stable at 1T scale.",
+    "quote": "We train Kimi K2 using the token-efficient Muon optimizer",
+    "url": "https://arxiv.org/html/2507.20534v2",
+    "loc": "Sec. 2.1",
+    "ok": true
+   }
+  }
+ ],
+ "adopted_by": [
+  {
+   "model": "Motif-2-12.7B",
+   "mechanism": "MuonClip (Muon + QK-Clip)",
+   "url": "https://arxiv.org/abs/2511.07464",
+   "quote": "The training system leverages the MuonClip optimizer alongside custom high-performance kernels",
+   "ok": true
+  }
+ ],
+ "summary": "A 1.04T-parameter open MoE with 32B active parameters that pairs DeepSeek-V3-style MLA and fine-grained experts with the MuonClip optimizer enabling stable 15.5T-token training.",
+ "explanation": [
+  {
+   "text": "The model is a 61-layer MoE transformer with a 7168-dim residual stream and 2048-dim experts, following the DeepSeek-V3 layout.",
+   "quote": "with a model hidden dimension of 7168 and an MoE expert hidden dimension of 2048",
+   "url": "https://arxiv.org/html/2507.20534v2",
+   "loc": "Sec. 2.3 (Model Architecture)",
+   "ok": true
+  },
+  {
+   "text": "Sparsity is 48: 384 routed experts with 8 activated per token plus one shared expert. That is one and a half times DeepSeek-V3's 256 routed experts, with fewer active parameters (32B against 37B).",
+   "quote": "we adopt a sparsity of 48 for Kimi K2, activating 8 out of 384 experts per forward pass",
+   "url": "https://arxiv.org/html/2507.20534v2",
+   "loc": "Sec. 2.3 (Sparsity Scaling Law)",
+   "ok": true
+  },
+  {
+   "text": "Attention uses 64 MLA heads where DeepSeek-V3 has 128. The paper measured only a 0.5% to 1.2% validation-loss gain from doubling the heads and gave it up for much cheaper long-context inference.",
+   "quote": "we cut the number of attention heads to 64, as opposed to 128 in DeepSeek-V3",
+   "url": "https://arxiv.org/html/2507.20534v2",
+   "loc": "Sec. 2.3 (Number of Attention Heads)",
+   "ok": true
+  },
+  {
+   "text": "Training stability comes from QK-Clip, which acts on the weights rather than the logits and works with MLA's non-materialized keys, where QK-Norm cannot be applied.",
+   "quote": "QK-Clip works by rescaling the query and key projection weights post-update to bound the growth of attention logits.",
+   "url": "https://arxiv.org/html/2507.20534v2",
+   "loc": "Sec. 2.1 (Taming Muon with QK-Clip)",
+   "ok": true
+  }
+ ],
+ "strengths": [
+  {
+   "text": "Pre-training on 15.5T tokens completed without any loss spike, which the authors attribute to MuonClip.",
+   "quote": "K2 was pre-trained on 15.5 trillion tokens with zero loss spike.",
+   "url": "https://arxiv.org/html/2507.20534v2",
+   "loc": "Abstract",
+   "ok": true
+  },
+  {
+   "text": "It keeps Muon's token efficiency while removing its attention-logit instability, since clipping acts on weights and does not change the forward or backward pass of the current step.",
+   "quote": "QK-Clip works by rescaling the query and key projection weights post-update to bound the growth of attention logits.",
+   "url": "https://arxiv.org/html/2507.20534v2",
+   "loc": "Sec. 2.1 (Taming Muon with QK-Clip)",
+   "ok": true
+  },
+  {
+   "text": "Scaling experiments found that more total experts at fixed active compute lowers training and validation loss, which justifies the 48x sparsity.",
+   "quote": "increasing the total number of experts (i.e., increasing sparsity) consistently lowers both the training and validation loss, thereby enhancing overall model performance",
+   "url": "https://arxiv.org/html/2507.20534v2",
+   "loc": "Sec. 2.3 (Sparsity Scaling Law)",
+   "ok": true
+  },
+  {
+   "text": "Halving the head count is cheap in quality but expensive to skip: restoring 128 heads at 128k context and 384 experts adds 83% inference FLOPs.",
+   "quote": "increasing the number of attention heads from 64 to 128, while keeping the total expert count fixed at 384, leads to an 83% increase in inference FLOPs",
+   "url": "https://arxiv.org/html/2507.20534v2",
+   "loc": "Sec. 2.3 (Number of Attention Heads)",
+   "ok": true
+  }
+ ],
+ "weaknesses": [
+  {
+   "text": "On hard reasoning tasks or with unclear tool definitions it can emit excessive tokens, producing truncated outputs or incomplete tool calls.",
+   "origin": "paper-limitations",
+   "quote": "When dealing with hard reasoning tasks or unclear tool definition, the model may generate excessive tokens, sometimes leading to truncated outputs or incomplete tool calls.",
+   "url": "https://arxiv.org/html/2507.20534v2",
+   "loc": "Sec. 5 (Limitations)",
+   "ok": true
+  },
+  {
+   "text": "Enabling tool use when a task does not need it can reduce performance.",
+   "origin": "paper-limitations",
+   "quote": "Additionally, performance may decline on certain tasks if tool use is unnecessarily enabled.",
+   "url": "https://arxiv.org/html/2507.20534v2",
+   "loc": "Sec. 5 (Limitations)",
+   "ok": true
+  },
+  {
+   "text": "Building whole software projects from a single prompt works worse than running the model inside an agentic coding framework.",
+   "origin": "paper-limitations",
+   "quote": "When building complete software projects, the success rate of one-shot prompting is not as good as using K2 under an agentic coding framework.",
+   "url": "https://arxiv.org/html/2507.20534v2",
+   "loc": "Sec. 5 (Limitations)",
+   "ok": true
+  }
+ ],
+ "links": {
+  "paper": "https://arxiv.org/abs/2507.20534",
+  "config": "https://huggingface.co/moonshotai/Kimi-K2-Instruct/raw/main/config.json",
+  "code": "https://huggingface.co/moonshotai/Kimi-K2-Instruct"
+ },
+ "unreachable": [],
+ "confidence_notes": "Date is the arXiv v1 submission (2025-07-28); the weights were announced a few days earlier in July 2025, which I did not verify here. The abstract says 32B activated parameters while Table 2 gives 32.6B; I used 32B. head_dim 192 is computed from config (qk_nope_head_dim 128 + qk_rope_head_dim 64), and kv_heads is set to 0 because MLA has no per-head KV, only a 512-dim shared latent. Norm placement (pre-norm) and standard residual connections come from the Hugging Face modeling file, not from prose in the paper. The 64 attention heads are per config; DeepSeek-V3-style MLA normally reports the same value for num_key_value_heads, which I did not treat as real KV heads."
+}

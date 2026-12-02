@@ -1,0 +1,225 @@
+{
+  "id": "mla",
+  "title": "Multi-head latent attention",
+  "plain_explanation": "In a transformer, every past token leaves a key and a value vector in a cache, in every layer, for every attention head. At long context that cache, not arithmetic, dominates memory and bandwidth. Multi-head latent attention (MLA) keeps the heads but changes what is stored. Each token is projected down to one small key-value latent vector plus a short rotary stub, and only those are cached. Full per-head keys and values are rebuilt by learned up-projections, or, because matrix multiplication is associative, those up-projections are folded into the query and output weights so the model never materialises them. Every head still gets its own effective key and value, so MLA is not head sharing like GQA. DeepSeek-V2 reported a 93.3% smaller cache than its 67B predecessor; DeepSeek-V3 and 1T-parameter models kept it. The price is extra projections, a wider dot product per decode step, a more complex implementation, and some quality sensitivity to latent width.",
+  "steps": [
+    "Token t's hidden vector h_t enters the attention block. Two down-projections shrink it: a query latent c_t^Q (1536 dims in DeepSeek-V2) and a key-value latent c_t^KV (512 dims).",
+    "A separate small projection plus RoPE produces per-head rotary queries q_t,i^R and one shared rotary key k_t^R (64 dims); position travels outside the compressed latent.",
+    "Only c_t^KV and k_t^R are appended to the cache. The 128 heads' full keys and values are never written to memory.",
+    "At load time the key up-projection W^UK is folded into W^Q, and the value up-projection W^UV into W^O, so queries can be compared directly with the cached latent.",
+    "The score for head i is the dot product of the absorbed query [W_i^UK^T q_t,i^C ; q_t,i^R] with the cached [c_j^KV ; k_j^R], softmaxed over all positions j.",
+    "The weighted sum reads the cached latent as the value; W^UV is applied after attention, inside the output projection, instead of before attention.",
+    "Zoom on the cache: one 576-number column per token per layer (512 latent + 64 rotary) replaces 2 x 128 heads x 128 dims = 32,768 numbers at DeepSeek-V2's geometry, about 57 times less."
+  ],
+  "origin": [
+    {
+      "what": "First proposal of MLA in this form (no earlier paper found): cache one low-rank joint key-value latent per token instead of per-head K and V, then up-project per head on demand.",
+      "paper": "DeepSeek-V2: A Strong, Economical, and Efficient Mixture-of-Experts Language Model (2024)",
+      "url": "https://arxiv.org/html/2405.04434v5",
+      "quote": "The core of MLA is the low-rank joint compression for keys and values",
+      "loc": "Section 2.1.2, Low-Rank Key-Value Joint Compression"
+    },
+    {
+      "what": "Second half of the invention: decoupled RoPE, a small separate position-carrying query/key path, added because rotating the compressed keys would block the inference-time matrix absorption.",
+      "paper": "DeepSeek-V2: A Strong, Economical, and Efficient Mixture-of-Experts Language Model (2024)",
+      "url": "https://arxiv.org/html/2405.04434v5",
+      "quote": "we propose the decoupled RoPE strategy that uses additional multi-head queries",
+      "loc": "Section 2.1.3, Decoupled Rotary Position Embedding"
+    },
+    {
+      "what": "Independent attribution of the mechanism to DeepSeek's V2 paper, used here as corroboration that MLA was not published earlier under another name.",
+      "paper": "Towards Economical Inference: Enabling DeepSeek's Multi-Head Latent Attention in Any Transformer-based LLMs (2025)",
+      "url": "https://arxiv.org/html/2502.14837v2",
+      "quote": "Multi-head Latent Attention (MLA) is an innovative architecture proposed by DeepSeek",
+      "loc": "Abstract"
+    }
+  ],
+  "milestones": [
+    {
+      "year": 2024,
+      "model_or_paper": "DeepSeek-V2 (236B total, 21B active, 128K context)",
+      "what_changed": "Introduced MLA and shipped it in a production MoE model, replacing per-head KV caching with one 512-dim latent plus a 64-dim decoupled key per layer.",
+      "url": "https://arxiv.org/html/2405.04434v5",
+      "quote": "MLA guarantees efficient inference through significantly compressing the Key-Value (KV) cache into a latent vector",
+      "loc": "Abstract"
+    },
+    {
+      "year": 2024,
+      "model_or_paper": "DeepSeek-V3 (671B total, 37B active)",
+      "what_changed": "Carried MLA unchanged into a frontier-scale 671B MoE model, establishing it as DeepSeek's standard attention layer rather than a one-off experiment.",
+      "url": "https://arxiv.org/abs/2412.19437",
+      "quote": "DeepSeek-V3 adopts Multi-head Latent Attention (MLA) and DeepSeekMoE architectures, which were thoroughly validated in DeepSeek-V2.",
+      "loc": "Abstract"
+    },
+    {
+      "year": 2025,
+      "model_or_paper": "MHA2MLA (Ji et al.)",
+      "what_changed": "Turned MLA into a destination for existing checkpoints: partial-RoPE pruning plus joint SVD of the K/V weights converts a trained MHA or GQA model with a small fine-tuning budget.",
+      "url": "https://arxiv.org/html/2502.14837v2",
+      "quote": "we introduce MHA2MLA, the first parameter-efficient fine-tuning framework that adapts pre-trained MHA-based LLMs to the MLA architecture",
+      "loc": "Section 1, Introduction, contributions"
+    },
+    {
+      "year": 2025,
+      "model_or_paper": "TransMLA (Meng et al.)",
+      "what_changed": "A GQA-to-MLA conversion method that concentrates positional information into a rope-carrying key slice, so the converted model can use the Absorb decode path and DeepSeek's serving stack.",
+      "url": "https://arxiv.org/abs/2502.07864",
+      "quote": "seamlessly converts any GQA-based pre-trained model",
+      "loc": "Abstract"
+    },
+    {
+      "year": 2025,
+      "model_or_paper": "Kimi K2 (1.04T total, 32B active)",
+      "what_changed": "A non-DeepSeek lab built a trillion-parameter MoE on MLA, cutting attention heads from DeepSeek-V3's 128 to 64 to contain long-context inference cost.",
+      "url": "https://arxiv.org/html/2507.20534v2",
+      "quote": "employing Multi-head Latent Attention (MLA)",
+      "loc": "Section 2, Pre-training"
+    },
+    {
+      "year": 2025,
+      "model_or_paper": "Kimi Linear (48B total, 3B active)",
+      "what_changed": "Interleaved MLA with Kimi Delta Attention in a 3:1 hybrid, using full MLA layers as the global-memory part of a mostly linear-attention stack.",
+      "url": "https://arxiv.org/abs/2510.26692",
+      "quote": "based on a layerwise hybrid of KDA and Multi-Head Latent Attention (MLA)",
+      "loc": "Abstract"
+    },
+    {
+      "year": 2025,
+      "model_or_paper": "Mistral Large 3 (675B total, 41B active)",
+      "what_changed": "Brought MLA into a Western open-weight flagship: a granular MoE with 128 experts per layer and a 256K context window, released under Apache 2.0.",
+      "url": "https://ai.azure.com/catalog/models/Mistral-Large-3",
+      "quote": "featuring 128 experts per layer and Multi-Latent attention",
+      "loc": "Model description, Details tab"
+    },
+    {
+      "year": 2026,
+      "model_or_paper": "GLM-5 (744B total, 40B active)",
+      "what_changed": "Adopted MLA, then changed its head geometry to 256-dim heads with fewer heads (MLA-256) to reduce decode cost, and added DeepSeek Sparse Attention on top.",
+      "url": "https://arxiv.org/html/2602.15763v1",
+      "quote": "we increase the head dimension from 192 to 256 and decrease the number of attention heads by 1/3",
+      "loc": "Section 2.1, Architecture, Multi-latent Attention"
+    }
+  ],
+  "measured_effects": [
+    {
+      "claim": "DeepSeek-V2 reports a 93.3% KV cache reduction versus its DeepSeek 67B predecessor, together with a 5.76x higher maximum generation throughput.",
+      "number": "KV cache -93.3%; max generation throughput 5.76x; training cost -42.5%",
+      "url": "https://arxiv.org/html/2405.04434v5",
+      "quote": "reduces the KV cache by 93.3%, and boosts the maximum generation throughput to 5.76 times",
+      "loc": "Abstract"
+    },
+    {
+      "claim": "At DeepSeek-V2's chosen sizes the cache is arithmetically equivalent to GQA with 2.25 groups, yet the paper reports better quality than MHA.",
+      "number": "d_c = 4 d_h, d_h^R = d_h/2, so (4.5 d_h) l elements per token versus 2 n_h d_h l for MHA",
+      "url": "https://arxiv.org/html/2405.04434v5",
+      "quote": "its KV cache is equal to GQA with only 2.25 groups, but its performance is stronger than MHA.",
+      "loc": "Table 1 caption, Section 2.1.3"
+    },
+    {
+      "claim": "In a controlled MoE ablation, the MLA variants beat their MHA twins on three of four benchmarks while shrinking the per-token cache to 4% at the large scale.",
+      "number": "Large MoE: 860.2K to 34.6K elements per token; BBH 46.6 to 50.7, MMLU 57.5 to 59.0, C-Eval 57.9 to 59.2, CMMLU 60.7 to 62.5",
+      "url": "https://arxiv.org/html/2405.04434v5",
+      "quote": "MLA requires a significantly smaller amount of KV cache (14% for small MoE models and 4% for large MoE models) than MHA.",
+      "loc": "Appendix D.2 and Table 9"
+    },
+    {
+      "claim": "In deployed serving on one 8-GPU node, with FP8 weights and 6-bit KV cache quantization, DeepSeek-V2 passed 50K generated tokens per second.",
+      "number": ">50K tokens/s generation; >100K tokens/s prompt input; 5.76x DeepSeek 67B",
+      "url": "https://arxiv.org/html/2405.04434v5",
+      "quote": "DeepSeek-V2 achieves a generation throughput exceeding 50K tokens per second, which is 5.76 times the maximum generation throughput of DeepSeek 67B.",
+      "loc": "Section 3.2.3, Inference Efficiency"
+    },
+    {
+      "claim": "TransMLA converted LLaMA-2-7B to MLA with 93% cache compression and reported a large decode speedup at 8K context, recovering quality with 6B fine-tuning tokens.",
+      "number": "93% KV cache compression; 10.6x speedup at 8K; 6B fine-tuning tokens",
+      "url": "https://arxiv.org/abs/2502.07864",
+      "quote": "we achieve a 10.6x speedup with an 8K context length while maintaining meaningful output",
+      "loc": "Abstract; Section 5.1"
+    },
+    {
+      "claim": "MHA2MLA cut Llama2-7B's KV cache by 92.19% with a one-point LongBench drop, using roughly 1% of the pretraining token budget for fine-tuning.",
+      "number": "KV cache -92.19%; LongBench 27.4 to 26.4; 0.6% to 1% of pretraining data",
+      "url": "https://arxiv.org/html/2502.14837v2",
+      "quote": "the KV cache size of Llama2-7B is reduced by 92.19%, with only a 1% drop in LongBench performance",
+      "loc": "Abstract; Table 2"
+    },
+    {
+      "claim": "GLM-5's own ablation shows a 576-dim latent MLA trailing GQA-8, and per-head orthogonalization (Muon Split) closing most of the gap.",
+      "number": "BBH 53.3 GQA-8 vs 48.9 MLA vs 51.8 MLA+Muon Split; MMLU 61.2 vs 61.5 vs 62.5; C-Eval 60.0 vs 59.7 vs 62.1",
+      "url": "https://arxiv.org/html/2602.15763v1",
+      "quote": "effectively improves the performance of MLA to match that of GQA-8",
+      "loc": "Section 2.1, Multi-latent Attention, with Table 1"
+    },
+    {
+      "claim": "Kimi Linear's hybrid of KDA and MLA reports both a smaller cache and higher decode throughput than full MLA at very long context.",
+      "number": "KV cache -75%; up to 6x decoding throughput at 1M context; versus full MLA",
+      "url": "https://arxiv.org/abs/2510.26692",
+      "quote": "reducing KV cache usage by up to 75% and achieving up to 6 times decoding throughput for a 1M context",
+      "loc": "Abstract"
+    }
+  ],
+  "tradeoffs": [
+    {
+      "claim": "RoPE and low-rank KV compression conflict: if RoPE is applied to the compressed keys, the key up-projection can no longer be folded into the query projection, and prefix keys must be recomputed every step.",
+      "url": "https://arxiv.org/html/2405.04434v5",
+      "quote": "we must recompute the keys for all the prefix tokens during inference",
+      "loc": "Section 2.1.3, Decoupled Rotary Position Embedding"
+    },
+    {
+      "claim": "The fix is not free: the decoupled rotary key is cached too, so the real cache is (d_c + d_h^R) per layer, not d_c.",
+      "url": "https://arxiv.org/html/2405.04434v5",
+      "quote": "During inference, the decoupled key should also be cached.",
+      "loc": "Section 2.1.3, Decoupled Rotary Position Embedding"
+    },
+    {
+      "claim": "Decoding pays in arithmetic for the memory saving: the query must be dotted against the wider latent instead of a single head, which GLM-5 measured as roughly 4.5x more multiply work per score in DeepSeek's geometry.",
+      "url": "https://arxiv.org/html/2602.15763v1",
+      "quote": "In decoding, MLA performs a 576-dimensional dot product, higher than the 128-dimensional computation of GQA.",
+      "loc": "Section 2.1, Multi-latent Attention"
+    },
+    {
+      "claim": "Latent width is a quality knob, not a pure win: GLM-5 found a 576-dim latent MLA could not match an 8-group GQA baseline under its optimizer until it changed the update rule.",
+      "url": "https://arxiv.org/html/2602.15763v1",
+      "quote": "MLA with a 576-dimension latent KV-cache cannot match the performance of GQA with 8 query groups",
+      "loc": "Section 2.1, Multi-latent Attention"
+    },
+    {
+      "claim": "Because MLA never materialises full key matrices during inference, standard QK-Norm cannot be applied to it, which removes a common cure for exploding attention logits.",
+      "url": "https://arxiv.org/html/2507.20534v2",
+      "quote": "is not applicable to multi-head latent attention (MLA), because its Key matrices are not fully materialized during inference",
+      "loc": "Section 2.1, MuonClip"
+    },
+    {
+      "claim": "MLA's speed advantage depends on the cache actually being smaller; an MLA-shaped model that stores the same number of KV vectors gets no speedup.",
+      "url": "https://arxiv.org/abs/2502.07864",
+      "quote": "Inference acceleration occurs only when MLA uses a smaller KV cache.",
+      "loc": "Section 4, TransMLA, motivation"
+    },
+    {
+      "claim": "Query compression is a training-memory optimisation only; DeepSeek-V2 states plainly that it does nothing for the KV cache.",
+      "url": "https://arxiv.org/html/2405.04434v5",
+      "quote": "we also perform low-rank compression for the queries, even if it cannot reduce the KV cache",
+      "loc": "Section 2.1.2, Low-Rank Key-Value Joint Compression"
+    }
+  ],
+  "formulas": [
+    "c_t^KV = W^DKV h_t   (down-projection to d_c dims; DeepSeek-V2: d_c = 512)",
+    "k_t^C = W^UK c_t^KV ,   v_t^C = W^UV c_t^KV",
+    "c_t^Q = W^DQ h_t ,   q_t^C = W^UQ c_t^Q   (query compression; DeepSeek-V2: d_c' = 1536)",
+    "q_t^R = RoPE(W^QR c_t^Q) ,   k_t^R = RoPE(W^KR h_t)",
+    "q_t,i = [q_t,i^C ; q_t,i^R] ,   k_t,i = [k_t,i^C ; k_t^R]",
+    "o_t,i = sum_j softmax_j( q_t,i^T k_j,i / sqrt(d_h + d_h^R) ) v_j,i^C",
+    "KV cache elements per token = (d_c + d_h^R) * n_layers",
+    "MHA = 2 n_h d_h l ,   GQA = 2 n_g d_h l ,   MQA = 2 d_h l ,   MLA = (d_c + d_h^R) l",
+    "With d_c = 4 d_h and d_h^R = d_h / 2:  MLA = (9/2) d_h l  = GQA with 2.25 groups",
+    "Absorbed decode: q~_t,i = [W_i^UK^T q_t,i^C ; q_t,i^R] ,   k~_t = [c_t^KV ; k_t^R] ,   o~_t,i = sum_j softmax_j( q~_t,i^T k~_j / sqrt(d_h+d_h^R) ) c_j^KV",
+    "Absorbed output: y_t = W^O [ W_1^UV o~_t,1 ; ... ; W_h^UV o~_t,h ]",
+    "KV cache bytes per token = (d_c + d_h^R) * n_layers * bytes_per_element",
+    "Worked example, DeepSeek-V2 (60 layers, d_c = 512, d_h^R = 64): (512+64) * 60 = 34,560 elements per token, matching Table 9's 34.6K for the large MoE",
+    "Same-geometry MHA for comparison: 2 * 128 * 128 * 60 = 1,966,080 elements per token, so V2's cache is about 1.8% of an MHA cache at its own head count"
+  ],
+  "unreachable": [
+    "https://huggingface.co/mistralai/Mistral-Large-3-675B-Instruct-2512/raw/main/config.json (404, so the Mistral Large 3 attention detail rests on Microsoft's catalog page, not the checkpoint config)"
+  ],
+  "confidence_notes": "DeepSeek-V2 was read as full arXiv HTML v5; all its quotes are from that page, and the 60-layer/512/64 hyper-parameters come from Section 3.1.2. The 93.3% figure is the paper's comparison against DeepSeek 67B, whose own attention configuration I did not verify, so I do not describe it as a reduction against MHA; the clean MHA comparison is Table 1's per-token formula plus my arithmetic in 'formulas'. Table 9's large-MoE row (860.2K to 34.6K elements, 4%) is the best-controlled quality-and-cache comparison in the paper, but note the activated parameter count differs slightly between the MHA and MLA twins (25.0B vs 21.5B), so it is not a perfectly parameter-matched ablation. The 34.6K figure is reproduced exactly by my (512+64)*60 arithmetic, which is a useful cross-check. Mistral Large 3's use of multi-latent attention is sourced only to Microsoft's Foundry catalog prose; Mistral's launch post and its model docs page were fetched and do not name the attention type, and Microsoft lists 673B/39B where Mistral lists 675B/41B, so treat the Mistral entry as second-hand on the architecture detail. GLM-5's prose says MLA 'matches' GQA, but its own Table 1 shows plain MLA losing to GQA-8 on BBH, RACE, GSM8K and HumanEval, so I report the table and the Muon Split fix rather than the prose claim. Kimi Linear's 75% and 6x numbers are relative to full MLA, not to MHA. TransMLA's 10.6x is a converted LLaMA-2-7B measured on vLLM, not a DeepSeek model, and MHA2MLA's 1% LongBench drop is from its v2 abstract. No earlier proposal of this mechanism turned up; searches only surfaced secondary explainers that all attribute MLA to DeepSeek-V2, and the paper itself does not use priority language."
+}

@@ -1,0 +1,197 @@
+{
+  "id": "gpt-oss-120b",
+  "name": "gpt-oss-120b",
+  "org": "OpenAI",
+  "date": "2025-08-05",
+  "family": "moe",
+  "params": { "total": "116.8B", "active": "5.1B" },
+  "arch": {
+    "d": 2880,
+    "vocab": 201088,
+    "ctx": 131072,
+    "n_layers": 36,
+    "norm": "rmsnorm, pre-norm placement (before each attention and MoE block, plus a final norm before the LM head)",
+    "pos": "rope (theta 150000, YaRN scaling with factor 32 and original context 4096)",
+    "act": "swiglu (silu gate; gate clamped at 7, linear branch clamped to +/-7 and biased by +1)",
+    "tied_embeddings": false,
+    "layer_pattern": "36 x [GQA attention + 128-expert MoE FFN]; attention alternates sliding-window and full, starting with sliding-window at layer 0; every layer has an MoE FFN (no dense FFN layers)",
+    "attention": {
+      "type": "gqa",
+      "heads": 64,
+      "kv_heads": 8,
+      "head_dim": 64,
+      "window": 128,
+      "notes": "Even layers use a 128-token band, odd layers are fully dense. Per-head learned sink logit is appended to the softmax denominator and then dropped, so a head can attend to nothing. RoPE extended to 131072 tokens with YaRN."
+    },
+    "ffn": {
+      "type": "moe",
+      "hidden": 2880,
+      "experts": 128,
+      "active_experts": 4,
+      "shared_experts": 0,
+      "expert_hidden": 2880,
+      "router": "softmax",
+      "notes": "Linear router scores all 128 experts, top-4 are kept, and the softmax is taken over only those 4 scores. Gated SwiGLU with clamping; per-expert bias on both projections; router auxiliary loss coefficient 0.9; no shared expert."
+    },
+    "residual": "standard",
+    "other": "MoE weights are post-trained and shipped in MXFP4 (about 4.25 bits per parameter) while attention, router, embeddings and LM head stay out of the 4-bit path, giving a 60.8 GiB checkpoint. Tokenizer is o200k_harmony (201088 tokens); models are trained for the harmony chat format with low/medium/high reasoning effort."
+  },
+  "arch_sources": {
+    "d": { "url": "https://arxiv.org/html/2508.10925v1", "loc": "Sec. 2.2" },
+    "vocab": { "url": "https://huggingface.co/openai/gpt-oss-120b/raw/main/config.json", "loc": "config.json (vocab_size)" },
+    "ctx": { "url": "https://huggingface.co/openai/gpt-oss-120b/raw/main/config.json", "loc": "config.json (max_position_embeddings)" },
+    "n_layers": { "url": "https://huggingface.co/openai/gpt-oss-120b/raw/main/config.json", "loc": "config.json (num_hidden_layers)" },
+    "norm": { "url": "https://arxiv.org/html/2508.10925v1", "loc": "Sec. 2.2" },
+    "pos": { "url": "https://huggingface.co/openai/gpt-oss-120b/raw/main/config.json", "loc": "config.json (rope_theta, rope_scaling)" },
+    "act": { "url": "https://arxiv.org/html/2508.10925v1", "loc": "Sec. 2.2, footnote 1" },
+    "tied_embeddings": { "url": "https://huggingface.co/openai/gpt-oss-120b/raw/main/config.json", "loc": "config.json (tie_word_embeddings)" },
+    "layer_pattern": { "url": "https://huggingface.co/openai/gpt-oss-120b/raw/main/config.json", "loc": "config.json (layer_types)" },
+    "attention": { "url": "https://arxiv.org/html/2508.10925v1", "loc": "Sec. 2.2" },
+    "ffn": { "url": "https://arxiv.org/html/2508.10925v1", "loc": "Sec. 2.2" },
+    "residual": { "url": "https://github.com/openai/gpt-oss/blob/main/gpt_oss/torch/model.py", "loc": "TransformerBlock.forward" },
+    "other": { "url": "https://arxiv.org/html/2508.10925v1", "loc": "Sec. 2.1, Table 1" }
+  },
+  "novelty": [
+    {
+      "mechanism": "128-expert MoE with top-4 routing",
+      "status": "adopted",
+      "earliest_known": "Outrageously Large Neural Networks: The Sparsely-Gated Mixture-of-Experts Layer (Shazeer et al., 2017), https://arxiv.org/abs/1701.06538",
+      "evidence": {
+        "text": "The released config declares 128 local experts per layer and 4 experts per token; the model card describes a linear router whose scores are softmaxed over only the selected experts.",
+        "quote": "\"num_local_experts\": 128",
+        "url": "https://huggingface.co/openai/gpt-oss-120b/raw/main/config.json",
+        "loc": "config.json"
+      }
+    },
+    {
+      "mechanism": "Alternating sliding-window and full attention layers",
+      "status": "adopted",
+      "earliest_known": "Generating Long Sequences with Sparse Transformers (Child et al., 2019), https://arxiv.org/abs/1904.10509; also used in GPT-3 (2020)",
+      "evidence": {
+        "text": "The card states the alternation follows GPT-3 and cites sparse and banded attention work; gpt-oss uses a 128-token band on alternate layers.",
+        "quote": "Following GPT-3, attention blocks alternate between banded window and fully dense patterns",
+        "url": "https://arxiv.org/html/2508.10925v1",
+        "loc": "Sec. 2.2"
+      }
+    },
+    {
+      "mechanism": "Learned per-head attention sink bias in the softmax denominator",
+      "status": "adopted",
+      "earliest_known": "Attention Is Off By One (Evan Miller, 2023), https://www.evanmiller.org/attention-is-off-by-one.html; Efficient Streaming Language Models with Attention Sinks (Xiao et al., 2023), https://arxiv.org/abs/2309.17453",
+      "evidence": {
+        "text": "The card presents the per-head learned bias as an application of off-by-one attention and attention sinks rather than as a new mechanism; its contribution is the concrete per-head learned scalar.",
+        "quote": "Each attention head has a learned bias in the denominator of the softmax, similar to off-by-one attention and attention sinks",
+        "url": "https://arxiv.org/html/2508.10925v1",
+        "loc": "Sec. 2.2"
+      }
+    },
+    {
+      "mechanism": "Native MXFP4 quantization of MoE weights in a released checkpoint",
+      "status": "made-mainstream-here",
+      "earliest_known": "OCP Microscaling Formats (MX) Specification v1.0 (Open Compute Project, 2023)",
+      "evidence": {
+        "text": "About 90% of the parameters, the MoE weights, are post-trained in MXFP4 at roughly 4.25 bits per parameter, which is what lets the 120b checkpoint fit on one 80GB GPU. The MX format itself is an Open Compute Project specification the card cites.",
+        "quote": "We post-trained the models with quantization of the MoE weights to MXFP4 format",
+        "url": "https://arxiv.org/html/2508.10925v1",
+        "loc": "Sec. 2.1"
+      }
+    }
+  ],
+  "adopted_by": [
+    {
+      "model": "MiMo-V2-Flash (Xiaomi)",
+      "mechanism": "Learned per-head attention sink bias",
+      "url": "https://arxiv.org/html/2601.02780v2",
+      "quote": "In MiMo-V2-Flash, our implementation follows the design used in gpt-oss"
+    },
+    {
+      "model": "Granite SWA (IBM)",
+      "mechanism": "Learnable per-head attention sink",
+      "url": "https://huggingface.co/docs/transformers/en/model_doc/granite_swa",
+      "quote": "This is mathematically equivalent to appending a single extra learnable logit to the softmax denominator (the attention-sink mechanism used by GPT-OSS)."
+    }
+  ],
+  "summary": "36-layer MoE transformer with 128 experts (top-4), 5.1B active of 116.8B parameters, alternating 128-token sliding-window and full attention, released with MXFP4 MoE weights.",
+  "explanation": [
+    {
+      "text": "It is a 36-layer decoder-only MoE transformer with a residual stream of width 2880.",
+      "quote": "Both models have a residual stream dimension of 2880",
+      "url": "https://arxiv.org/html/2508.10925v1",
+      "loc": "Sec. 2.2"
+    },
+    {
+      "text": "Attention alternates between a 128-token sliding window and full attention, layer by layer.",
+      "quote": "Following GPT-3, attention blocks alternate between banded window and fully dense patterns",
+      "url": "https://arxiv.org/html/2508.10925v1",
+      "loc": "Sec. 2.2"
+    },
+    {
+      "text": "Each head carries a learned sink logit in the softmax denominator, so it can attend to nothing.",
+      "quote": "Each attention head has a learned bias in the denominator of the softmax, similar to off-by-one attention and attention sinks",
+      "url": "https://arxiv.org/html/2508.10925v1",
+      "loc": "Sec. 2.2"
+    },
+    {
+      "text": "A router scores 128 experts per layer and mixes the top 4 using a softmax over just those experts.",
+      "quote": "weight the output of each expert by the softmax of the router projection over only the selected experts",
+      "url": "https://arxiv.org/html/2508.10925v1",
+      "loc": "Sec. 2.2"
+    },
+    {
+      "text": "The MoE weights, over 90% of all parameters, are the part post-trained and shipped in MXFP4.",
+      "quote": "The MoE weights are responsible for 90+% of the total parameter count",
+      "url": "https://arxiv.org/html/2508.10925v1",
+      "loc": "Sec. 2.1"
+    }
+  ],
+  "strengths": [
+    {
+      "text": "Quantizing only the MoE weights to MXFP4 brings the 116.8B model onto a single 80GB GPU.",
+      "quote": "quantizing these to MXFP4 enables the larger model to fit on a single 80GB GPU",
+      "url": "https://arxiv.org/html/2508.10925v1",
+      "loc": "Sec. 2.1"
+    },
+    {
+      "text": "At release it beat OpenAI o3-mini and came close to o4-mini on reasoning benchmarks.",
+      "quote": "gpt-oss-120b surpasses OpenAI o3-mini and approaches OpenAI o4-mini accuracy",
+      "url": "https://arxiv.org/html/2508.10925v1",
+      "loc": "Figure 1 caption"
+    },
+    {
+      "text": "Reasoning effort is selectable at inference through low, medium and high settings in the system prompt.",
+      "quote": "We train the models to support three reasoning levels: low, medium, and high.",
+      "url": "https://arxiv.org/html/2508.10925v1",
+      "loc": "Sec. 2.5.2"
+    }
+  ],
+  "weaknesses": [
+    {
+      "text": "It follows system and developer instructions less reliably than OpenAI o4-mini, so a system prompt is a weaker jailbreak mitigation.",
+      "origin": "paper-limitations",
+      "quote": "We observed that gpt-oss-120b and gpt-oss-20b generally underperform OpenAI o4-mini on our instruction hierarchy evaluations.",
+      "url": "https://arxiv.org/html/2508.10925v1",
+      "loc": "Sec. 4.3"
+    },
+    {
+      "text": "Factual accuracy is low without browsing: most attempted answers on SimpleQA are wrong.",
+      "origin": "paper-limitations",
+      "quote": "gpt-oss-120b and gpt-oss-20b underperform OpenAI o4-mini on both our SimpleQA and PersonQA evaluations.",
+      "url": "https://arxiv.org/html/2508.10925v1",
+      "loc": "Sec. 4.5"
+    },
+    {
+      "text": "The model is text-only, which rules out visually dependent tasks.",
+      "origin": "paper-limitations",
+      "quote": "its text-only architecture inherently limits applicability in visually-dependent laboratory contexts",
+      "url": "https://arxiv.org/html/2508.10925v1",
+      "loc": "Sec. 5.2.1"
+    }
+  ],
+  "links": {
+    "paper": "https://arxiv.org/abs/2508.10925",
+    "config": "https://huggingface.co/openai/gpt-oss-120b/raw/main/config.json",
+    "code": "https://github.com/openai/gpt-oss"
+  },
+  "unreachable": [],
+  "confidence_notes": "Date: the model card is dated August 5, 2025 and the arXiv v1 was submitted August 8, 2025; 2025-08-05 is used as the weight release date. Total and active parameters follow Table 1 (116.83B / 5.13B) and the card's own 116.8B / 5.1B wording; the model is marketed as 120b. Layer pattern comes from config.json layer_types (36 entries, sliding first) and the reference implementation, which applies the window on even layer indices. ctx 131072 is max_position_embeddings; the card says YaRN extends the dense (full-attention) layers to 131072. expert_hidden 2880 is from config.json intermediate_size, which the reference implementation uses as the per-expert width (MLP1 projects to 2x2880 for the gate). config.json sets attention_bias true, but the reference PyTorch implementation builds bias-free qkv/out projections, so no QKV bias is claimed here. No multi-token-prediction module is documented, so mtp_modules is omitted. The card has no formal Limitations section; the three weaknesses are taken from its own 'Observed Challenges' and preparedness sections. Novelty: the card cites prior work for every mechanism it uses, so all are marked adopted except MXFP4, where 'made-mainstream-here' is an editorial judgement about the format becoming common in open-weight releases, not a priority claim by the authors. adopted_by entries show reuse of the attention-sink design; MiMo-V2-Flash states the debt explicitly, while the Granite SWA docs call it the same mechanism."
+}

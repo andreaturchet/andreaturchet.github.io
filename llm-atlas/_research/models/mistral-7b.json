@@ -1,0 +1,240 @@
+{
+ "id": "mistral-7b",
+ "name": "Mistral 7B v0.1",
+ "org": "Mistral AI",
+ "date": "2023-10-10",
+ "family": "dense",
+ "params": {
+  "total": "7B",
+  "active": null
+ },
+ "arch": {
+  "d": 4096,
+  "vocab": 32000,
+  "ctx": 32768,
+  "n_layers": 32,
+  "norm": "rmsnorm, pre-norm (input_layernorm before attention, post_attention_layernorm before the FFN)",
+  "pos": "rope",
+  "act": "swiglu",
+  "tied_embeddings": false,
+  "mtp_modules": 0,
+  "layer_pattern": "32 x [GQA self-attention with 4096-token sliding-window causal mask + dense SwiGLU FFN]; every layer identical, no local/global alternation",
+  "attention": {
+   "type": "gqa",
+   "heads": 32,
+   "kv_heads": 8,
+   "head_dim": 128,
+   "window": 4096,
+   "notes": "Sliding-window attention is applied in all 32 layers with window 4096, so each token attends to at most the previous 4096 positions per layer. 32 query heads share 8 key/value heads (4 query heads per KV group). RoPE with theta 10000. Because information can move forward by the window at each layer, the theoretical span at the last layer is about 131K tokens. No QK-norm, no attention sinks, no latent KV compression."
+  },
+  "secondary_mixer": {
+   "type": "",
+   "heads": 0,
+   "notes": ""
+  },
+  "ffn": {
+   "type": "dense",
+   "hidden": 14336,
+   "experts": 0,
+   "active_experts": 0,
+   "shared_experts": 0,
+   "expert_hidden": 0,
+   "router": "none",
+   "notes": "SwiGLU: separate gate_proj and up_proj feed a SiLU gate into down_proj, per the released weight names. No bias tensors are present in the released checkpoint."
+  },
+  "residual": "standard",
+  "other": "Rolling-buffer KV cache: the cache has a fixed size of the window (4096) and the keys/values for position i are stored at i mod 4096, so cache size stops growing once the sequence exceeds the window; the paper reports an 8x cache-memory reduction at 32k tokens. Long prompts are handled by pre-fill and chunking, using the window size as the chunk size. Released under Apache 2.0."
+ },
+ "arch_sources": {
+  "d": {
+   "url": "https://huggingface.co/mistralai/Mistral-7B-v0.1/raw/main/config.json",
+   "loc": "hidden_size"
+  },
+  "vocab": {
+   "url": "https://huggingface.co/mistralai/Mistral-7B-v0.1/raw/main/config.json",
+   "loc": "vocab_size"
+  },
+  "ctx": {
+   "url": "https://huggingface.co/mistralai/Mistral-7B-v0.1/raw/main/config.json",
+   "loc": "max_position_embeddings"
+  },
+  "n_layers": {
+   "url": "https://huggingface.co/mistralai/Mistral-7B-v0.1/raw/main/config.json",
+   "loc": "num_hidden_layers"
+  },
+  "norm": {
+   "url": "https://huggingface.co/mistralai/Mistral-7B-v0.1/raw/main/model.safetensors.index.json",
+   "loc": "weight_map: input_layernorm / post_attention_layernorm per layer"
+  },
+  "pos": {
+   "url": "https://huggingface.co/mistralai/Mistral-7B-v0.1/raw/main/config.json",
+   "loc": "rope_theta"
+  },
+  "act": {
+   "url": "https://huggingface.co/mistralai/Mistral-7B-v0.1/raw/main/model.safetensors.index.json",
+   "loc": "weight_map: mlp.gate_proj / mlp.up_proj / mlp.down_proj"
+  },
+  "tied_embeddings": {
+   "url": "https://huggingface.co/mistralai/Mistral-7B-v0.1/raw/main/config.json",
+   "loc": "tie_word_embeddings"
+  },
+  "attention.heads": {
+   "url": "https://huggingface.co/mistralai/Mistral-7B-v0.1/raw/main/config.json",
+   "loc": "num_attention_heads"
+  },
+  "attention.kv_heads": {
+   "url": "https://huggingface.co/mistralai/Mistral-7B-v0.1/raw/main/config.json",
+   "loc": "num_key_value_heads"
+  },
+  "attention.head_dim": {
+   "url": "https://arxiv.org/html/2310.06825v1",
+   "loc": "Table 1"
+  },
+  "attention.window": {
+   "url": "https://huggingface.co/mistralai/Mistral-7B-v0.1/raw/main/config.json",
+   "loc": "sliding_window"
+  },
+  "ffn.hidden": {
+   "url": "https://huggingface.co/mistralai/Mistral-7B-v0.1/raw/main/config.json",
+   "loc": "intermediate_size"
+  },
+  "layer_pattern": {
+   "url": "https://arxiv.org/html/2310.06825v1",
+   "loc": "Sec. 2, Table 1"
+  }
+ },
+ "novelty": [
+  {
+   "mechanism": "sliding-window attention (window 4096) in a decoder-only LLM",
+   "status": "made-mainstream-here",
+   "earliest_known": "Longformer: The Long-Document Transformer (2020), https://arxiv.org/abs/2004.05150; Mistral also cites Child et al., Generating Long Sequences with Sparse Transformers (2019), https://arxiv.org/abs/1904.10509",
+   "evidence": {
+    "text": "The paper credits GQA and sliding window attention to prior work and presents its contribution as combining them in a 7B open model rather than inventing either mechanism.",
+    "quote": "Mistral 7B leverages grouped-query attention (GQA) [1], and sliding window attention (SWA) [6, 3].",
+    "url": "https://arxiv.org/html/2310.06825v1",
+    "loc": "Sec. 1"
+   }
+  },
+  {
+   "mechanism": "grouped-query attention (8 KV heads)",
+   "status": "adopted",
+   "earliest_known": "GQA: Training Generalized Multi-Query Transformer Models from Multi-Head Checkpoints (2023), https://arxiv.org/abs/2305.13245",
+   "evidence": {
+    "text": "Mistral 7B adopts GQA for faster decoding and lower KV memory; the paper frames it as an existing mechanism used for inference efficiency.",
+    "quote": "Our model leverages grouped-query attention (GQA) for faster inference, coupled with sliding window attention (SWA) to effectively handle sequences of arbitrary length with a reduced inference cost.",
+    "url": "https://arxiv.org/html/2310.06825v1",
+    "loc": "Abstract"
+   }
+  },
+  {
+   "mechanism": "rolling buffer KV cache indexed by position mod window",
+   "status": "introduced-here",
+   "earliest_known": "None found earlier; this paper (2023) is the earliest description of an i mod W rolling KV cache that I located in this session",
+   "evidence": {
+    "text": "The paper ties a fixed-size cache directly to the fixed attention span, storing each position's keys and values in a slot determined by position modulo the window.",
+    "quote": "A fixed attention span means that we can limit our cache size using a rolling buffer cache.",
+    "url": "https://arxiv.org/html/2310.06825v1",
+    "loc": "Sec. 2, Rolling Buffer Cache"
+   }
+  }
+ ],
+ "adopted_by": [
+  {
+   "model": "Mixtral 8x7B",
+   "mechanism": "Mistral 7B backbone with GQA and sliding-window attention, extended to a sparse MoE FFN",
+   "url": "https://arxiv.org/abs/2401.04088",
+   "quote": "Mixtral has the same architecture as Mistral 7B, with the difference that each layer is composed of 8 feedforward blocks (i.e. experts)."
+  },
+  {
+   "model": "Gemma 2 (2B / 9B / 27B)",
+   "mechanism": "4096-token local sliding-window attention interleaved with global attention, plus GQA",
+   "url": "https://arxiv.org/html/2408.00118v1",
+   "quote": "We alternate between a local sliding window attention (Beltagy et al., 2020b; Beltagy et al., 2020a) and global attention (Luong et al., 2015) in every other layer."
+  }
+ ],
+ "summary": "A 7B dense decoder-only transformer whose 32 layers combine GQA with 4096-token sliding-window attention and a rolling KV cache to cut inference cost.",
+ "explanation": [
+  {
+   "text": "The model is a 32-layer decoder-only transformer of width 4096, with 32 query heads, 8 KV heads and a 14336-wide feedforward block.",
+   "quote": "Mistral 7B is based on a transformer architecture [27]. The main parameters of the architecture are summarized in Table 1.",
+   "url": "https://arxiv.org/html/2310.06825v1",
+   "loc": "Sec. 2"
+  },
+  {
+   "text": "Attention in every layer is masked to the most recent 4096 tokens; stacking layers extends the reachable context, since information advances by one window per layer.",
+   "quote": "In addition, SWA is designed to handle longer sequences more effectively at a reduced computational cost, thereby alleviating a common limitation in LLMs.",
+   "url": "https://arxiv.org/html/2310.06825v1",
+   "loc": "Sec. 1"
+  },
+  {
+   "text": "Because the span is fixed, the KV cache can be a ring buffer of size 4096: new entries overwrite the oldest slots and memory use stops growing.",
+   "quote": "On a sequence length of 32k tokens, this reduces the cache memory usage by 8x, without impacting the model quality.",
+   "url": "https://arxiv.org/html/2310.06825v1",
+   "loc": "Sec. 2, Rolling Buffer Cache"
+  },
+  {
+   "text": "Long prompts are processed in window-sized chunks during pre-fill, with each chunk attending to the cache and to itself.",
+   "quote": "For this purpose, we can select the window size as our chunk size.",
+   "url": "https://arxiv.org/html/2310.06825v1",
+   "loc": "Sec. 2, Pre-fill and Chunking"
+  }
+ ],
+ "strengths": [
+  {
+   "text": "GQA cuts KV-cache memory during decoding and allows larger batches, raising throughput for real-time serving.",
+   "quote": "GQA significantly accelerates the inference speed, and also reduces the memory requirement during decoding, allowing for higher batch sizes hence higher throughput, a crucial factor for real-time applications.",
+   "url": "https://arxiv.org/html/2310.06825v1",
+   "loc": "Sec. 1"
+  },
+  {
+   "text": "The rolling buffer makes KV memory flat in sequence length: 8x less cache memory at 32k tokens with no reported quality loss.",
+   "quote": "On a sequence length of 32k tokens, this reduces the cache memory usage by 8x, without impacting the model quality.",
+   "url": "https://arxiv.org/html/2310.06825v1",
+   "loc": "Sec. 2, Rolling Buffer Cache"
+  },
+  {
+   "text": "At 7B parameters it beats Llama 2 13B on every benchmark the authors evaluated.",
+   "quote": "Mistral 7B surpasses Llama 2 13B across all metrics, and outperforms Llama 1 34B on most benchmarks.",
+   "url": "https://arxiv.org/html/2310.06825v1",
+   "loc": "Sec. 3"
+  },
+  {
+   "text": "Weights and the reference implementation are released under a permissive license, which enabled wide downstream reuse.",
+   "quote": "Our models are released under the Apache 2.0 license.",
+   "url": "https://arxiv.org/html/2310.06825v1",
+   "loc": "Abstract"
+  }
+ ],
+ "weaknesses": [
+  {
+   "text": "Knowledge storage is bounded by the 7B parameter budget; the paper reports a weaker compression ratio on knowledge benchmarks than on reasoning, attributing it to limited capacity.",
+   "origin": "paper-limitations",
+   "quote": "which is likely due to its limited parameter count that restricts the amount of knowledge it can store",
+   "url": "https://arxiv.org/html/2310.06825v1",
+   "loc": "Sec. 3, Size and Efficiency"
+  },
+  {
+   "text": "An independent 2024 evaluation found the model far more sensitive to prompt and evaluation formatting than Gemma 2: MMLU standard deviation 6.9 versus about 1.0.",
+   "origin": "later-work",
+   "quote": "Notably, Mistral 7B is significantly less robust than our models.",
+   "url": "https://arxiv.org/html/2408.00118v1",
+   "loc": "Sec. 5, Table 11"
+  },
+  {
+   "text": "Caching only the most recent keys and values has a cost: the StreamingLLM study (2023) found that plain window attention fails once the text is longer than the cache.",
+   "origin": "later-work",
+   "quote": "Window attention, where only the most recent KVs are cached, is a natural approach -- but we show that it fails when the text length surpasses the cache size.",
+   "url": "https://arxiv.org/abs/2309.17453",
+   "loc": "Abstract"
+  }
+ ],
+ "links": {
+  "paper": "https://arxiv.org/abs/2310.06825",
+  "config": "https://huggingface.co/mistralai/Mistral-7B-v0.1/blob/main/config.json",
+  "code": "https://github.com/mistralai/mistral-src"
+ },
+ "unreachable": [
+  "https://raw.githubusercontent.com/mistralai/mistral-src/main/mistral/model.py"
+ ],
+ "confidence_notes": "Context length: config.json says max_position_embeddings 32768, while Table 1 of the paper says context_len 8192; I used the config value per the brief and recorded the discrepancy here. SwiGLU/act: the paper and config only name 'silu'; the gated FFN is established by the released weight names (separate gate_proj and up_proj plus down_proj), not by an explicit statement in the paper. Norm placement (pre-norm) comes from the weight names input_layernorm/post_attention_layernorm, since the paper does not describe normalization. Date is the arXiv submission date; the weights were announced slightly earlier in late September 2023, but I did not fetch that announcement. The paper has no Limitations section, so the first weakness is the paper's own admission in Sec. 3 and is marked paper-limitations. StreamingLLM (Sept 2023) predates the Mistral 7B paper and describes window attention generally rather than Mistral by name; it is cited as later/external work. The 131K theoretical span is mentioned in Sec. 2 but cannot be quoted verbatim without the paper's duplicated math markup."
+}

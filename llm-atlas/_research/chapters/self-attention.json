@@ -1,0 +1,196 @@
+{
+  "id": "self-attention",
+  "title": "Self-attention",
+  "plain_explanation": "Self-attention lets every position in a sequence look at every other position and decide how much of each one's information to take. Each token vector is projected three ways: a query (what this token is looking for), a key (what it offers for matching), and a value (what it passes on). A dot product between a query and each key gives a score. Dividing by the square root of the key width keeps large scores from saturating the softmax, which turns the scores into weights summing to one. The output is the weighted sum of the value vectors. Multi-head attention runs several smaller versions in parallel, so heads can track different relationships, then concatenates and projects them. A decoder adds a causal mask: scores for future positions are set to negative infinity before softmax, so each token reads only itself and the past. Because every token is compared with every other, attention time and the score matrix grow with the square of sequence length.",
+  "steps": [
+    "Token embeddings enter; three learned projections copy each vector into a query, a key, and a value.",
+    "Each query slides across the row of keys; a dot product at each position produces one score per query-key pair.",
+    "Scores are divided by the square root of the key width, and a causal mask blanks out cells to the right of the diagonal before softmax.",
+    "Softmax normalizes each row of scores into weights that sum to one.",
+    "Each weight multiplies its value vector; the weighted values collapse into one output vector per token.",
+    "The heads' outputs are concatenated and projected back to the model width, then passed to the next layer.",
+    "At generation time only the newest query moves; its key and value are appended to a growing cache that is reread at every step."
+  ],
+  "origin": [
+    {
+      "what": "Learned attention in a neural sequence model: the decoder scores every encoder annotation with a small feed-forward alignment network, then takes a weighted sum of those annotations as its context vector. This is the query-over-key-value pattern in embryo, attached to an RNN.",
+      "paper": "Neural Machine Translation by Jointly Learning to Align and Translate (2014)",
+      "url": "https://arxiv.org/html/1409.0473v7",
+      "quote": "Intuitively, this implements a mechanism of attention in the decoder.",
+      "loc": "Section 3.1 Decoder: General Description"
+    },
+    {
+      "what": "Attention applied inside a single sequence rather than between encoder and decoder: each token reads the memory of earlier tokens in the same sentence. The paper calls it intra-attention; this is the earliest intra-sequence attention cited by the Transformer paper.",
+      "paper": "Long Short-Term Memory-Networks for Machine Reading (2016)",
+      "url": "https://arxiv.org/html/1601.06733v7",
+      "quote": "The encoder uses intra-attention, while the decoder incorporates both intra- and inter-attention.",
+      "loc": "Figure 3 caption"
+    },
+    {
+      "what": "The version that became standard: queries, keys and values as vectors, scaled dot-product scoring, softmax weights, and multi-head projection, with recurrence removed entirely.",
+      "paper": "Attention Is All You Need (2017)",
+      "url": "https://arxiv.org/html/1706.03762v7",
+      "quote": "An attention function can be described as mapping a query and a set of key-value pairs to an output, where the query, keys, values, and output are all vectors.",
+      "loc": "Section 3.2 Attention"
+    }
+  ],
+  "milestones": [
+    {
+      "year": 2014,
+      "model_or_paper": "Bahdanau, Cho and Bengio, RNNsearch",
+      "what_changed": "Attention becomes a learned, differentiable soft alignment between the decoder state and a sequence of encoder annotations, so the decoder no longer depends on one fixed-length sentence vector.",
+      "url": "https://arxiv.org/html/1409.0473v7",
+      "quote": "This frees a neural translation model from having to squash all the information of a source sentence, regardless of its length, into a fixed-length vector.",
+      "loc": "Section 1 Introduction"
+    },
+    {
+      "year": 2015,
+      "model_or_paper": "Luong, Pham and Manning, attention-based NMT",
+      "what_changed": "Attention designs are compared directly: global attention reads all source words, local attention reads only a window, and multiplicative scoring becomes a common alternative to Bahdanau's additive alignment network.",
+      "url": "https://arxiv.org/abs/1508.04025",
+      "quote": "This paper examines two simple and effective classes of attentional mechanism: a global approach which always attends to all source words and a local one that only looks at a subset of source words at a time.",
+      "loc": "Abstract"
+    },
+    {
+      "year": 2016,
+      "model_or_paper": "Cheng, Dong and Lapata, LSTMN",
+      "what_changed": "Attention is repurposed for relations among tokens of one sequence, not just between a source and a target. Each token addresses a memory tape of previous tokens, an early self-attention layer.",
+      "url": "https://arxiv.org/html/1601.06733v7",
+      "quote": "The encoder uses intra-attention, while the decoder incorporates both intra- and inter-attention.",
+      "loc": "Figure 3 caption"
+    },
+    {
+      "year": 2017,
+      "model_or_paper": "Vaswani et al., Transformer",
+      "what_changed": "Recurrence and convolution are dropped. The base model uses 8 heads of width 64 over a 512-wide model, residual connections and layer normalization, and a causal mask in the decoder; it trains for 12 hours on 8 P100 GPUs and reaches 28.4 BLEU on WMT 2014 English-to-German (big model, Table 2).",
+      "url": "https://arxiv.org/html/1706.03762v7",
+      "quote": "Multi-head attention allows the model to jointly attend to information from different representation subspaces at different positions.",
+      "loc": "Section 3.2.2 Multi-Head Attention"
+    },
+    {
+      "year": 2018,
+      "model_or_paper": "BERT",
+      "what_changed": "Bidirectional self-attention without a causal mask becomes a pretraining recipe; BERT reports new state of the art on eleven NLP tasks and pushes GLUE to 80.5%.",
+      "url": "https://arxiv.org/abs/1810.04805",
+      "quote": "BERT is designed to pre-train deep bidirectional representations from unlabeled text by jointly conditioning on both left and right context in all layers.",
+      "loc": "Abstract"
+    },
+    {
+      "year": 2019,
+      "model_or_paper": "Shazeer, multi-query attention",
+      "what_changed": "All query heads share one key head and one value head, cutting the key/value tensors and the memory-bandwidth cost of incremental decoding by roughly the head count.",
+      "url": "https://arxiv.org/abs/1911.02150",
+      "quote": "greatly reducing the size of these tensors and hence the memory bandwidth requirements of incremental decoding",
+      "loc": "Abstract"
+    },
+    {
+      "year": 2023,
+      "model_or_paper": "Llama 2, grouped-query attention",
+      "what_changed": "Grouped-query attention, an interpolation between multi-head and multi-query attention, is adopted in the 34B and 70B Llama 2 models to improve inference scalability at long context.",
+      "url": "https://arxiv.org/html/2307.09288v2",
+      "quote": "used grouped-query attention (GQA) to improve inference scalability for our larger models",
+      "loc": "Section 1 Introduction"
+    }
+  ],
+  "measured_effects": [
+    {
+      "claim": "Attention cost grows with the square of sequence length in both time and memory, which is why long context is expensive.",
+      "number": "O(n^2) time and memory in sequence length",
+      "url": "https://arxiv.org/abs/2205.14135",
+      "quote": "the time and memory complexity of self-attention are quadratic in sequence length",
+      "loc": "Abstract"
+    },
+    {
+      "claim": "A self-attention layer links any two positions in one step, while a recurrent layer needs a number of steps that grows with sequence length.",
+      "number": "O(1) sequential operations and O(1) maximum path length for self-attention, versus O(n) and O(n) for a recurrent layer (Table 1)",
+      "url": "https://arxiv.org/html/1706.03762v7",
+      "quote": "a self-attention layer connects all positions with a constant number of sequentially executed operations",
+      "loc": "Section 4 Why Self-Attention, Table 1"
+    },
+    {
+      "claim": "Multiple heads beat a single head at constant compute, but adding too many heads also loses quality.",
+      "number": "single head 0.9 BLEU worse than the best setting on WMT 2014 English-to-German dev; 24.9 versus 25.8 BLEU in Table 3 row (A)",
+      "url": "https://arxiv.org/html/1706.03762v7",
+      "quote": "While single-head attention is 0.9 BLEU worse than the best setting, quality also drops off with too many heads.",
+      "loc": "Section 6.2 Model Variations, Table 3 row (A)"
+    },
+    {
+      "claim": "Attention over encoder annotations prevents the quality collapse that a single fixed-length sentence vector causes on long inputs.",
+      "number": "RNNsearch-50 26.75 BLEU versus RNNencdec-50 17.82 BLEU on WMT 2014 English-to-French test, all sentences (Table 1); 34.16 versus 26.71 with no unknown words",
+      "url": "https://arxiv.org/html/1409.0473v7",
+      "quote": "RNNsearch-50, especially, shows no performance deterioration even with sentences of length 50 or more.",
+      "loc": "Section 5.1 Quantitative Results, Table 1"
+    },
+    {
+      "claim": "At large batch and context, the key/value cache dominates inference memory and is reread for every generated token.",
+      "number": "3 TB of KV cache at batch 512 and context 2048 for a 500B+ model with multi-head attention, about 3 times the parameter memory",
+      "url": "https://arxiv.org/html/2211.05102v1",
+      "quote": "for batch size 512 and context length 2048, the KV cache totals 3TB",
+      "loc": "Section 2.1 Expected tradeoffs and challenges"
+    },
+    {
+      "claim": "Grouped-query attention keeps quality close to multi-head attention while decoding almost as fast as multi-query attention.",
+      "number": "T5-XXL per sample: 1.51 s multi-head, 0.24 s multi-query, 0.28 s GQA-8; average score 47.2, 46.6 and 47.1 respectively (Table 1)",
+      "url": "https://arxiv.org/html/2305.13245v3",
+      "quote": "uptrained GQA achieves quality close to multi-head attention with comparable speed to MQA",
+      "loc": "Abstract; Table 1"
+    },
+    {
+      "claim": "Shrinking the number of key/value heads lets larger batches fit in the same memory; the multi-head variant runs out of memory where multi-query and grouped-query do not.",
+      "number": "multi-head out of memory at batch 1024 with a 256-token context, and at batch 128 with a 2k context (30B ablation, 8 x 80 GiB A100s)",
+      "url": "https://arxiv.org/html/2307.09288v2",
+      "quote": "The MHA variant triggers an out-of-memory error at a batch size of 1024 for a context of 256 tokens",
+      "loc": "Appendix A.2.1, discussion of Figure 24"
+    }
+  ],
+  "tradeoffs": [
+    {
+      "claim": "Causal masking is what makes a decoder autoregressive: it removes every score that would let a position see the future, so the model cannot revise an already emitted token.",
+      "url": "https://arxiv.org/html/1706.03762v7",
+      "quote": "We need to prevent leftward information flow in the decoder to preserve the auto-regressive property.",
+      "loc": "Section 3.2.3 Applications of Attention in our Model"
+    },
+    {
+      "claim": "A single head averages over all attended positions, which blurs resolution; multiple heads exist to counteract that averaging.",
+      "url": "https://arxiv.org/html/1706.03762v7",
+      "quote": "albeit at the cost of reduced effective resolution due to averaging attention-weighted positions",
+      "loc": "Section 2 Background"
+    },
+    {
+      "claim": "The KV cache turns decoding into a memory-bandwidth problem: it is stored per sequence and must be reloaded at every step, so long context plus large batch makes loading it the bottleneck.",
+      "url": "https://arxiv.org/html/2211.05102v1",
+      "quote": "At larger batch sizes and sequence lengths (e.g. 2048+ tokens with batch size 512+), the time to load the KV cache dominates.",
+      "loc": "Section 2 Inference Cost Tradeoffs"
+    },
+    {
+      "claim": "Because the cache is not shared between sequences, its memory is multiplied by batch size; batching improves throughput but consumes memory linearly.",
+      "url": "https://arxiv.org/html/2211.05102v1",
+      "quote": "the KV cache is unique for each sequence in the batch",
+      "loc": "Section 2 Inference Cost Tradeoffs"
+    },
+    {
+      "claim": "Sharing one key/value head across all query heads shrinks the cache but can cost quality and training stability.",
+      "url": "https://arxiv.org/abs/2305.13245",
+      "quote": "MQA can lead to quality degradation",
+      "loc": "Abstract"
+    },
+    {
+      "claim": "Attention compares content, not positions: without an added position signal the mechanism is permutation-invariant, so order must be injected separately.",
+      "url": "https://arxiv.org/html/1706.03762v7",
+      "quote": "we must inject some information about the relative or absolute position of the tokens in the sequence",
+      "loc": "Section 3.5 Positional Encoding"
+    }
+  ],
+  "formulas": [
+    "Attention(Q, K, V) = softmax(Q K^T / sqrt(d_k)) V",
+    "head_i = Attention(Q W_i^Q, K W_i^K, V W_i^V)",
+    "MultiHead(Q, K, V) = Concat(head_1, ..., head_h) W^O",
+    "Causal mask: score_ij = (Q_i . K_j) / sqrt(d_k) for j <= i, and -infinity for j > i, then softmax over j",
+    "Score-matrix work per layer ~ 2 * n^2 * d_k FLOPs per head for Q K^T, plus ~ 2 * n^2 * d_k for the weighted sum of values",
+    "KV cache bytes per token = 2 * layers * kv_heads * head_dim * bytes_per_element (the 2 is for one key vector and one value vector)",
+    "KV cache bytes total = batch * context_length * 2 * layers * kv_heads * head_dim * bytes_per_element",
+    "Transformer base (Vaswani et al. 2017): d_model = 512, h = 8, d_k = d_v = 64, 6 encoder layers and 6 decoder layers"
+  ],
+  "unreachable": [],
+  "confidence_notes": "All cited pages were fetched in this session and every quote was string-matched against the fetched text. 'First' is definition-dependent and is stated narrowly: Bahdanau et al. 2014 introduced learned attention for an RNN encoder-decoder, Cheng et al. 2016 applied attention within a single sequence (intra-attention) and is the earliest such work cited by Vaswani et al., and Vaswani et al. 2017 fixed the Q/K/V plus scaled dot-product plus multi-head formulation that later models copied. Attention-like soft alignment and memory addressing predate 2014 (for example Graves 2013 on handwriting synthesis and Sukhbaatar et al. 2015 on memory networks), so this file does not claim that Cheng et al. invented self-attention. The KV cache formulas are standard derivations from the cited tensor shapes, not sentences quoted from a paper. The 3 TB figure from Pope et al. is specific to a 500B+ parameter model with multi-head attention at batch 512 and context 2048; it is not a universal constant. The 0.9 BLEU single-head result and the 24.9/25.8 figures are development-set (newstest2013) numbers from Table 3, not test-set BLEU. Vaswani et al. report 41.8 BLEU for English-to-French in the abstract but 41.0 in Section 6.1; no claim here depends on that number. One source of uncertainty remains: arxiv.org HTML renders some inline math twice in the extracted text (for example 'nn' for n), so quotes containing inline variables were avoided."
+}

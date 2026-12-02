@@ -1,0 +1,75 @@
+{
+ "id": "amazon-ergo",
+ "summary": "Three of every four layers attend only to the last 512 tokens with rotary positions; every fourth layer reads the whole context without position embeddings. After a dense first layer, each token goes to 8 of 256 routed experts plus one shared expert.",
+ "links": {
+  "paper": "https://huggingface.co/Amazon-FMR/Ergo",
+  "config": "https://huggingface.co/Amazon-FMR/Ergo/blob/main/config.json",
+  "implementation": "https://github.com/huggingface/transformers/blob/main/src/transformers/models/ergo/modeling_ergo.py"
+ },
+ "explanation": [
+  {
+   "text": "Ergo is a mixture-of-experts model with 1.1 trillion parameters, 55 billion of them active for each token, and a context window of 1M tokens.",
+   "quote": "Ergo is a 1.1 trillion parameter mixture-of-experts model with 55 billion active parameters and a 1M-token context window.",
+   "url": "https://huggingface.co/Amazon-FMR/Ergo",
+   "loc": "Model card · introduction"
+  },
+  {
+   "text": "All 64 layers use grouped-query attention (64 query heads, 8 key/value heads) with QK normalisation. Every fourth layer, 16 in all, attends to the whole context without position embeddings; the other 48 attend to the last 512 tokens with rotary position embeddings.",
+   "quote": "every fourth layer attends to the whole context and uses no position embeddings. The other layers attend to the last 512 tokens and use rotary position embeddings. Attention is grouped-query attention with QK normalization.",
+   "url": "https://github.com/huggingface/transformers/blob/main/docs/source/en/model_doc/ergo.md",
+   "loc": "Transformers docs · Ergo, key architectural features"
+  },
+  {
+   "text": "The first layer has a dense feed-forward network with hidden width 32,768; the other 63 send each token to 8 of 256 routed experts (width 4,096) plus one shared expert (width 8,192). Every expert is an MLP with squared ReLU, followed by its own RMSNorm.",
+   "quote": "256 routed experts with 8 active per token, plus 1 shared expert. Experts are MLPs with a squared ReLU activation, each followed by its own RMSNorm. The first layer uses a dense MLP.",
+   "url": "https://github.com/huggingface/transformers/blob/main/docs/source/en/model_doc/ergo.md",
+   "loc": "Transformers docs · Ergo, Sparse Mixture of Experts"
+  },
+  {
+   "text": "The router uses sigmoid scores to pick 8 of the 256 experts for each token. A bias term affects only which experts are selected, not their weights, and a routed scaling factor rescales the routed output.",
+   "quote": "Sigmoid routing with a bias that only affects which experts are selected, and a routed scaling factor.",
+   "url": "https://github.com/huggingface/transformers/blob/main/docs/source/en/model_doc/ergo.md",
+   "loc": "Transformers docs · Ergo, Sigmoid routing"
+  },
+  {
+   "text": "RMSNorm is applied to both the input and the output of the attention and feed-forward branches. Each branch output is added to the residual stream through a learned gate per hidden dimension, and the residual stream is kept in FP32.",
+   "quote": "attention and the MLP are normalized on both their input and their output, and added to the residual stream through a learned gate per hidden dimension. The residual stream is kept in float32",
+   "url": "https://github.com/huggingface/transformers/blob/main/docs/source/en/model_doc/ergo.md",
+   "loc": "Transformers docs · Ergo, Gated residual connections"
+  }
+ ],
+ "strengths": [
+  {
+   "text": "The 48 local layers attend only to the last 512 tokens, so they need keys and values for at most 512 positions. Only the 16 global layers keep them for the whole prefix.",
+   "quote": "\"local_attention_window\": 512",
+   "url": "https://huggingface.co/Amazon-FMR/Ergo/blob/main/config.json",
+   "loc": "config.json"
+  },
+  {
+   "text": "Amazon reports 74.2% on DeepSWE, 31.5% on FrontierSWE v2, 46.2% on Terminal-Bench 4.0 and 65.4% on FMR-Bench AI SWE, its internal benchmark of engineering tasks.",
+   "quote": "74.2% on DeepSWE, 31.5% on FrontierSWE v2, 46.2% on Terminal-Bench 4.0, and 65.4% on FMR-Bench AI SWE, our internal benchmark of real engineering tasks",
+   "url": "https://huggingface.co/Amazon-FMR/Ergo",
+   "loc": "Model card · Highlights"
+  }
+ ],
+ "weaknesses": [
+  {
+   "text": "Each token uses only 55 billion of the 1.1 trillion parameters, but all of them have to be stored and loaded to run the model.",
+   "quote": "Each token passes through only a small part of the network, so the model has 1.1 trillion parameters in total but uses only 55 billion of them for each token.",
+   "url": "https://www.aboutamazon.com/amazon-ergo",
+   "loc": "Launch blog · Architecture"
+  },
+  {
+   "text": "Ergo takes text only; the model card says it cannot read images, screenshots or diagrams in this release.",
+   "quote": "Text only: Amazon Ergo cannot read images, screenshots, or diagrams in this release.",
+   "url": "https://huggingface.co/Amazon-FMR/Ergo",
+   "loc": "Model card · Bias, Risks and Limitations"
+  },
+  {
+   "text": "Reasoning effort is fixed: the model card says Ergo always reasons, which helps on hard tasks but spends more output tokens on simple ones.",
+   "quote": "Fixed reasoning effort: Amazon Ergo always reasons, which helps on hard tasks but uses more output tokens on simple ones.",
+   "url": "https://huggingface.co/Amazon-FMR/Ergo",
+   "loc": "Model card · Bias, Risks and Limitations"
+  }
+ ]
+}

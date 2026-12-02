@@ -1,0 +1,84 @@
+{
+ "id": "olmicro-2.7b",
+ "summary": "Four Gated DeltaNet blocks precede each full attention block. The model learns without explicit positional encoding from the start of training.",
+ "links": {
+  "paper": "https://huggingface.co/allenai/olmicro-2.7b-base",
+  "config": "https://huggingface.co/allenai/olmicro-2.7b-base/blob/main/config.json"
+ },
+ "explanation": [
+  {
+   "text": "Across 30 layers, 24 update a recurrent state and six read a conventional KV cache. The architecture omits explicit position embeddings.",
+   "quote": "The architecture is a hybrid that interleaves Gated DeltaNet and full-attention layers at a 4:1 ratio, with no positional encoding.",
+   "url": "https://huggingface.co/allenai/olmicro-2.7b-base",
+   "loc": "Model card · introduction",
+   "ok": true
+  },
+  {
+   "text": "The full-attention layers gate the output and group 16 query heads around eight KV heads.",
+   "quote": "Each full-attention layer of Olmicro also has a sigmoid output gate from gated attention",
+   "url": "https://allenai.org/papers/olmicro",
+   "loc": "Olmicro paper · App. C",
+   "ok": true
+  },
+  {
+   "text": "Each Gated DeltaNet layer keeps a fixed 128 × 256 state per head that does not grow with context length.",
+   "quote": "Each GDN layer holds a fixed 128 × 256 state per head, independent of context length.",
+   "url": "https://allenai.org/papers/olmicro",
+   "loc": "Olmicro paper · App. G, Table 20 caption",
+   "ok": true
+  },
+  {
+   "text": "Ai2 chose four Gated DeltaNet layers per attention layer instead of three to shrink the inference state, because the state of a full-attention layer grows linearly with sequence length.",
+   "quote": "We chose 4:1 over 3:1 for a smaller inference state as the state of a full-attention layer grows linearly with sequence length L",
+   "url": "https://allenai.org/papers/olmicro",
+   "loc": "Olmicro paper · § 2.1 Sequence mixing",
+   "ok": true
+  },
+  {
+   "text": "Ai2 omits positional encoding because, in a hybrid, the recurrent layers already supply positional information.",
+   "quote": "First, a hybrid model does not need position encodings because the recurrent layers already supply positional information",
+   "url": "https://allenai.org/papers/olmicro",
+   "loc": "Olmicro paper · § 2.1 Sequence mixing",
+   "ok": true
+  }
+ ],
+ "strengths": [
+  {
+   "text": "The six attention layers together add 24 KiB of 16-bit KV payload per token.",
+   "quote": "Each of our full-attention layers caches keys and values for 8 key-value heads of dimension 128, which is 4 KiB per token per layer; only one layer in five is full attention.",
+   "url": "https://allenai.org/papers/olmicro",
+   "loc": "Olmicro paper · App. G, Table 20 caption",
+   "ok": true
+  },
+  {
+   "text": "At 32k tokens, Ai2 reports that the models outperform most open models of similar size while keeping an inference state well below that of transformers of similar size.",
+   "quote": "at 32k they outperform most open models of similar size while keeping an inference state in the range of other hybrids and well below that of transformers of similar size",
+   "url": "https://allenai.org/papers/olmicro",
+   "loc": "Olmicro paper · § 3",
+   "ok": true
+  },
+  {
+   "text": "Without RoPE there are no rotation angles that go out of range beyond the training length, which simplifies extending the context.",
+   "quote": "Second, removing RoPE means there are no rotation angles that go out of range beyond the training length, which simplifies long-context extension",
+   "url": "https://allenai.org/papers/olmicro",
+   "loc": "Olmicro paper · § 2.1 Sequence mixing",
+   "ok": true
+  }
+ ],
+ "weaknesses": [
+  {
+   "text": "Attention still dominates long-context memory: at 64k tokens the six full-attention layers hold 1.5 GiB of keys and values, against 48 MiB of state for the 24 Gated DeltaNet layers.",
+   "quote": "At 64k tokens, each full-attention layer of the 2.7B holds 256 MiB of keys and values and each GDN layer 2 MiB of state, so its six full-attention layers hold 1.5 GiB against 48 MiB for its 24 GDN layers",
+   "url": "https://allenai.org/papers/olmicro",
+   "loc": "Olmicro paper · § 2.1, footnote 1",
+   "ok": true
+  },
+  {
+   "text": "For the same score, Olmicro keeps more inference state than the leading hybrid models, although it reads fewer parameters than most open models.",
+   "quote": "For the same score, Olmicro reads fewer parameters than most open models but keeps more state than the leading hybrids.",
+   "url": "https://allenai.org/papers/olmicro",
+   "loc": "Olmicro paper · § 3.2, Figure 4 caption",
+   "ok": true
+  }
+ ]
+}

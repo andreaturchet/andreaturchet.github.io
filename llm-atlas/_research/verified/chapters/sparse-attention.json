@@ -1,0 +1,268 @@
+{
+ "id": "sparse-attention",
+ "title": "Reading only what matters: sparse attention",
+ "plain_explanation": "Full attention lets every token look at every earlier token, so doubling the context roughly quadruples the arithmetic and the memory traffic. Sparse attention keeps the same softmax attention maths but computes it over a small, chosen subset of the past. A cheap scoring pass — a small learned indexer, or block-level scores — estimates which earlier positions matter for the current query, and only those are read. Because the choice is made per query, the model can jump to a relevant paragraph and ignore thousands of irrelevant tokens. Two design choices matter: granularity (token-level, as in DeepSeek's DSA, or block-level, as in NSA and MiniMax MSA, which is friendlier to GPUs) and where scores come from (a separate lightweight head, or attention scores already computed). Some models reuse one selection across several consecutive layers, since neighbouring layers tend to pick nearly the same tokens. The result is attention that grows roughly linearly in context length instead of quadratically, at the cost of occasionally missing a token the scorer ranked low.",
+ "steps": [
+  "A new query token sits at the right edge of the sequence, with L cached key/value vectors behind it.",
+  "A cheap scorer assigns an importance score to every earlier position or key block: a separate low-rank indexer head in DSA, max-pooled block scores in MSA, or the compression-branch scores in NSA.",
+  "Scores are ranked and only the top-k survive for this query: 2048 individual tokens in DSA, or 16 blocks of 128 tokens (also 2048) in MSA.",
+  "A fixed budget is reserved before selection: a local sliding window (and usually a few sink tokens) is always kept, so recency and attention-sink behaviour survive the cut.",
+  "The surviving key/value blocks are gathered into contiguous memory, and ordinary softmax attention is computed only over them; everything else is never loaded.",
+  "Branch outputs are merged: NSA combines compressed, selected and window branches with learned gates; block-sparse kernels merge partial outputs with online-softmax rescaling or a log-sum-exp combine pass.",
+  "At the next layer the model either scores again or, in cross-layer variants, reuses the previous layer's index set; during training a KL loss teaches the scorer to match the dense attention distribution, because top-k itself passes no gradient."
+ ],
+ "origin": [
+  {
+   "what": "Earliest sparse attention for Transformers: fixed factorized patterns (strided 'every other' attention plus local windows) that cut attention cost from quadratic to O(n sqrt n). The pattern is chosen by the designer, not by the input.",
+   "paper": "Generating Long Sequences with Sparse Transformers (2019)",
+   "url": "https://arxiv.org/abs/1904.10509",
+   "quote": "In this paper we introduce sparse factorizations of the attention matrix",
+   "loc": "Abstract",
+   "ok": true
+  },
+  {
+   "what": "Made sparse attention practical for long documents by combining a sliding local window with a few task-motivated global tokens, giving linear scaling. Still a fixed, content-blind pattern.",
+   "paper": "Longformer: The Long-Document Transformer (2020)",
+   "url": "https://arxiv.org/abs/2004.05150",
+   "quote": "Longformer's attention mechanism is a drop-in replacement for the standard self-attention and combines a local windowed attention with a task motivated global attention.",
+   "loc": "Abstract",
+   "ok": true
+  },
+  {
+   "what": "First natively trainable sparse attention trained end-to-end rather than applied to a pretrained dense model: three parallel branches (compressed blocks, top-n selected blocks, sliding window) with learned gates, so the sparse pattern is learned during pretraining.",
+   "paper": "Native Sparse Attention: Hardware-Aligned and Natively Trainable Sparse Attention (2025)",
+   "url": "https://arxiv.org/abs/2502.11089",
+   "quote": "We present NSA, a Natively trainable Sparse Attention mechanism that integrates algorithmic innovations with hardware-aligned optimizations to achieve efficient long-context modeling.",
+   "loc": "Abstract",
+   "ok": true
+  }
+ ],
+ "milestones": [
+  {
+   "year": 2025,
+   "model_or_paper": "MoBA: Mixture of Block Attention",
+   "what_changed": "Treated block selection as a routing problem in the style of Mixture of Experts: each query routes to a few KV blocks and the router is trained by the language-modelling loss alone, with no auxiliary selection loss. Deployed for Kimi's long-context requests and able to switch between full and sparse attention.",
+   "url": "https://arxiv.org/abs/2502.13189",
+   "quote": "This novel architecture demonstrates superior performance on long-context tasks while offering a key advantage: the ability to seamlessly transition between full and sparse attention",
+   "loc": "Abstract",
+   "ok": true
+  },
+  {
+   "year": 2025,
+   "model_or_paper": "NSA (DeepSeek-AI), 27B-parameter pretraining study",
+   "what_changed": "Showed sparse attention could be trained from scratch at scale without quality loss, and paired the algorithm with GQA-aware Triton kernels. Became the reference point for 'native' sparse attention.",
+   "url": "https://arxiv.org/abs/2502.11089",
+   "quote": "Pretraining on a 27B-parameter transformer backbone with 260B tokens",
+   "loc": "Sec. 1, Introduction",
+   "ok": true
+  },
+  {
+   "year": 2025,
+   "model_or_paper": "DeepSeek Sparse Attention (DSA), shipped in DeepSeek-V3.2",
+   "what_changed": "Moved selection to token granularity with a dedicated 'lightning indexer': a few ReLU-gated heads in FP8 score every preceding token, and each query keeps the top 2048. Trained by KL distillation from dense attention in a short warm-up, then jointly with the model. This is the design that became mainstream.",
+   "url": "https://arxiv.org/html/2512.02556",
+   "quote": "The prototype of DSA primarily consists of two components: a lightning indexer and a fine-grained token selection mechanism.",
+   "loc": "Sec. 2.1",
+   "ok": true
+  },
+  {
+   "year": 2026,
+   "model_or_paper": "GLM-5.2 IndexShare (published as IndexCache)",
+   "what_changed": "Reused one indexer across several consecutive layers instead of running an indexer per layer. Z.ai reports 2.9x lower per-token FLOPs at 1M context; the underlying paper shows 1/4 indexer retention is viable when the retained indexers are either searched or trained with a multi-layer distillation loss.",
+   "url": "https://huggingface.co/docs/transformers/model_doc/glm_moe_dsa",
+   "quote": "reuses the same indexer across every four sparse attention layers, reducing per-token FLOPs by 2.9× at a 1M context length",
+   "loc": "GLM-5.2 overview",
+   "ok": true
+  },
+  {
+   "year": 2026,
+   "model_or_paper": "MiniMax Sparse Attention (MSA), shipped in MiniMax-M3",
+   "what_changed": "Built sparse selection on top of GQA rather than MLA: a single lightweight index head per GQA group, block-level max-pooled scores, and independent top-k per group. Keeps block reads contiguous, which makes the kernel portable across GPUs, and carries a production 109B natively multimodal model.",
+   "url": "https://arxiv.org/abs/2606.13392",
+   "quote": "We introduce MiniMax Sparse Attention (MSA), a blockwise sparse attention built upon Grouped Query Attention (GQA).",
+   "loc": "Abstract",
+   "ok": true
+  },
+  {
+   "year": 2026,
+   "model_or_paper": "LongCat Sparse Attention (LSA), used by LongCat-2.0 and LongCat-2.5",
+   "what_changed": "Stacked three fixes on DSA: streaming-aware indexing (half the budget spent on a contiguous sink plus sliding window so memory reads coalesce), cross-layer indexing with cross-layer distillation, and training-free hierarchical (page-then-token) indexing. Adopted at 1.6T scale with 1M context.",
+   "url": "https://arxiv.org/html/2608.01662v2",
+   "quote": "Cross-Layer Indexing, which amortizes indexing overhead by reusing the results produced by a single layer across consecutive layers, supported by cross-layer distillation",
+   "loc": "Abstract",
+   "ok": true
+  },
+  {
+   "year": 2026,
+   "model_or_paper": "Mistral Large 4 (1T total, 49B active)",
+   "what_changed": "An open-weight frontier model that adopts the DeepSeek-V3.2 recipe wholesale: MLA made sparse by a DSA indexer with a 2048-position budget, plus per-layer indexer sharing in some layers and cross-layer KV reuse. Shows sparse attention has moved from research into standard architecture.",
+   "url": "https://huggingface.co/blog/mistral-large4",
+   "quote": "Its attention blocks combine Multi-head Latent Attention (MLA) with a DeepSeek Sparse Attention (DSA) indexer",
+   "loc": "Architecture",
+   "ok": true
+  }
+ ],
+ "measured_effects": [
+  {
+   "claim": "NSA beats full attention on LongBench when every method is given the same per-query token budget",
+   "number": "average 0.469 vs 0.437 (+0.032); budget fixed at 2560 tokens per query",
+   "url": "https://arxiv.org/html/2502.11089",
+   "quote": "NSA achieves the highest average score 0.469, outperforming all baselines (+0.032 over Full Attention and +0.046 over Exact-Top).",
+   "loc": "Sec. 4.3, Table 2",
+   "ok": true
+  },
+  {
+   "claim": "Sparse pretraining plus supervised fine-tuning raises AIME maths accuracy over a dense model trained the same way",
+   "number": "8k context: 0.121 vs 0.046; 16k context: 0.146 vs 0.092",
+   "url": "https://arxiv.org/html/2502.11089",
+   "quote": "NSA-R achieves significantly higher accuracy than Full Attention-R under the 8k context setting (+0.075)",
+   "loc": "Sec. 4.3, Table 3",
+   "ok": true
+  },
+  {
+   "claim": "NSA retrieves perfectly at 64k context despite reading only a fraction of the tokens",
+   "number": "100% retrieval accuracy across all positions at 64k",
+   "url": "https://arxiv.org/html/2502.11089",
+   "quote": "NSA achieves perfect retrieval accuracy across all positions in 64k-context needle-in-a-haystack (Kamradt, 2023) test.",
+   "loc": "Sec. 4.3, Figure 5",
+   "ok": true
+  },
+  {
+   "claim": "The savings show up as kernel speed, not just lower FLOP counts, at 64k",
+   "number": "9.0x forward, 6.0x backward, 11.6x decoding at 64k; reads 5632 vs 65536 token-equivalents per attention op",
+   "url": "https://arxiv.org/abs/2502.11089",
+   "quote": "Meanwhile, NSA achieves substantial speedups over Full Attention on 64k-length sequences across decoding, forward propagation, and backward propagation, validating its efficiency throughout the model lifecycle.",
+   "loc": "Abstract; Sec. 5.1-5.2, Table 4",
+   "ok": true
+  },
+  {
+   "claim": "DSA fixes a hard per-query read budget instead of a percentage",
+   "number": "k = 2048 tokens per query; at 128K that is 1.6% of the prefix, i.e. about 98.4% sparsity",
+   "url": "https://arxiv.org/html/2512.02556",
+   "quote": "select 2048 key-value tokens for each query token",
+   "loc": "Sec. 2.1.1, Sparse Training Stage",
+   "ok": true
+  },
+  {
+   "claim": "At long context the indexer, not the sparse attention, becomes the latency bottleneck",
+   "number": "indexer 0.034 ms at 4K vs 0.930 ms at 1024K (27x); share of per-layer decode latency rises from 26% to 90%",
+   "url": "https://arxiv.org/html/2608.01662v2",
+   "quote": "indexer becomes the dominant bottleneck and can incur greater computational cost than the core attention operation it is designed to serve",
+   "loc": "Sec. 2.3, Table 1",
+   "ok": true
+  },
+  {
+   "claim": "Adjacent layers select almost the same tokens, so one layer's index can serve the next",
+   "number": "57.4% top-k overlap on average, yet reuse still covers 93.2% of the target layer's attention mass",
+   "url": "https://arxiv.org/html/2608.01662v2",
+   "quote": "reusing an adjacent layer’s index set still captures 93.2% of the target layer’s attention mass",
+   "loc": "Sec. 3.2, Figure 3",
+   "ok": true
+  },
+  {
+   "claim": "Removing three of every four indexers keeps quality on a 30B DSA model while cutting indexer work",
+   "number": "75% of indexer compute removed; at 200K prefill 19.5s -> 10.7s (1.82x) and decode 58 -> 86 tok/s (1.48x)",
+   "url": "https://arxiv.org/html/2603.12201",
+   "quote": "remove 75% of indexer computations with negligible quality degradation",
+   "loc": "Abstract; Sec. 4.2, Table 1",
+   "ok": true
+  },
+  {
+   "claim": "Reusing an indexer across four layers lowers per-token compute at million-token context",
+   "number": "2.9x fewer per-token FLOPs at 1M context",
+   "url": "https://huggingface.co/docs/transformers/model_doc/glm_moe_dsa",
+   "quote": "reuses the same indexer across every four sparse attention layers, reducing per-token FLOPs by 2.9× at a 1M context length",
+   "loc": "GLM-5.2 overview",
+   "ok": true
+  },
+  {
+   "claim": "MSA cuts attention compute at 1M context while staying level with GQA on benchmarks",
+   "number": "28.4x less per-token attention compute at 1M; 14.2x prefill and 7.6x decode wall-clock speedups on H800",
+   "url": "https://arxiv.org/abs/2606.13392",
+   "quote": "reducing per-token attention compute by 28.4x at 1M context",
+   "loc": "Abstract; Sec. 5.4",
+   "ok": false
+  },
+  {
+   "claim": "A 2048-token budget is enough to stay near full attention at 128K",
+   "number": "HELMET-128K overall 46.53 -> 45.93 (-0.60); RULER-128K 72.00 -> 72.12 (+0.12)",
+   "url": "https://arxiv.org/html/2606.13392",
+   "quote": "MSA-CPT remains close to the Full-Attention baseline.",
+   "loc": "Sec. 5.3, Table 3",
+   "ok": false
+  }
+ ],
+ "tradeoffs": [
+  {
+   "claim": "Sparsity bolted onto a pretrained dense model often fails to become real latency savings, because only one phase (prefill or decode) gets faster while the other still runs full attention.",
+   "url": "https://arxiv.org/html/2502.11089",
+   "quote": "Despite achieving sparsity in attention computation, many methods fail to achieve corresponding reductions in inference latency",
+   "loc": "Sec. 2.1",
+   "ok": true
+  },
+  {
+   "claim": "With GQA, per-head selections must be unioned before the KV cache is read, so FLOPs fall but memory traffic does not fall as much.",
+   "url": "https://arxiv.org/html/2502.11089",
+   "quote": "while these methods can reduce computation operations, the required KV-cache memory access remains relatively high",
+   "loc": "Sec. 2.1",
+   "ok": true
+  },
+  {
+   "claim": "Top-k selection is non-differentiable. Learned scorers therefore need an auxiliary loss, and parameter-free heuristic scores tend to have low recall.",
+   "url": "https://arxiv.org/html/2502.11089",
+   "quote": "Since the selection operation is non-differentiable, importance score computation based on neural networks relies on auxiliary loss, which increases operator overhead and often degrades model performance",
+   "loc": "Sec. 6.1",
+   "ok": true
+  },
+  {
+   "claim": "The indexer itself is still quadratic in context length, so the selector eventually costs more than the sparse attention it feeds.",
+   "url": "https://arxiv.org/html/2608.01662v2",
+   "quote": "its quadratic cost increasingly dominates layer latency as the context grows",
+   "loc": "Sec. 1",
+   "ok": true
+  },
+  {
+   "claim": "Cross-layer index reuse without retraining degrades quality, because each indexer was trained for its own layer.",
+   "url": "https://arxiv.org/html/2608.01662v2",
+   "quote": "Naively reusing the owner layer’s indices, however, leads to substantial quality degradation.",
+   "loc": "Sec. 1",
+   "ok": true
+  },
+  {
+   "claim": "There is a floor on how few indexers can be kept: retaining only 1/8 damages long-context scores even with a searched pattern.",
+   "url": "https://arxiv.org/html/2603.12201",
+   "quote": "when retaining only 1/8 of the indexer layers, we observe a substantial degradation",
+   "loc": "Sec. 4.3",
+   "ok": true
+  },
+  {
+   "claim": "Wall-clock speedup is smaller than the FLOP reduction, because selection, gathering and load balancing add overhead and make memory access less regular.",
+   "url": "https://arxiv.org/html/2606.13392",
+   "quote": "The measured runtime speedup follows the same scaling trend but is not expected to match the FLOPs reduction exactly.",
+   "loc": "Sec. 5.4",
+   "ok": true
+  },
+  {
+   "claim": "A reference implementation can apply the sparse mask to dense attention: identical outputs, no speedup.",
+   "url": "https://huggingface.co/docs/transformers/model_doc/mistral_large4",
+   "quote": "It gives the same outputs as sparse attention but not its speed-up on long sequences.",
+   "loc": "Notes",
+   "ok": true
+  }
+ ],
+ "formulas": [
+  "Dense causal attention cost: F_dense = 2 * H_q * d_h * N^2 FLOPs (MSA Eq. 12)",
+  "Block-sparse attention cost: F_sparse = H_kv * d_idx * N^2 (indexer) + 4 * H_q * d_h * N * k * B_k (main branch)",
+  "Selected budget per query = k * B_k tokens; MSA uses k = 16 blocks of B_k = 128, i.e. 2048 tokens; DSA uses k = 2048 individual tokens",
+  "Sparsity ratio = 1 - k / N; at N = 131072 and k = 2048 this is about 98.4%",
+  "DSA index score: I_{t,s} = sum_{j=1..H_I} w^I_{t,j} * ReLU(q^I_{t,j} . k^I_s), with a single shared index key head (MQA style)",
+  "DSA output: u_t = Attn(h_t, { c_s | I_{t,s} in Top-k(I_{t,:}) }), where c_s is the MLA latent KV entry",
+  "NSA output: o*_t = sum_{c in {cmp, slc, win}} g^c_t * Attn(q_t, K~^c_t, V~^c_t), with N_t = sum_c |K~^c_t| much less than t",
+  "Total indexer cost over a model = O(N_layers * L^2); reusing one indexer across N layers cuts it to O((N_layers / N) * L^2)",
+  "KV cache bytes per token = 2 * layers * kv_heads * head_dim * bytes_per_element (unaffected by sparse attention; sparsity cuts reads, not the stored cache)"
+ ],
+ "unreachable": [
+  "https://longcat.ai/blog/longcat-2.5/ — returned only the page title with no body; LongCat-2.5 details taken from https://www.longcatai.org/ instead."
+ ],
+ "confidence_notes": "Attribution of 'first' is limited to the three papers fetched here: Sparse Transformer (2019) for fixed sparse patterns, Longformer (2020) for window-plus-global patterns, and NSA (2025) for natively trained, input-dependent selection. Content-dependent routing via hashing or clustering (Reformer, Routing Transformer) predates and influenced this line but was not fetched, so it is not cited. The 2026 items are recent arXiv postings; dates and venue status may change. 'GLM-5.2 IndexShare' is the product name for the mechanism published as IndexCache (arXiv 2603.12201), and the 2.9x figure comes from the GLM-5.2 model documentation rather than the paper. Mistral Large 4's per-layer index sharing is confirmed only by its Transformers documentation, not by a technical report I fetched. LongCat-2.5's use of LSA is confirmed by the model-family page, which is a marketing page; the quantitative LSA results come from the LSA paper on LongCat-Flash-Lite (69B-A3B) and LongCat-Flash (560B-A27B). Numbers for NSA speedups (9.0x/6.0x/11.6x) are read from Sec. 5 and Table 4 rather than restated in a single sentence, so the quoted sentence supports the direction while the numbers come from the tables."
+}

@@ -1,0 +1,190 @@
+{
+  "id": "gpt3",
+  "name": "GPT-3",
+  "org": "OpenAI",
+  "date": "2020-05-28",
+  "family": "dense",
+  "params": { "total": "175B", "active": null },
+  "arch": {
+    "d": 12288,
+    "vocab": 50257,
+    "ctx": 2048,
+    "n_layers": 96,
+    "norm": "layernorm (pre-normalization)",
+    "pos": "learned-absolute",
+    "act": "gelu",
+    "mtp_modules": 0,
+    "layer_pattern": "96 x [masked self-attention + FFN]; the attention pattern alternates between dense (full causal) and locally banded sparse layers",
+    "attention": {
+      "type": "other (alternating dense and locally banded sparse multi-head attention)",
+      "heads": 96,
+      "kv_heads": 96,
+      "head_dim": 128,
+      "window": 0,
+      "notes": "d_model 12288 split into 96 heads of 128. The paper says the layers alternate dense and locally banded sparse attention 'similar to the Sparse Transformer', but does not give the band width, so window is left as 0. No grouped-query or latent attention; key and value heads equal query heads."
+    },
+    "ffn": {
+      "type": "dense",
+      "hidden": 49152,
+      "experts": 0,
+      "active_experts": 0,
+      "shared_experts": 0,
+      "expert_hidden": 0,
+      "notes": "d_ff = 4 x d_model = 49152; a single dense feed-forward block per layer, no mixture-of-experts."
+    },
+    "residual": "standard",
+    "other": "Decoder-only model that reuses GPT-2's architecture, modified initialization, reversible tokenization and byte-level BPE vocabulary; trained for 300B tokens with a 3.2M-token batch and learning rate 0.6e-4. The 175B model is the largest of 8 sizes spanning 125M to 175B."
+  },
+  "arch_sources": {
+    "params": { "url": "https://arxiv.org/html/2005.14165", "loc": "Table 2.1" },
+    "d": { "url": "https://arxiv.org/html/2005.14165", "loc": "Table 2.1" },
+    "ctx": { "url": "https://arxiv.org/html/2005.14165", "loc": "Sec. 2.1" },
+    "n_layers": { "url": "https://arxiv.org/html/2005.14165", "loc": "Table 2.1" },
+    "vocab": { "url": "https://cdn.openai.com/better-language-models/language_models_are_unsupervised_multitask_learners.pdf", "loc": "Sec. 2.3 (GPT-2 vocabulary, reused by GPT-3)" },
+    "norm": { "url": "https://arxiv.org/html/2005.14165", "loc": "Sec. 2.1" },
+    "pos": { "url": "https://cdn.openai.com/research-covers/language-unsupervised/language_understanding_paper.pdf", "loc": "Sec. 4.1 (GPT-1 details inherited via GPT-2)" },
+    "act": { "url": "https://cdn.openai.com/research-covers/language-unsupervised/language_understanding_paper.pdf", "loc": "Sec. 4.1 (GPT-1 details inherited via GPT-2)" },
+    "attention": { "url": "https://arxiv.org/html/2005.14165", "loc": "Sec. 2.1" },
+    "attention.heads": { "url": "https://arxiv.org/html/2005.14165", "loc": "Table 2.1" },
+    "attention.head_dim": { "url": "https://arxiv.org/html/2005.14165", "loc": "Table 2.1" },
+    "ffn.hidden": { "url": "https://arxiv.org/html/2005.14165", "loc": "Sec. 2.1" },
+    "layer_pattern": { "url": "https://arxiv.org/html/2005.14165", "loc": "Sec. 2.1" },
+    "other": { "url": "https://arxiv.org/html/2005.14165", "loc": "Table 2.1" }
+  },
+  "novelty": [
+    {
+      "mechanism": "in-context / few-shot learning at 175B scale",
+      "status": "made-mainstream-here",
+      "earliest_known": "Language Models are Unsupervised Multitask Learners (GPT-2), 2019, https://cdn.openai.com/better-language-models/language_models_are_unsupervised_multitask_learners.pdf",
+      "evidence": {
+        "text": "The paper credits GPT-2 for the in-context learning idea and says its own contribution is a systematic study of zero-, one- and few-shot settings, which it runs at 175B parameters across dozens of tasks.",
+        "quote": "Our use of in-context learning is also similar to [117], but in this work we systematically explore different settings for learning within the context.",
+        "url": "https://arxiv.org/html/2005.14165",
+        "loc": "Sec. 2"
+      }
+    },
+    {
+      "mechanism": "alternating dense and locally banded sparse attention",
+      "status": "adopted",
+      "earliest_known": "Generating Long Sequences with Sparse Transformers (Child et al.), 2019, https://arxiv.org/abs/1904.10509",
+      "evidence": {
+        "text": "GPT-3 keeps the GPT-2 block but changes the layer stack so dense and locally banded sparse attention layers alternate, explicitly following the Sparse Transformer.",
+        "quote": "we use alternating dense and locally banded sparse attention patterns in the layers of the transformer, similar to the Sparse Transformer [15].",
+        "url": "https://arxiv.org/html/2005.14165",
+        "loc": "Sec. 2.1"
+      }
+    },
+    {
+      "mechanism": "pre-normalization (LayerNorm before each sub-block)",
+      "status": "adopted",
+      "earliest_known": "Language Models are Unsupervised Multitask Learners (GPT-2), 2019, https://cdn.openai.com/better-language-models/language_models_are_unsupervised_multitask_learners.pdf",
+      "evidence": {
+        "text": "The architecture is taken over from GPT-2 unchanged apart from the attention sparsity, and pre-normalization is listed as one of the inherited components.",
+        "quote": "including the modified initialization, pre-normalization, and reversible tokenization described therein",
+        "url": "https://arxiv.org/html/2005.14165",
+        "loc": "Sec. 2.1"
+      }
+    }
+  ],
+  "adopted_by": [
+    {
+      "model": "LLaMA (7B-65B)",
+      "mechanism": "pre-normalization",
+      "url": "https://arxiv.org/html/2302.13971",
+      "quote": "To improve the training stability, we normalize the input of each transformer sub-layer, instead of normalizing the output."
+    },
+    {
+      "model": "LLaMA (7B-65B)",
+      "mechanism": "zero-shot / few-shot in-context evaluation",
+      "url": "https://arxiv.org/html/2302.13971",
+      "quote": "Large Languages Models (LLMs) trained on massive corpora of texts have shown their ability to perform new tasks from textual instructions or from a few examples"
+    }
+  ],
+  "summary": "A 96-layer, 175B-parameter dense decoder-only transformer trained on 300B tokens that made in-context few-shot learning the central paradigm for large language models.",
+  "explanation": [
+    {
+      "text": "GPT-3 is a decoder-only transformer that reuses the GPT-2 block design, including pre-normalization and the GPT-2 byte-level BPE vocabulary of 50,257 tokens.",
+      "quote": "including the modified initialization, pre-normalization, and reversible tokenization described therein",
+      "url": "https://arxiv.org/html/2005.14165",
+      "loc": "Sec. 2.1"
+    },
+    {
+      "text": "Its one architectural change from GPT-2 is that attention layers alternate between dense full causal attention and locally banded sparse attention.",
+      "quote": "we use alternating dense and locally banded sparse attention patterns in the layers of the transformer, similar to the Sparse Transformer [15].",
+      "url": "https://arxiv.org/html/2005.14165",
+      "loc": "Sec. 2.1"
+    },
+    {
+      "text": "The 175B model has 96 layers of width 12288, 96 attention heads of size 128, a context of 2048 tokens, and a dense feed-forward block four times the model width.",
+      "quote": "we always have the feedforward layer four times the size of the bottleneck layer",
+      "url": "https://arxiv.org/html/2005.14165",
+      "loc": "Sec. 2.1"
+    },
+    {
+      "text": "All eight model sizes were trained for 300 billion tokens on a filtered web, books and Wikipedia mixture, with the largest using a 3.2M-token batch.",
+      "quote": "All models were trained for a total of 300 billion tokens.",
+      "url": "https://arxiv.org/html/2005.14165",
+      "loc": "Table 2.1 caption"
+    },
+    {
+      "text": "Evaluation is done with no weight updates, giving the model a natural-language instruction and up to about 100 demonstrations inside the context window.",
+      "quote": "For all tasks, GPT-3 is applied without any gradient updates or fine-tuning, with tasks and few-shot demonstrations specified purely via text interaction with the model.",
+      "url": "https://arxiv.org/html/2005.14165",
+      "loc": "Abstract"
+    }
+  ],
+  "strengths": [
+    {
+      "text": "Few-shot task performance is obtained by prompting alone, with no gradient updates or task-specific fine-tuning.",
+      "quote": "For all tasks, GPT-3 is applied without any gradient updates or fine-tuning, with tasks and few-shot demonstrations specified purely via text interaction with the model.",
+      "url": "https://arxiv.org/html/2005.14165",
+      "loc": "Abstract"
+    },
+    {
+      "text": "Few-shot closed-book QA reaches or approaches fine-tuned state of the art; the TriviaQA few-shot score of 71.2 is reported as SOTA for the closed-book setting.",
+      "quote": "GPT-3 achieves 64.3% accuracy on TriviaQA in the zero-shot setting, 68.0% in the one-shot setting, and 71.2% in the few-shot setting",
+      "url": "https://arxiv.org/html/2005.14165",
+      "loc": "Sec. 1"
+    },
+    {
+      "text": "Prompting with a few formatted examples fixes a task-format ambiguity that hurts the zero-shot model, lifting LAMBADA accuracy to 86.4%.",
+      "quote": "When presented with examples formatted this way, GPT-3 achieves 86.4% accuracy in the few-shot setting, an increase of over 18% from the previous state-of-the-art.",
+      "url": "https://arxiv.org/html/2005.14165",
+      "loc": "Sec. 3.1.2"
+    },
+    {
+      "text": "Loss keeps following a smooth power law across the eight sizes, and downstream task scores improve with scale rather than saturating.",
+      "quote": "language modeling performance follows a power-law when making efficient use of training compute",
+      "url": "https://arxiv.org/html/2005.14165",
+      "loc": "Sec. 3"
+    }
+  ],
+  "weaknesses": [
+    {
+      "text": "Long generations lose coherence: samples repeat themselves, contradict earlier text, and drift into non-sequiturs over long passages.",
+      "origin": "paper-limitations",
+      "quote": "GPT-3 samples still sometimes repeat themselves semantically at the document level, start to lose coherence over sufficiently long passages, contradict themselves, and occasionally contain non-sequitur sentences or paragraphs.",
+      "url": "https://arxiv.org/html/2005.14165",
+      "loc": "Sec. 5"
+    },
+    {
+      "text": "Inference at 175B parameters is expensive and inconvenient, which limits practical deployment in the model's original form.",
+      "origin": "paper-limitations",
+      "quote": "they are both expensive and inconvenient to perform inference on, which may present a challenge for practical applicability of models of this scale in their current form.",
+      "url": "https://arxiv.org/html/2005.14165",
+      "loc": "Sec. 5"
+    },
+    {
+      "text": "The purely autoregressive setup omits bidirectional or denoising objectives, which the authors link to weak performance on comparison and reading-comprehension tasks.",
+      "origin": "paper-limitations",
+      "quote": "our experiments do not include any bidirectional architectures or other training objectives such as denoising.",
+      "url": "https://arxiv.org/html/2005.14165",
+      "loc": "Sec. 5"
+    }
+  ],
+  "links": {
+    "paper": "https://arxiv.org/abs/2005.14165"
+  },
+  "unreachable": [],
+  "confidence_notes": "Architecture numbers are from Table 2.1 and Sec. 2.1 of the paper; FFN hidden is computed as 4 x 12288 = 49152 per the paper's stated 4x rule. The paper does not state vocab size, positional-embedding type, activation, or tied embeddings: vocab 50257, learned absolute position embeddings and GELU are inherited from GPT-2/GPT-1 (GPT-3 says it uses GPT-2's architecture and byte-level BPE tokenizer), so those come from the GPT-2 and GPT-1 papers rather than GPT-3 itself; tied embeddings are not claimed. The GPT-2 PDF was rejected by the web fetch tool (application/pdf) and was downloaded with curl instead. The sparse-attention band width is not given in the paper, so window is 0/unknown. The paper never says 'GPT-3 175B', it calls the model 'GPT-3 175B or \"GPT-3\"' in Table 2.1. The term 'in-context learning' is introduced by this paper, while the technique itself is credited to GPT-2."
+}

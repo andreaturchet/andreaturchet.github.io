@@ -1,0 +1,63 @@
+{
+ "id": "gemma4-e2b",
+ "summary": "Each token supplies a small embedding to every decoder block. The last 20 blocks read keys and values produced in the first 15.",
+ "links": {
+  "paper": "https://huggingface.co/google/gemma-4-E2B-it",
+  "config": "https://huggingface.co/google/gemma-4-E2B-it/blob/main/config.json",
+  "implementation": "https://github.com/huggingface/transformers/blob/main/src/transformers/models/gemma4/modeling_gemma4.py"
+ },
+ "explanation": [
+  {
+   "text": "Each block receives a token-specific embedding alongside the hidden state.",
+   "quote": "each decoder layer its own small embedding for every token",
+   "url": "https://huggingface.co/google/gemma-4-E2B-it",
+   "loc": "Model card"
+  },
+  {
+   "text": "After three groups of four local blocks and one global block, the remaining four groups reuse KV of the matching attention type.",
+   "quote": "For layers with shared KV (from kv sharing point onwards), we reuse the same keys/values states as the last non-sharing layer.",
+   "url": "https://github.com/huggingface/transformers/blob/main/src/transformers/models/gemma4/modeling_gemma4.py",
+   "loc": "modeling_gemma4.py · Gemma4TextAttention.forward"
+  },
+  {
+   "text": "The blocks that reuse KV double the feed-forward width from 6,144 to 12,288.",
+   "quote": "config.use_double_wide_mlp and is_kv_shared_layer",
+   "url": "https://github.com/huggingface/transformers/blob/main/src/transformers/models/gemma4/modeling_gemma4.py",
+   "loc": "Gemma4TextMLP"
+  },
+  {
+   "text": "Each block's 256-dimensional per-layer input combines a token-identity lookup with a context-aware component.",
+   "quote": "Compute the context-aware component of PLE and combine with token-identity.",
+   "url": "https://github.com/huggingface/transformers/blob/main/src/transformers/models/gemma4/modeling_gemma4.py",
+   "loc": "modeling_gemma4.py · Gemma4TextModel.project_per_layer_inputs"
+  },
+  {
+   "text": "The 20 blocks that share KV have no key or value projection weights of their own.",
+   "quote": "Layers sharing kv states don't need any weight matrices",
+   "url": "https://github.com/huggingface/transformers/blob/main/src/transformers/models/gemma4/modeling_gemma4.py",
+   "loc": "modeling_gemma4.py · Gemma4TextAttention.__init__"
+  }
+ ],
+ "strengths": [
+  {
+   "text": "Only 15 of the 35 blocks allocate their own KV payload.",
+   "quote": "Because KV-shared layers reuse keys and values computed by earlier non-shared layers and do not write to the KV cache",
+   "url": "https://github.com/huggingface/transformers/blob/main/src/transformers/models/gemma4/modeling_gemma4.py",
+   "loc": "modeling_gemma4.py · Gemma4TextModel._maybe_slice_kv_shared_inputs"
+  },
+  {
+   "text": "The per-layer embedding tables are only used for lookups, which is why Google counts 2.3B effective parameters against 5.1B in total.",
+   "quote": "These embedding tables are large but are only used for quick lookups, which is why the effective parameter count is much smaller than the total.",
+   "url": "https://huggingface.co/google/gemma-4-E2B-it",
+   "loc": "Model card · Dense Models"
+  }
+ ],
+ "weaknesses": [
+  {
+   "text": "The embedding tables still occupy storage. Google reports 5.1B parameters including embeddings for a model with 2.3B effective parameters.",
+   "quote": "These embedding tables are large but are only used for quick lookups, which is why the effective parameter count is much smaller than the total.",
+   "url": "https://huggingface.co/google/gemma-4-E2B-it",
+   "loc": "Model card · Dense Models"
+  }
+ ]
+}

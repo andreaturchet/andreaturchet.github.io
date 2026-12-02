@@ -1,0 +1,214 @@
+{
+  "id": "deepseek-v3",
+  "name": "DeepSeek-V3",
+  "org": "DeepSeek-AI",
+  "date": "2024-12-27",
+  "family": "moe",
+  "params": { "total": "671B", "active": "37B" },
+  "arch": {
+    "d": 7168,
+    "vocab": 129280,
+    "ctx": 131072,
+    "n_layers": 61,
+    "norm": "rmsnorm, pre-norm, with extra RMSNorm on the compressed MLA latents and inside each MTP module",
+    "pos": "partial-rope (decoupled RoPE on a 64-dim shared key/query; YaRN scaling for 128K extension)",
+    "act": "swiglu",
+    "tied_embeddings": false,
+    "mtp_modules": 1,
+    "layer_pattern": "3 x [MLA + dense FFN] then 58 x [MLA + MoE FFN]; 1 sequential MTP module appended after the main stack",
+    "attention": {
+      "type": "mla",
+      "heads": 128,
+      "kv_heads": 128,
+      "head_dim": 128,
+      "window": 0,
+      "notes": "KV jointly compressed to a 512-dim latent (kv_lora_rank 512); queries compressed to a 1536-dim latent (q_lora_rank 1536); per head 128 non-positional dims plus 64 decoupled RoPE dims, so the attention score is over 192 dims; value head dim 128; scaling factor 1/sqrt(192); YaRN with factor 40 applied only to the decoupled key"
+    },
+    "ffn": {
+      "type": "moe",
+      "hidden": 18432,
+      "experts": 256,
+      "active_experts": 8,
+      "shared_experts": 1,
+      "expert_hidden": 2048,
+      "router": "sigmoid",
+      "notes": "top-8 of 256 routed experts chosen on sigmoid affinity plus a per-expert routing bias (auxiliary-loss-free balancing); selected affinities normalised; routed_scaling_factor 2.5; group-limited routing with topk_group 4 of 8 groups; node-limited routing to at most 4 nodes; small sequence-wise auxiliary loss (alpha 0.0001); no token dropping; first 3 layers use dense FFN of width 18432"
+    },
+    "residual": "standard",
+    "other": "FP8 mixed-precision training (E4M3, 128x128 block-wise weight quantisation) claimed as the first validation at this scale; DualPipe pipeline parallelism; trained on 14.8T tokens; MTP modules can be reused for speculative decoding"
+  },
+  "arch_sources": {
+    "d": { "url": "https://huggingface.co/deepseek-ai/DeepSeek-V3/raw/main/config.json", "loc": "hidden_size (7168); also paper Sec. 4.2" },
+    "vocab": { "url": "https://huggingface.co/deepseek-ai/DeepSeek-V3/raw/main/config.json", "loc": "vocab_size" },
+    "ctx": { "url": "https://arxiv.org/html/2412.19437", "loc": "Sec. 4.3 (128K after two-stage YaRN extension); config.json max_position_embeddings is 163840" },
+    "n_layers": { "url": "https://huggingface.co/deepseek-ai/DeepSeek-V3/raw/main/config.json", "loc": "num_hidden_layers (61); paper Sec. 4.2" },
+    "norm": { "url": "https://arxiv.org/html/2412.19437", "loc": "Sec. 4.2" },
+    "pos": { "url": "https://arxiv.org/html/2412.19437", "loc": "Sec. 2.1.1, Sec. 4.3" },
+    "act": { "url": "https://huggingface.co/deepseek-ai/DeepSeek-V3/raw/main/config.json", "loc": "hidden_act = silu" },
+    "tied_embeddings": { "url": "https://huggingface.co/deepseek-ai/DeepSeek-V3/raw/main/config.json", "loc": "tie_word_embeddings = false" },
+    "mtp_modules": { "url": "https://huggingface.co/deepseek-ai/DeepSeek-V3/raw/main/config.json", "loc": "num_nextn_predict_layers = 1; paper Sec. 4.2 (MTP depth D = 1)" },
+    "layer_pattern": { "url": "https://arxiv.org/html/2412.19437", "loc": "Sec. 4.2; config.json first_k_dense_replace = 3" },
+    "attention": { "url": "https://huggingface.co/deepseek-ai/DeepSeek-V3/raw/main/config.json", "loc": "num_attention_heads, kv_lora_rank, q_lora_rank, qk_nope_head_dim, qk_rope_head_dim, v_head_dim, rope_scaling" },
+    "ffn": { "url": "https://arxiv.org/html/2412.19437", "loc": "Sec. 4.2 (expert counts and widths); config.json for router settings" }
+  },
+  "novelty": [
+    {
+      "mechanism": "Multi-head Latent Attention (MLA)",
+      "status": "adopted",
+      "earliest_known": "DeepSeek-V2: A Strong, Economical, and Efficient Mixture-of-Experts Language Model (DeepSeek-AI, 2024, arXiv:2405.04434, https://arxiv.org/abs/2405.04434)",
+      "evidence": {
+        "text": "V3 reuses the low-rank joint KV compression introduced in DeepSeek-V2 rather than proposing it; the paper says the design was already validated in the earlier model.",
+        "quote": "To achieve efficient inference and cost-effective training, DeepSeek-V3 adopts Multi-head Latent Attention (MLA) and DeepSeekMoE architectures, which were thoroughly validated in DeepSeek-V2.",
+        "url": "https://arxiv.org/html/2412.19437",
+        "loc": "Abstract"
+      }
+    },
+    {
+      "mechanism": "DeepSeekMoE (fine-grained routed experts plus isolated shared experts)",
+      "status": "adopted",
+      "earliest_known": "DeepSeekMoE: Towards Ultimate Expert Specialization in Mixture-of-Experts Language Models (Dai et al., 2024, arXiv:2401.06066, https://arxiv.org/abs/2401.06066)",
+      "evidence": {
+        "text": "V3 keeps the DeepSeekMoE layout of many small routed experts plus a small set of always-on shared experts, which the paper again credits to earlier work.",
+        "quote": "DeepSeekMoE uses finer-grained experts and isolates some experts as shared ones.",
+        "url": "https://arxiv.org/html/2412.19437",
+        "loc": "Sec. 2.1.2"
+      }
+    },
+    {
+      "mechanism": "Auxiliary-loss-free load balancing via per-expert routing bias",
+      "status": "made-mainstream-here",
+      "earliest_known": "Auxiliary-Loss-Free Load Balancing Strategy for Mixture-of-Experts (Wang et al., 2024, arXiv:2408.15664, https://arxiv.org/abs/2408.15664), a paper by overlapping DeepSeek authors",
+      "evidence": {
+        "text": "The paper presents bias-based balancing as its own contribution and as validated at 671B scale; the underlying method was published separately a few months earlier and tested only up to 3B parameters.",
+        "quote": "On top of the efficient architecture of DeepSeek-V2, we pioneer an auxiliary-loss-free strategy for load balancing, which minimizes the performance degradation that arises from encouraging load balancing.",
+        "url": "https://arxiv.org/html/2412.19437",
+        "loc": "Sec. 1"
+      }
+    },
+    {
+      "mechanism": "Multi-token prediction as a training objective",
+      "status": "made-mainstream-here",
+      "earliest_known": "Better & Faster Large Language Models via Multi-token Prediction (Gloeckle et al., 2024, arXiv:2404.19737, https://arxiv.org/abs/2404.19737)",
+      "evidence": {
+        "text": "V3 adopts the MTP objective and credits the idea to earlier work, but changes the implementation to sequential modules that keep the full causal chain, and it is this large-scale use that made MTP common.",
+        "quote": "It can also be used for speculative decoding for inference acceleration.",
+        "url": "https://arxiv.org/html/2412.19437",
+        "loc": "Sec. 1 (contributions); see also Sec. 2.2"
+      }
+    },
+    {
+      "mechanism": "FP8 mixed-precision training at very large scale",
+      "status": "made-mainstream-here",
+      "earliest_known": "FP8-LM: Training FP8 Large Language Models (Peng et al., 2023, arXiv:2310.18313, https://arxiv.org/abs/2310.18313); FP8 type definition in FP8 Formats for Deep Learning (Micikevicius et al., 2022, arXiv:2209.05433)",
+      "evidence": {
+        "text": "FP8 training had been shown on smaller or dense models; V3 claims the first demonstration that it works for a model of this size, which made FP8 a standard option for open MoE training.",
+        "quote": "We design an FP8 mixed precision training framework and, for the first time, validate the feasibility and effectiveness of FP8 training on an extremely large-scale model.",
+        "url": "https://arxiv.org/html/2412.19437",
+        "loc": "Sec. 1 (contributions)"
+      }
+    }
+  ],
+  "adopted_by": [
+    {
+      "model": "DeepSeek-R1",
+      "mechanism": "Same MLA + DeepSeekMoE backbone and MTP modules (further post-trained rather than re-architected)",
+      "url": "https://arxiv.org/html/2501.12948v2",
+      "quote": "we build upon DeepSeek-V3-Base"
+    },
+    {
+      "model": "DeepSeek-R1",
+      "mechanism": "MTP module reused for self-speculative decoding during RL rollouts",
+      "url": "https://arxiv.org/html/2501.12948v2",
+      "quote": "Multi-Token Prediction (MTP) component is also leveraged for self-speculative decoding"
+    }
+  ],
+  "summary": "671B-parameter MoE (37B active) combining MLA, fine-grained shared-plus-routed experts, auxiliary-loss-free balancing, multi-token prediction and FP8 training.",
+  "explanation": [
+    {
+      "text": "DeepSeek-V3 is a sparse Transformer with 671B total parameters, but only 37B are used for any single token.",
+      "quote": "We present DeepSeek-V3, a strong Mixture-of-Experts (MoE) language model with 671B total parameters with 37B activated for each token.",
+      "url": "https://arxiv.org/html/2412.19437",
+      "loc": "Abstract"
+    },
+    {
+      "text": "Attention is MLA: keys and values are compressed into one 512-dim latent, and only that latent plus a 64-dim RoPE key is cached, cutting the KV cache far below plain MHA.",
+      "quote": "which results in significantly reduced KV cache while maintaining performance comparable to standard Multi-Head Attention (MHA)",
+      "url": "https://arxiv.org/html/2412.19437",
+      "loc": "Sec. 2.1.1"
+    },
+    {
+      "text": "Layers 4 to 61 replace the dense FFN with 1 shared expert and 256 routed experts, of which 8 are picked per token by a sigmoid router.",
+      "quote": "Each MoE layer consists of 1 shared expert and 256 routed experts",
+      "url": "https://arxiv.org/html/2412.19437",
+      "loc": "Sec. 4.2"
+    },
+    {
+      "text": "Load balance is enforced mostly by nudging a per-expert bias up or down according to recent load, so routing does not need a large auxiliary loss that would distort the model.",
+      "quote": "Through the dynamic adjustment, DeepSeek-V3 keeps balanced expert load during training, and achieves better performance than models that encourage load balance through pure auxiliary losses.",
+      "url": "https://arxiv.org/html/2412.19437",
+      "loc": "Sec. 2.1.2"
+    },
+    {
+      "text": "One extra prediction head (MTP depth 1) is trained to predict the token after next, and the extra modules are simply dropped at inference.",
+      "quote": "Our MTP strategy mainly aims to improve the performance of the main model, so during inference, we can directly discard the MTP modules and the main model can function independently and normally.",
+      "url": "https://arxiv.org/html/2412.19437",
+      "loc": "Sec. 2.2"
+    }
+  ],
+  "strengths": [
+    {
+      "text": "Training was cheap for its size: about 180K H800 GPU hours per trillion tokens, with the full run reported at 2.788M GPU hours.",
+      "quote": "During the pre-training stage, training DeepSeek-V3 on each trillion tokens requires only 180K H800 GPU hours",
+      "url": "https://arxiv.org/html/2412.19437",
+      "loc": "Sec. 1"
+    },
+    {
+      "text": "The run was unusually stable, with no loss spikes that required a rollback.",
+      "quote": "Throughout the entire training process, we did not experience any irrecoverable loss spikes or perform any rollbacks.",
+      "url": "https://arxiv.org/html/2412.19437",
+      "loc": "Abstract"
+    },
+    {
+      "text": "At release it matched or beat other open models and came close to leading closed models on standard benchmarks.",
+      "quote": "Comprehensive evaluations reveal that DeepSeek-V3 outperforms other open-source models and achieves performance comparable to leading closed-source models.",
+      "url": "https://arxiv.org/html/2412.19437",
+      "loc": "Abstract"
+    },
+    {
+      "text": "The balancing scheme worked well enough that no tokens were dropped in training or inference.",
+      "quote": "DeepSeek-V3 does not drop any tokens during training.",
+      "url": "https://arxiv.org/html/2412.19437",
+      "loc": "Sec. 2.1.2"
+    }
+  ],
+  "weaknesses": [
+    {
+      "text": "The model is large and needs a big deployment unit, which is hard for small teams.",
+      "origin": "paper-limitations",
+      "quote": "the recommended deployment unit for DeepSeek-V3 is relatively large, which might pose a burden for small-sized teams",
+      "url": "https://arxiv.org/html/2412.19437",
+      "loc": "Sec. 6"
+    },
+    {
+      "text": "Generation speed improved over V2 but the authors say there is still room for faster decoding.",
+      "origin": "paper-limitations",
+      "quote": "although our deployment strategy for DeepSeek-V3 has achieved an end-to-end generation speed of more than two times that of DeepSeek-V2, there still remains potential for further enhancement",
+      "url": "https://arxiv.org/html/2412.19437",
+      "loc": "Sec. 6"
+    },
+    {
+      "text": "Because the base model is trained on several languages, the DeepSeek-R1 follow-up reports language mixing and readability problems that trace back to DeepSeek-V3-Base.",
+      "origin": "later-work",
+      "quote": "DeepSeek-R1-Zero struggles with challenges like poor readability, and language mixing, as DeepSeek-V3-Base is trained on multiple languages, especially English and Chinese.",
+      "url": "https://arxiv.org/html/2501.12948v2",
+      "loc": "Sec. 3"
+    }
+  ],
+  "links": {
+    "paper": "https://arxiv.org/abs/2412.19437",
+    "config": "https://huggingface.co/deepseek-ai/DeepSeek-V3/raw/main/config.json",
+    "code": "https://github.com/deepseek-ai/DeepSeek-V3"
+  },
+  "unreachable": [],
+  "confidence_notes": "Numbers come from the Hugging Face config.json (v3 report v2 HTML used for prose). ctx is set to 131072 (128K as reported in Sec. 4.3); config.json declares max_position_embeddings 163840. Date is the arXiv v1 submission (27 Dec 2024); the HF weights appeared in the same period but I did not verify the exact HF upload date. act is taken from config hidden_act 'silu', which in practice means SwiGLU; the paper does not name the activation. kv_heads=128 is the config value and is not very meaningful for MLA, where one 512-dim latent is shared. 'made-mainstream-here' for the aux-loss-free bias method is a judgement: the method itself is Wang et al. (2024, arXiv:2408.15664), while V3 is the first claimed 671B-scale deployment. MTP itself dates to Gloeckle et al. (2024), and block-wise parallel decoding (Stern et al., 2018) predates the general idea; V3's specific contribution is the sequential module with shared embedding and output head. MLA builds on multi-query/GQA-style KV sharing and low-rank projection, so DeepSeek-V2 is the earliest paper I found that names and combines it, not necessarily the origin of every ingredient."
+}

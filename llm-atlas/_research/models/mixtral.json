@@ -1,0 +1,166 @@
+{
+  "id": "mixtral",
+  "name": "Mixtral 8x7B",
+  "org": "Mistral AI",
+  "date": "2023-12-11",
+  "family": "moe",
+  "params": { "total": "47B", "active": "13B" },
+  "arch": {
+    "d": 4096,
+    "vocab": 32000,
+    "ctx": 32768,
+    "n_layers": 32,
+    "norm": "rmsnorm, pre-norm (input_layernorm before attention, post_attention_layernorm before the MoE block)",
+    "pos": "rope",
+    "act": "swiglu",
+    "tied_embeddings": false,
+    "mtp_modules": 0,
+    "layer_pattern": "32 x [GQA self-attention + 8-expert MoE FFN with top-2 routing]; no dense FFN blocks in any layer",
+    "attention": {
+      "type": "gqa",
+      "heads": 32,
+      "kv_heads": 8,
+      "head_dim": 128,
+      "window": 0,
+      "notes": "Full 32k dense attention, no sliding window (sliding_window is null in config.json). RoPE with theta 1000000 applied over the full head dimension; no QK-norm, no attention sinks, no latent KV compression."
+    },
+    "ffn": {
+      "type": "moe",
+      "hidden": 14336,
+      "experts": 8,
+      "active_experts": 2,
+      "shared_experts": 0,
+      "expert_hidden": 14336,
+      "router": "softmax",
+      "notes": "Each expert is a SwiGLU feedforward block with intermediate size 14336. Router is a linear layer over d=4096; softmax over expert logits, then the top-2 weights are kept and renormalised to sum to 1 (G(x) = Softmax(TopK(x*Wg))). Auxiliary load-balancing loss coefficient 0.02 in config.json."
+    },
+    "residual": "standard",
+    "other": "Every FFN sub-block is replaced by an MoE layer, unlike GShard which keeps dense FFN blocks in alternating layers. This yields 46.7B total parameters with about 12.9B used per token. MoE execution was made practical with Megablocks sparse kernels and expert parallelism."
+  },
+  "arch_sources": {
+    "d": { "url": "https://huggingface.co/mistralai/Mixtral-8x7B-v0.1/raw/main/config.json", "loc": "hidden_size" },
+    "vocab": { "url": "https://huggingface.co/mistralai/Mixtral-8x7B-v0.1/raw/main/config.json", "loc": "vocab_size" },
+    "ctx": { "url": "https://huggingface.co/mistralai/Mixtral-8x7B-v0.1/raw/main/config.json", "loc": "max_position_embeddings" },
+    "n_layers": { "url": "https://huggingface.co/mistralai/Mixtral-8x7B-v0.1/raw/main/config.json", "loc": "num_hidden_layers" },
+    "norm": { "url": "https://raw.githubusercontent.com/huggingface/transformers/main/src/transformers/models/mixtral/modeling_mixtral.py", "loc": "MixtralDecoderLayer.forward" },
+    "pos": { "url": "https://huggingface.co/mistralai/Mixtral-8x7B-v0.1/raw/main/config.json", "loc": "rope_theta" },
+    "act": { "url": "https://arxiv.org/html/2401.04088v1", "loc": "Sec. 2.1" },
+    "tied_embeddings": { "url": "https://huggingface.co/mistralai/Mixtral-8x7B-v0.1/raw/main/config.json", "loc": "tie_word_embeddings" },
+    "mtp_modules": { "url": "https://huggingface.co/mistralai/Mixtral-8x7B-v0.1/raw/main/config.json", "loc": "architectures (MixtralForCausalLM, no multi-token-prediction heads)" },
+    "layer_pattern": { "url": "https://arxiv.org/html/2401.04088v1", "loc": "Sec. 2 and Table 1" },
+    "attention": { "url": "https://huggingface.co/mistralai/Mixtral-8x7B-v0.1/raw/main/config.json", "loc": "num_attention_heads, num_key_value_heads, sliding_window, rope_theta" },
+    "ffn": { "url": "https://arxiv.org/html/2401.04088v1", "loc": "Sec. 2.1 and Table 1" },
+    "residual": { "url": "https://raw.githubusercontent.com/huggingface/transformers/main/src/transformers/models/mixtral/modeling_mixtral.py", "loc": "MixtralDecoderLayer.forward" },
+    "other": { "url": "https://arxiv.org/html/2401.04088v1", "loc": "Sec. 2.1" }
+  },
+  "novelty": [
+    {
+      "mechanism": "top-2 sparse mixture-of-experts in an open-weights LLM",
+      "status": "made-mainstream-here",
+      "earliest_known": "Outrageously Large Neural Networks: The Sparsely-Gated Mixture-of-Experts Layer (Shazeer et al., 2017), https://arxiv.org/abs/1701.06538; top-2 routing in a transformer was scaled earlier by GShard (Lepikhin et al., 2020), https://arxiv.org/abs/2006.16668",
+      "evidence": {
+        "text": "The sparsely gated MoE with a learned top-k router comes from Shazeer et al. (2017) and was applied to transformers by GShard (2020). Mixtral's change is to put such an 8-expert, top-2 MoE in every FFN block rather than every other block, and to release the weights; the paper presents the routing scheme itself as inherited.",
+        "quote": "we replace all FFN sub-blocks by MoE layers while GShard replaces every other block",
+        "url": "https://arxiv.org/html/2401.04088v1",
+        "loc": "Sec. 2.1"
+      }
+    }
+  ],
+  "adopted_by": [
+    {
+      "model": "Qwen1.5-MoE-A2.7B",
+      "mechanism": "eight-expert top-2 MoE block used as the reference configuration",
+      "url": "https://qwenlm.github.io/blog/qwen-moe/",
+      "quote": "MoE layers within each transformer block employ eight experts and utilize a top-2 gating strategy for routing purposes"
+    }
+  ],
+  "summary": "Decoder-only sparse mixture-of-experts model: eight SwiGLU experts per layer with top-2 routing, 47B total but 13B active parameters.",
+  "explanation": [
+    {
+      "text": "Mixtral is a decoder-only transformer that keeps Mistral 7B's attention stack but replaces every feedforward block with a set of eight experts.",
+      "quote": "Mixtral has the same architecture as Mistral 7B, with the difference that each layer is composed of 8 feedforward blocks (i.e. experts).",
+      "url": "https://arxiv.org/html/2401.04088v1",
+      "loc": "Abstract"
+    },
+    {
+      "text": "A learned router scores all eight experts per token and per layer, keeps the two highest scores, and combines those two expert outputs with softmax-normalised weights.",
+      "quote": "For every token, at each layer, a router network selects two experts to process the current state and combine their outputs.",
+      "url": "https://arxiv.org/html/2401.04088v1",
+      "loc": "Abstract"
+    },
+    {
+      "text": "Each expert is an ordinary SwiGLU feedforward block of intermediate size 14336, so the MoE block has the same expert shape as a dense Mistral MLP.",
+      "quote": "we use the same SwiGLU architecture as the expert function",
+      "url": "https://arxiv.org/html/2401.04088v1",
+      "loc": "Sec. 2.1"
+    },
+    {
+      "text": "Capacity and compute are decoupled: all experts are stored, but only two are evaluated per token, giving 46.7B total and about 12.9B active parameters.",
+      "quote": "each token has access to 47B parameters, but only uses 13B active parameters during inference.",
+      "url": "https://arxiv.org/html/2401.04088v1",
+      "loc": "Abstract"
+    },
+    {
+      "text": "Attention is grouped-query (32 query heads, 8 KV heads, head_dim 128) with RoPE theta 1000000 and no sliding window, so the full 32k context is dense.",
+      "quote": "Mixtral supports a fully dense context length of 32k tokens",
+      "url": "https://arxiv.org/html/2401.04088v1",
+      "loc": "Sec. 2"
+    }
+  ],
+  "strengths": [
+    {
+      "text": "Matches or beats Llama 2 70B on most benchmarks while evaluating about 13B parameters per token.",
+      "quote": "With 5x lower active parameters, Mixtral is able to outperform Llama 2 70B across most categories.",
+      "url": "https://arxiv.org/html/2401.04088v1",
+      "loc": "Sec. 3"
+    },
+    {
+      "text": "Code and mathematics are markedly stronger than Llama 2 70B, the paper's headline result.",
+      "quote": "Mixtral displays a superior performance in code and mathematics benchmarks.",
+      "url": "https://arxiv.org/html/2401.04088v1",
+      "loc": "Sec. 3"
+    },
+    {
+      "text": "Retrieval is reliable across the whole 32k window, with 100% passkey accuracy at every position and length tested.",
+      "quote": "Mixtral achieves a 100% retrieval accuracy regardless of the context length or the position of passkey in the sequence.",
+      "url": "https://arxiv.org/html/2401.04088v1",
+      "loc": "Sec. 3.2"
+    },
+    {
+      "text": "Base-model bias on BBQ is lower than Llama 2 70B's.",
+      "quote": "Compared to Llama 2, Mixtral presents less bias on the BBQ benchmark (56.0% vs 51.5%).",
+      "url": "https://arxiv.org/html/2401.04088v1",
+      "loc": "Sec. 3.3"
+    }
+  ],
+  "weaknesses": [
+    {
+      "text": "OLMoE's routing analysis found Mixtral's experts are used almost uniformly across Pile domains, unlike OLMoE's more specialised experts; near-uniform routing suggests experts carry redundant knowledge.",
+      "origin": "later-work",
+      "quote": "Experts are activated close to the uniform routing baseline for all layers and domains",
+      "url": "https://arxiv.org/html/2409.02060v1",
+      "loc": "Sec. 5.3"
+    },
+    {
+      "text": "DeepSeekMoE argues that a small number of large experts (8 or 16) forces each expert to absorb mixed knowledge and duplicates shared knowledge across experts, which limits specialisation.",
+      "origin": "later-work",
+      "quote": "existing MoE practices often employ a limited number of experts (e.g., 8 or 16), and thus tokens assigned to a specific expert will be likely to cover diverse knowledge",
+      "url": "https://arxiv.org/html/2401.06066v1",
+      "loc": "Sec. 1"
+    },
+    {
+      "text": "Serving memory is set by the 47B total parameter count rather than the 13B active count, and MoE layers add routing and weight-loading overhead when several experts share a device.",
+      "origin": "paper-limitations",
+      "quote": "the SMoEs layer introduces additional overhead due to the routing mechanism and due to the increased memory loads when running more than one expert per device",
+      "url": "https://arxiv.org/html/2401.04088v1",
+      "loc": "Sec. 3 (Size and Efficiency)"
+    }
+  ],
+  "links": {
+    "paper": "https://arxiv.org/abs/2401.04088",
+    "config": "https://huggingface.co/mistralai/Mixtral-8x7B-v0.1/raw/main/config.json",
+    "code": "https://github.com/mistralai/mistral-src"
+  },
+  "unreachable": [],
+  "confidence_notes": "Date 2023-12-11 is the Mistral AI release post (weights); the arXiv paper is dated 2024-01-08. Parameter counts are the paper's rounded 47B/13B; the release post gives 46.7B total and 12.9B active. head_dim 128 is from Table 1 and equals 4096/32. Norm placement (pre-norm RMSNorm) is taken from the Hugging Face Mixtral implementation, not stated in the paper; config.json only gives rms_norm_eps. The paper has no formal Limitations section, so the third weakness is from its own Size and Efficiency discussion (marked paper-limitations). The novelty status reflects that top-2 sparse routing predates Mixtral (Shazeer 2017, GShard 2020); Mixtral's contribution is the open-weights 8-expert top-2 model using MoE in every FFN block."
+}

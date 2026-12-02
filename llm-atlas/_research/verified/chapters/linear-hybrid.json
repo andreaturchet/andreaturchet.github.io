@@ -1,0 +1,299 @@
+{
+ "id": "linear-hybrid",
+ "title": "Fixed memory: state-space models, linear attention and hybrids",
+ "plain_explanation": "A transformer stores a key and a value for every past token, so its memory grows with the context. A fixed-memory layer instead keeps one matrix and overwrites it as tokens arrive: the state is a running summary that is read to produce each output and then updated. In a state-space model the update is a linear transition plus a write from the current input; in linear attention it is an outer product of key and value. Both give constant memory and constant work per new token, but only a lossy summary of the past. The delta rule improves the write: read the value already stored for this key, then write only the correction, which reduces interference between associations. Gates let the model decay or clear the state. Training stays parallel by processing the sequence in chunks with matrix multiplies. Hybrids keep a full-attention layer every few linear layers, so a small KV cache handles exact copying and lookup while most layers stay cheap.",
+ "steps": [
+  "A token is projected into query, key and value vectors; in an SSM the same input drives the B, C and decay (Delta) terms.",
+  "The layer reads its current state: q^T S for linear attention, C x for an SSM. That state is the layer's entire memory of the past.",
+  "For the delta rule, the layer reads the value currently stored for this key and compares it with the new value, forming an error or correction.",
+  "The state is overwritten in place: first decayed by a gate, then updated by a rank-one write of the key times the corrected value. Its size never grows.",
+  "During training the sequence is split into chunks: tokens inside a chunk are processed in parallel with matrix multiplies, and only the chunk-to-chunk state update is sequential.",
+  "During generation each new token costs one state read and one state write, independent of how far back the context goes.",
+  "Every few layers a full-attention layer appends keys and values to a KV cache; that layer can copy exact tokens, while the fixed-memory layers carry the compressed summary."
+ ],
+ "origin": [
+  {
+   "what": "Linear attention: replace the softmax kernel with a dot product of feature maps, then use matrix associativity to get linear-time attention and a recurrent, constant-state form.",
+   "paper": "Transformers are RNNs: Fast Autoregressive Transformers with Linear Attention (2020)",
+   "url": "https://arxiv.org/abs/2006.16236",
+   "quote": "we express the self-attention as a linear dot-product of kernel feature maps and make use of the associativity property of matrix products",
+   "loc": "Abstract",
+   "ok": true
+  },
+  {
+   "what": "Structured state-space model: a linear recurrence with a structured state matrix, trained as a convolution and run as a recurrence. SSMs themselves come from control theory; S4 is the version that made them competitive on long-range benchmarks.",
+   "paper": "Efficiently Modeling Long Sequences with Structured State Spaces (2021)",
+   "url": "https://arxiv.org/abs/2111.00396",
+   "quote": "We propose the Structured State Space sequence model (S4) based on a new parameterization for the SSM",
+   "loc": "Abstract",
+   "ok": true
+  },
+  {
+   "what": "DeltaNet: linear-attention memory with the classical delta rule. Instead of only adding key-value outer products, it reads the old value and writes the error, which reduces interference. The rule itself is older; this paper applies it to fast-weight memory.",
+   "paper": "Linear Transformers are Secretly Fast Weight Programmers (2021)",
+   "url": "https://arxiv.org/abs/2102.11174",
+   "quote": "We show the formal equivalence of linearised self-attention mechanisms and fast weight controllers from the early '90s",
+   "loc": "Abstract",
+   "ok": true
+  },
+  {
+   "what": "Selective SSM: make the SSM parameters functions of the current token so the model can choose what to keep or forget, and add a hardware-aware parallel scan. This is the paper that made selective state-space models mainstream.",
+   "paper": "Mamba: Linear-Time Sequence Modeling with Selective State Spaces (2023)",
+   "url": "https://arxiv.org/abs/2312.00752",
+   "quote": "We identify that a key weakness of such models is their inability to perform content-based reasoning",
+   "loc": "Abstract",
+   "ok": true
+  }
+ ],
+ "milestones": [
+  {
+   "year": 2024,
+   "model_or_paper": "Jamba",
+   "what_changed": "Combined Transformer, Mamba and MoE layers at 52B total / 12B active parameters with a 1:7 attention-to-Mamba ratio, and released the weights.",
+   "url": "https://arxiv.org/abs/2403.19887",
+   "quote": "interleaves blocks of Transformer and Mamba layers, enjoying the benefits of both model families",
+   "loc": "Abstract",
+   "ok": true
+  },
+  {
+   "year": 2024,
+   "model_or_paper": "Mamba-2 / State Space Duality",
+   "what_changed": "Reframed SSMs as structured masked attention, giving a block algorithm that uses tensor cores, supports much larger states, and makes SSM/attention hybrids easy to build and ablate.",
+   "url": "https://arxiv.org/html/2405.21060v1",
+   "quote": "SSD, thanks to its reformulation to use matrix multiplication as a subroutine, can exploit specialized matrix multiplication (matmul) units on GPUs, also known as tensor cores.",
+   "loc": "§9.3",
+   "ok": true
+  },
+  {
+   "year": 2024,
+   "model_or_paper": "Parallel DeltaNet",
+   "what_changed": "Gave the delta-rule recurrence a chunkwise parallel form using the WY representation of Householder products, making 1.3B-parameter training practical.",
+   "url": "https://arxiv.org/abs/2406.06484",
+   "quote": "This algorithm allows us to scale up DeltaNet to standard language modeling settings.",
+   "loc": "Abstract",
+   "ok": true
+  },
+  {
+   "year": 2024,
+   "model_or_paper": "Gated DeltaNet",
+   "what_changed": "Added a data-dependent scalar forget gate to the delta rule, combining targeted overwrites with fast memory clearing; also evaluated sliding-window and Mamba-2 hybrid variants.",
+   "url": "https://arxiv.org/html/2412.06464v2",
+   "quote": "Gated DeltaNet consistently outperforms other linear models",
+   "loc": "§4.2",
+   "ok": true
+  },
+  {
+   "year": 2025,
+   "model_or_paper": "MiniMax-Text-01",
+   "what_changed": "Deployed lightning attention at 456B total / 45.9B active parameters, with one softmax-attention block after every seven linear blocks, and extended inference to 4M tokens.",
+   "url": "https://arxiv.org/html/2501.08313v1",
+   "quote": "one transformer block with softmax attention follows every seven transnormer blocks",
+   "loc": "§2",
+   "ok": true
+  },
+  {
+   "year": 2025,
+   "model_or_paper": "Kimi Linear / Kimi Delta Attention",
+   "what_changed": "Replaced Gated DeltaNet's head-wise scalar gate with a channel-wise diagonal gate, and interleaved KDA with full MLA layers at 3:1 in a 48B-total / 3B-active model.",
+   "url": "https://arxiv.org/html/2510.26692v1",
+   "quote": "Kimi Linear interleaves KDA with periodic full attention layers in a uniform 3:1 ratio.",
+   "loc": "§1",
+   "ok": true
+  }
+ ],
+ "measured_effects": [
+  {
+   "claim": "A pure Mamba language model matches Transformers twice its size at 3B parameters.",
+   "number": "Mamba-3B: 4 points higher average common-sense score than Pythia-3B, and above Pythia-7B; described as matching Transformers twice its size",
+   "url": "https://arxiv.org/html/2312.00752v2",
+   "quote": "Mamba-3B’s quality matches that of Transformers twice its size",
+   "loc": "§1",
+   "ok": true
+  },
+  {
+   "claim": "Fixed-memory inference costs constant time and memory per token instead of growing with context.",
+   "number": "5x higher generation throughput than similar-size Transformers; constant time per generated token",
+   "url": "https://arxiv.org/html/2312.00752v2",
+   "quote": "unrolling the model autoregressively during inference requires only constant time per step",
+   "loc": "§1",
+   "ok": true
+  },
+  {
+   "claim": "Mamba-2's SSD algorithm is faster than Mamba's scan and overtakes FlashAttention-2 at long sequence lengths while allowing much larger states.",
+   "number": "2-8x faster than Mamba's fused scan; 8x larger state with minimal slowdown; 6x faster than FlashAttention-2 at 16K tokens; crossover at 2K tokens",
+   "url": "https://arxiv.org/html/2405.21060v1",
+   "quote": "SSD, thanks to its reformulation to use matrix multiplication as a subroutine, can exploit specialized matrix multiplication (matmul) units on GPUs, also known as tensor cores.",
+   "loc": "§1; §9.3; Figure 10",
+   "ok": true
+  },
+  {
+   "claim": "A few attention layers inside an SSM stack improve perplexity; a small ratio is enough, and full attention is worse at equal size.",
+   "number": "350M model, 48 layers: 8.60 ppl with 0 attention layers, 8.29 with 3-4, 8.50 with 24, 8.68 for a full Transformer++; best around a 10% attention ratio",
+   "url": "https://arxiv.org/html/2405.21060v1",
+   "quote": "Adding in just a few attention layers already yields notable improvement and strikes the best balance between quality and efficiency.",
+   "loc": "§9.2.3, Table 2",
+   "ok": true
+  },
+  {
+   "claim": "The gain from a few attention layers is attributed to retrieval: SSM layers compress context into a state, while attention can refer back to exact earlier tokens.",
+   "number": "350M/48-layer ablation: 8.26 ppl with 6 attention layers vs 8.60 with none (Table 2)",
+   "url": "https://arxiv.org/html/2405.21060v1",
+   "quote": "attention layers act as a retrieval mechanism to quickly refer to previous tokens in the sequence",
+   "loc": "§9.2.3",
+   "ok": true
+  },
+  {
+   "claim": "Pure Mamba and Mamba-2 models lag Transformers on copying and in-context learning, while a hybrid with about 7% attention layers beats the Transformer on standard tasks.",
+   "number": "8B models: 4 of 56 layers attention (7.1%); hybrid +2.65 points over Transformer on 12 tasks; ~8x faster generation at long context; pure SSM Phonebook accuracy degrades beyond ~500 tokens while Transformer and hybrid stay near 100% to 4K",
+   "url": "https://arxiv.org/html/2406.07887v1",
+   "quote": "both Mamba and Mamba-2 models lag behind Transformer models on tasks which require strong copying or in-context learning abilities",
+   "loc": "§1",
+   "ok": true
+  },
+  {
+   "claim": "A 1:7 attention-to-Mamba hybrid improves quality over both pure architectures at 1.3B and cuts KV-cache memory at long context.",
+   "number": "1.3B/250B-token ablation: HellaSwag 37.2 vs 36.4 (attention) and 36.1 (Mamba); WinoGrande 65.1 vs 62.4 and 62.6. Production 52B model: 4GB KV cache vs 32GB for Mixtral at 256K; 3x throughput at 128K",
+   "url": "https://arxiv.org/html/2403.19887v1",
+   "quote": "its throughput is 3x that of Mixtral-8x7B for long contexts",
+   "loc": "§1; §2 Table 1; §6.1 Table 4",
+   "ok": true
+  },
+  {
+   "claim": "Parallel DeltaNet at 1.3B beats Mamba and GLA on language modeling, and adding two global-attention layers improves perplexity and real-world retrieval.",
+   "number": "1.3B/100B tokens: Wikitext ppl 16.87 (DeltaNet) vs 17.06 (Mamba) and 16.85 (Transformer++); +2 global attention layers: 16.55 ppl, SWDE 71.0 vs 49.5",
+   "url": "https://arxiv.org/html/2406.06484v3",
+   "quote": "DeltaNet is found to obtain better language modeling and zero-shot downstream task performance than strong linear recurrent models",
+   "loc": "§1",
+   "ok": true
+  },
+  {
+   "claim": "Gated DeltaNet beats Mamba-2 and DeltaNet at 1.3B, but pure recurrent models still trail Transformers on real retrieval; hybrids close and exceed the gap.",
+   "number": "1.3B/100B tokens: Wikitext ppl 16.42 vs 16.56 (Mamba2) and 17.71 (DeltaNet); recall-task average 30.6 vs 29.8 and 26.2; hybrid H2 average 40.1 vs Transformer++ 37.0; S-NIAH-1 at 8K: 91.8 vs Mamba2 30.4",
+   "url": "https://arxiv.org/html/2412.06464v2",
+   "quote": "while hybrid models combining linear recurrence and attention outperform pure attention models in retrieval tasks",
+   "loc": "§3.2 Table 2; §4.2 Tables 3-4",
+   "ok": true
+  },
+  {
+   "claim": "A 3:1 KDA-to-full-attention hybrid beats both pure full attention and higher linear ratios, while cutting KV cache and decoding cost.",
+   "number": "16-layer ablation: validation ppl 5.65 at 3:1 vs 5.77 at 0:1, 5.66 at 1:1, 5.70 at 7:1, 5.82 at 15:1; up to 75% less KV cache; up to 6.3x decoding throughput at 1M tokens; 1.84 ms vs 11.48 ms per output token at 1M",
+   "url": "https://arxiv.org/html/2510.26692v1",
+   "quote": "Kimi Linear interleaves KDA with periodic full attention layers in a uniform 3:1 ratio.",
+   "loc": "Abstract; §5.2 Table 1; §5.6",
+   "ok": true
+  },
+  {
+   "claim": "Lightning attention alone has weak retrieval, which motivated MiniMax's 7:1 linear-to-softmax hybrid at very large scale.",
+   "number": "456B total / 45.9B active parameters; 80 layers; 1M-token training context and 4M-token inference; hybrid 1B NIAH 95.7 vs 43.6 for a cosformer2 hybrid (Table 3)",
+   "url": "https://arxiv.org/html/2501.08313v1",
+   "quote": "we observed that lightning attention demonstrates limited retrieval capabilities",
+   "loc": "Abstract; §2; §2.2.2; Table 3",
+   "ok": true
+  },
+  {
+   "claim": "On associative recall, attention is far more parameter-efficient than gated convolution, and this single skill explains most of the language-modeling gap.",
+   "number": "A 70M-parameter attention model beats a 1.4B-parameter gated-convolution model on associative recall; associative recall accounts for 82% of the Pile perplexity gap on average",
+   "url": "https://arxiv.org/html/2312.04927v1",
+   "quote": "a 70M parameter attention model outperforms a 1.4 billion parameter gated-convolution model on associative recall",
+   "loc": "§1",
+   "ok": true
+  },
+  {
+   "claim": "On recall-intensive tasks, full attention is far ahead of the best attention-free model.",
+   "number": "Attention beats Mamba by 46.7 accuracy points across real-world recall tasks (Table 1); Based, a linear-attention plus sliding-window hybrid, beats Mamba by 6.22 points",
+   "url": "https://arxiv.org/html/2402.18668v1",
+   "quote": "attention improves over the best attention-free alternative, Mamba, by 46.7 accuracy points",
+   "loc": "§1",
+   "ok": false
+  }
+ ],
+ "tradeoffs": [
+  {
+   "claim": "A fixed-size state has bounded associative capacity: once the number of stored pairs exceeds the key dimension, associations collide and retrieval returns mixtures.",
+   "url": "https://arxiv.org/html/2412.06464v2",
+   "quote": "the number of orthogonal key-value pairs they can store is bounded by the model’s dimensionality",
+   "loc": "§1",
+   "ok": true
+  },
+  {
+   "claim": "Exact recall from a recurrent state has an information-theoretic cost: the state must carry bits that grow with the number of key-value pairs, so a constant-size state cannot be exact for arbitrary context.",
+   "url": "https://arxiv.org/html/2402.18668v1",
+   "quote": "is bounded by the size of its recurrent state",
+   "loc": "§3.2, Theorem 3.1",
+   "ok": true
+  },
+  {
+   "claim": "Copying from context is a fundamental failure mode of fixed-state models: a fixed latent state cannot hold more bits than its size.",
+   "url": "https://arxiv.org/html/2402.01032v1",
+   "quote": "GSSMs cannot accurately copy strings with more bits than the size of the latent state",
+   "loc": "§1",
+   "ok": true
+  },
+  {
+   "claim": "Linear attention has been criticized for weak retrieval, which is why Kimi Linear keeps full-attention layers.",
+   "url": "https://arxiv.org/html/2510.26692v1",
+   "quote": "Although linear attentions have traditionally been criticized for weak retrieval ability",
+   "loc": "§7.1",
+   "ok": true
+  },
+  {
+   "claim": "The delta rule wins synthetic associative recall but can still trail gated SSMs on messy real-world retrieval data.",
+   "url": "https://arxiv.org/html/2412.06464v2",
+   "quote": "its real-world retrieval performance lags behind Mamba2",
+   "loc": "§4.2",
+   "ok": true
+  },
+  {
+   "claim": "More expressive delta-rule transitions cost throughput relative to Mamba-2's simpler diagonal recurrence.",
+   "url": "https://arxiv.org/html/2412.06464v2",
+   "quote": "Both are slightly slower than Mamba2 (2-3K tokens/sec) due to their more expressive transition matrices.",
+   "loc": "§4.2, throughput comparison",
+   "ok": true
+  },
+  {
+   "claim": "At short sequence lengths an SSM stack can be less efficient to train than a Transformer of the same parameter count, because it replaces hardware-friendly MLP layers with more token-mixing layers.",
+   "url": "https://arxiv.org/html/2405.21060v1",
+   "quote": "the Mamba-2 model as a whole might not be as efficient to train as Transformer at short sequence length",
+   "loc": "§9.3",
+   "ok": true
+  },
+  {
+   "claim": "Hybrids reduce but do not remove attention's memory cost, and they can still trail full attention on some long-context reasoning tasks.",
+   "url": "https://arxiv.org/html/2406.07887v1",
+   "quote": "the 16K and 32K Transformer is roughly 1 point better on average when compared to the 16K and 32K Mamba-2-Hybrid",
+   "loc": "§4.3.2",
+   "ok": true
+  },
+  {
+   "claim": "In practice, unoptimized linear attention often does not beat optimized softmax attention on wall-clock time or memory, so kernels and IO-aware implementations matter.",
+   "url": "https://arxiv.org/html/2402.18668v1",
+   "quote": "Linear attentions also do not achieve faster wall-clock time or lower memory versus modern standard attention in practice",
+   "loc": "§2",
+   "ok": false
+  },
+  {
+   "claim": "Replacing attention layers with Mamba layers is the mechanism that shrinks the KV cache, so the quality/efficiency choice is explicit in the layer ratio.",
+   "url": "https://arxiv.org/html/2403.19887v1",
+   "quote": "Trading off attention layers for Mamba layers reduces the total size of the KV cache.",
+   "loc": "§2",
+   "ok": true
+  }
+ ],
+ "formulas": [
+  "SSM recurrence: $x_t = A_t x_{t-1} + B_t u_t$, $y_t = C_t x_t + D u_t$",
+  "Discretised SSM: $\\bar A_t = \\exp(\\Delta_t A)$, $\\bar B_t = (\\Delta_t A)^{-1}(\\exp(\\Delta_t A) - I)\\,\\Delta_t B$",
+  "Linear attention state: $S_t = S_{t-1} + \\phi(k_t) v_t^\\top$, output $y_t = \\phi(q_t)^\\top S_t / (\\phi(q_t)^\\top z_t)$",
+  "Delta rule: $S_t = S_{t-1}(I - \\beta_t k_t k_t^\\top) + \\beta_t v_t k_t^\\top = S_{t-1} + \\beta_t (v_t - S_{t-1}k_t)k_t^\\top$",
+  "Gated delta rule: $S_t = \\alpha_t S_{t-1}(I - \\beta_t k_t k_t^\\top) + \\beta_t v_t k_t^\\top$",
+  "Kimi Delta Attention: $S_t = (I - \\beta_t k_t k_t^\\top)\\,\\mathrm{Diag}(\\alpha_t)\\,S_{t-1} + \\beta_t k_t v_t^\\top$",
+  "Fixed state bytes per layer = heads × head_dim × state_dim × bytes_per_element (no dependence on sequence length)",
+  "KV cache bytes = 2 × attention_layers × kv_heads × head_dim × seq_len × bytes_per_element",
+  "Hybrid KV cache fraction = attention_layers / total_layers; Kimi Linear's 3:1 ratio keeps about 25% of a full-attention cache",
+  "Chunkwise cost per layer ≈ O(T·C·d + T·d²) for sequence length T, chunk size C and head dimension d",
+  "State-size lower bound: Ω(N) bits to solve MQAR with N key-value pairs (Arora et al. 2024, Theorem 3.1)"
+ ],
+ "unreachable": [
+  "https://arxiv.org/html/2110.13985v1 (returned a stub page; not used. S4 was read from https://arxiv.org/abs/2111.00396 instead.)"
+ ],
+ "confidence_notes": "Cross-paper perplexities are not comparable: DeltaNet's 16.87 is Wikitext ppl for a 1.3B model trained on 100B SlimPajama tokens with the Mistral tokenizer, while Gated DeltaNet's 16.42 is Wikitext ppl for a FineWeb-Edu model with the Llama-2 tokenizer, and Kimi Linear's 5.65 is a 16-layer scaling-law ablation, not the 48B model. Mamba-2's hybrid table is a 350M/7B-token ablation. The 'first' claims (MiniMax as first large-scale linear-attention deployment, Kimi Linear as first hybrid to beat full attention) are the authors' own. Jamba's 3x throughput was measured without Jamba-specific optimizations, per the authors. The delta rule, fast-weight memory and continuous state-space models predate the papers cited here (the papers themselves cite Widrow-Hoff 1960, Kalman 1960 and Schmidhuber's 1990s fast weights); I did not fetch those primary sources, so the origin entries credit the papers that introduced each mechanism into this architecture family rather than the earliest historical formulation. Concurrent and preceding linear-attention work (e.g. Shen et al.'s linear-complexity attention) was not assessed."
+}

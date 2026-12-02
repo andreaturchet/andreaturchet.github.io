@@ -1,0 +1,275 @@
+{
+ "id": "looped",
+ "title": "Thinking deeper with the same weights: looped depth",
+ "plain_explanation": "A normal transformer spends a fixed amount of computation per token: one pass through every layer. A looped-depth model instead stores one block of layers and applies it repeatedly, feeding the block's output back as its input, so the same weights can do more work before the model emits a token. The block is usually bracketed by small prelude and coda stacks that run once; the shared middle block is the part that repeats. Because the loop count can be chosen at inference, one checkpoint can be run cheaply (fewer passes) or more carefully (more passes). Some versions learn to stop per token with a small exit gate; others just fix two or four passes. Training samples the loop count so the model works at several depths, and backpropagation is often truncated to the last few passes. The gain is extra computation without extra parameters; the cost is proportionally more compute, activations and usually KV cache.",
+ "steps": [
+  "Tokens are embedded and pushed through a few prelude layers, leaving a latent vector e at every position.",
+  "A start state s0 is drawn at random, or copied from e, and handed to the shared core block R together with e.",
+  "The core writes s1; the arrow loops back, so s1 and the same e enter the identical block again.",
+  "After r passes the coda reads the final state s_r and turns it into next-token probabilities.",
+  "An exit gate may cut the loop short for easy tokens, while hard tokens keep the same block running.",
+  "Each pass writes new keys and values, so the KV cache grows with r unless entries are reused or overwritten."
+ ],
+ "origin": [
+  {
+   "what": "Introduced the looped-block transformer as an architecture: one shared self-attention plus transition block applied repeatedly over depth, rather than a fixed stack of distinct layers, with optional per-position halting so each symbol can take a different number of steps.",
+   "paper": "Universal Transformers (2018; ICLR 2019)",
+   "url": "https://arxiv.org/html/1807.03819v3",
+   "quote": "the UT does not recur over positions in the sequence, but over consecutive revisions of the vector representations of each position",
+   "loc": "Section 2.1",
+   "ok": true
+  },
+  {
+   "what": "Earlier precedent acknowledged by the UT paper: a Recursive Transformer that ties self-attention weights across depth, which is weight sharing without the variable-depth halting machinery.",
+   "paper": "Hyperbolic Attention Networks (2018), as described in Universal Transformers",
+   "url": "https://arxiv.org/html/1807.03819v3",
+   "quote": "This is partly similar to the Recursive Transformer, which ties the weights of its self-attention layers across depth",
+   "loc": "Section 4 Discussion",
+   "ok": true
+  }
+ ],
+ "milestones": [
+  {
+   "year": 2018,
+   "model_or_paper": "Universal Transformer",
+   "what_changed": "Established the template: a transformer block reused across depth, with the same weights at every step and Adaptive Computation Time halting per position.",
+   "url": "https://arxiv.org/html/1807.03819v3",
+   "quote": "In each recurrent step, the Universal Transformer iteratively refines its representations for all symbols in the sequence in parallel using a self-attention mechanism",
+   "loc": "Section 1",
+   "ok": true
+  },
+  {
+   "year": 2023,
+   "model_or_paper": "Looped Transformers as Programmable Computers",
+   "what_changed": "Gave the idea a computational expressiveness argument: a shallow looped transformer, programmed by its input, can emulate a small instruction-set computer.",
+   "url": "https://arxiv.org/abs/2301.13196",
+   "quote": "This allows us to map iterative algorithms to programs that can be executed by a looped, 13-layer transformer.",
+   "loc": "Abstract",
+   "ok": true
+  },
+  {
+   "year": 2024,
+   "model_or_paper": "Looped Transformers are Better at Learning Learning Algorithms (ICLR 2024)",
+   "what_changed": "Showed at small scale that looping is parameter-efficient for in-context learning of iterative algorithms, matching standard transformers with a fraction of the weights.",
+   "url": "https://arxiv.org/abs/2311.12424",
+   "quote": "the looped transformer achieves performance comparable to the standard transformer in solving various data-fitting problems, while utilizing less than 10% of the parameter count",
+   "loc": "Abstract",
+   "ok": true
+  },
+  {
+   "year": 2025,
+   "model_or_paper": "Huginn / recurrent-depth pretraining (Geiping et al.)",
+   "what_changed": "Scaled depth recurrence to a 3.5B-parameter language model trained on 800B tokens, and framed loop count as a test-time compute knob rather than only a parameter-saving trick.",
+   "url": "https://arxiv.org/html/2502.05171v2",
+   "quote": "Our model works by iterating a recurrent block, thereby unrolling to arbitrary depth at test-time.",
+   "loc": "Abstract",
+   "ok": true
+  },
+  {
+   "year": 2025,
+   "model_or_paper": "Mixture-of-Recursions (MoR)",
+   "what_changed": "Moved from a single global loop count to token-level routing, so every token can be assigned a different recursion depth inside the same shared stack.",
+   "url": "https://arxiv.org/abs/2507.10524",
+   "quote": "lightweight routers enable adaptive token-level thinking by dynamically assigning different recursion depths to individual tokens",
+   "loc": "Abstract",
+   "ok": true
+  },
+  {
+   "year": 2025,
+   "model_or_paper": "Ouro / LoopLM (1.4B and 2.6B)",
+   "what_changed": "Pretrained looped language models on 7.7T tokens with a learned, entropy-regularized exit gate over loop steps, and released the checkpoints.",
+   "url": "https://arxiv.org/abs/2510.25741",
+   "quote": "Ouro 1.4B and 2.6B models enjoy superior performance that match the results of up to 12B SOTA LLMs across a wide range of benchmarks.",
+   "loc": "Abstract",
+   "ok": true
+  },
+  {
+   "year": 2026,
+   "model_or_paper": "Nanbeige4.2-3B",
+   "what_changed": "Released a 3B open model that runs a fixed two-pass loop over its shared layer stack, trained from scratch on 28T tokens.",
+   "url": "https://arxiv.org/html/2607.22083",
+   "quote": "After the hidden states pass through the Transformer layers from bottom to top, they are fed through the same layer stack for an additional pass.",
+   "loc": "Section 2.1",
+   "ok": true
+  },
+  {
+   "year": 2026,
+   "model_or_paper": "Dory1.0-4B",
+   "what_changed": "Made loop count an inference-time dial on one checkpoint: a 40-layer recurrent block between fixed input and output blocks, trained with loop counts 1 to 4.",
+   "url": "https://arxiv.org/html/2611.03998v1",
+   "quote": "At inference, the recurrent block can be applied a variable number of times.",
+   "loc": "Abstract",
+   "ok": true
+  }
+ ],
+ "measured_effects": [
+  {
+   "claim": "On bAbI question answering, replacing a fixed-depth transformer with a looped one collapsed average error, and halting helped a little further.",
+   "number": "Average error 15.2 (Transformer) to 0.23 (Universal Transformer) and 0.21 with dynamic halting, 10K examples, train single",
+   "url": "https://arxiv.org/html/1807.03819v3",
+   "quote": "Both the UT and UT with dynamic halting achieve state-of-the-art results on all tasks in terms of average error and number of failed tasks",
+   "loc": "Section 3.1, Table 1",
+   "ok": true
+  },
+  {
+   "claim": "On LAMBADA language modeling, the looped model avoided the fixed-depth transformer's collapse on longer contexts.",
+   "number": "Development perplexity 5122 (Transformer) versus 279 (UT base, 6 steps); test 7321 versus 319",
+   "url": "https://arxiv.org/html/1807.03819v3",
+   "quote": "Universal Transformer achieves state-of-the-art results in both the language modeling and reading comprehension setup",
+   "loc": "Section 3.3, Table 3",
+   "ok": true
+  },
+  {
+   "claim": "On WMT14 English-German translation the looped model gained BLEU at equal parameter count.",
+   "number": "28.0 to 28.9 BLEU, base size",
+   "url": "https://arxiv.org/html/1807.03819v3",
+   "quote": "improves by 0.9 BLEU over a Transformer",
+   "loc": "Section 3.6, Table 7",
+   "ok": true
+  },
+  {
+   "claim": "In Huginn, increasing loop count at inference raised benchmark scores on the same checkpoint.",
+   "number": "ARC-C 27.99 at r=4 to 38.23 at r=32; HellaSwag 43.46 to 65.21",
+   "url": "https://arxiv.org/html/2502.05171v2",
+   "quote": "At test time, the model can iterate longer to use more compute and improve its performance.",
+   "loc": "Figure 1 caption; Table 1",
+   "ok": true
+  },
+  {
+   "claim": "Against a non-recurrent twin trained on the same data and setup, the looped model was far better on GSM8K chain-of-thought at the same 180B-token checkpoint.",
+   "number": "GSM8K CoT 2.20 (fixed-depth) versus 10.24 (recurrent, r=32) at 0.18T tokens; 42.08 after 0.8T",
+   "url": "https://arxiv.org/html/2502.05171v2",
+   "quote": "Comparing the recurrent model with its non-recurrent baseline, we see that even at 180B tokens, the recurrent substantially outperforms on harder tasks.",
+   "loc": "Table 4 caption",
+   "ok": true
+  },
+  {
+   "claim": "A 3.5B looped model can absorb pretraining compute comparable to a much larger dense model and keep improving with extra test-time loops.",
+   "number": "3.5B parameters; pretraining FLOPs near a 32B model; test-time scaling to about a 50B-model budget",
+   "url": "https://arxiv.org/html/2502.05171v2",
+   "quote": "can continuously improve in performance with test-time scaling up to FLOP budgets equivalent to a standard 50B parameter fixed-depth transformer",
+   "loc": "Section 5.1",
+   "ok": true
+  },
+  {
+   "claim": "Ouro's looped models matched larger dense models on reasoning benchmarks at a fraction of the parameter count.",
+   "number": "2.6B versus Qwen3-8B: MMLU-Pro 55.73 vs 53.72, MATH500 90.85 vs 62.30; 1.4B versus Qwen3-4B: MATH500 82.40 vs 59.60",
+   "url": "https://arxiv.org/abs/2510.25741",
+   "quote": "Ouro 1.4B and 2.6B models enjoy superior performance that match the results of up to 12B SOTA LLMs across a wide range of benchmarks.",
+   "loc": "Abstract; Section 5.1, Table 8",
+   "ok": true
+  },
+  {
+   "claim": "Ouro's controlled experiments found the gain is in manipulating stored knowledge, not in storing more of it.",
+   "number": "About 2 bits per parameter for both looped and non-looped models",
+   "url": "https://arxiv.org/pdf/2510.25741v6",
+   "quote": "recurrence does not increase raw knowledge storage (approximately 2 bits per parameter for looped and non-looped models)",
+   "loc": "Section 1, contributions",
+   "ok": true
+  },
+  {
+   "claim": "Dory's single checkpoint gained steadily on a 12-benchmark average as loops increased.",
+   "number": "35.17 at k=1, 39.67 at k=2, 40.60 at k=4",
+   "url": "https://arxiv.org/html/2611.03998v1",
+   "quote": "Dory1.0-4B improves from 35.2 at one loop to 39.7 at two loops and 40.6 at four loops",
+   "loc": "Section 1, Table 2",
+   "ok": true
+  },
+  {
+   "claim": "Dory's largest loop gains were on agentic and coding tasks, with smaller or no gains on knowledge recall.",
+   "number": "SWE-Bench Verified 50.3% to 61.8%; Terminal-Bench v2.1 12.5% to 22.2%; GPQA Diamond 69.19 to 72.16",
+   "url": "https://arxiv.org/html/2611.03998v1",
+   "quote": "GDPval-AA v2 increases from 815 to 967 Elo, SWE-Bench Verified from 50.3% to 61.8%, and Terminal-Bench v2.1 from 12.5% to 22.2% between one and four loops",
+   "loc": "Section 4.3, Table 2",
+   "ok": true
+  },
+  {
+   "claim": "More loops made Dory write fewer tokens to finish agentic tasks, partly offsetting the extra compute per token.",
+   "number": "1.3 to 2.5 times fewer output tokens per attempt at k=4 versus k=1",
+   "url": "https://arxiv.org/html/2611.03998v1",
+   "quote": "Looping also makes Dory1.0-4B more token-efficient on agentic benchmarks",
+   "loc": "Abstract; Section 4.4, Table 3",
+   "ok": true
+  },
+  {
+   "claim": "Nanbeige measured the training cost of its fixed two-pass loop against a standard transformer.",
+   "number": "About 75% of baseline token efficiency at two passes",
+   "url": "https://arxiv.org/html/2607.22083",
+   "quote": "A two-pass configuration provides the most favorable trade-off in our experiments: relative to a standard Transformer, it retains approximately 75% of the token efficiency and provides a significant capacity gain.",
+   "loc": "Section 2.1",
+   "ok": true
+  }
+ ],
+ "tradeoffs": [
+  {
+   "claim": "Looping buys parameters, not free compute: each extra pass repeats the core block's matrix multiplies, so a 3.5B model can burn FLOPs like a model many times larger.",
+   "url": "https://arxiv.org/html/2502.05171v2",
+   "quote": "it chews through raw FLOPs close to what a 32B parameter transformer would consume during pretraining",
+   "loc": "Section 5.1",
+   "ok": true
+  },
+  {
+   "claim": "Deep recurrence can destabilize training: repeated passes mix the sequence until token representations become indistinguishable.",
+   "url": "https://arxiv.org/html/2502.05171v2",
+   "quote": "Every iteration of the recurrence block increases token correlation, mixing the sequence until collapse.",
+   "loc": "Section 4.3",
+   "ok": true
+  },
+  {
+   "claim": "A loop can also be learned away: one failed run ignored its input state, so extra iterations added compute without adding capability.",
+   "url": "https://arxiv.org/html/2502.05171v2",
+   "quote": "validation perplexity is the same whether 1 or 32 recurrences are used",
+   "loc": "Section 4.3",
+   "ok": true
+  },
+  {
+   "claim": "Gains saturate at the depth seen in training and can reverse when inference loops go beyond it.",
+   "url": "https://arxiv.org/pdf/2510.25741v6",
+   "quote": "Performance peaks at the trained depth (T = 4) and then degrades.",
+   "loc": "Table 10 caption",
+   "ok": true
+  },
+  {
+   "claim": "The benefit is task-dependent: knowledge-heavy questions barely move, while coding and agentic tasks gain most.",
+   "url": "https://arxiv.org/html/2611.03998v1",
+   "quote": "gains from deeper execution are task-dependent: AA-Omniscience accuracy remains essentially unchanged across loop counts",
+   "loc": "Section 4.3",
+   "ok": true
+  },
+  {
+   "claim": "Per-position halting is not uniformly helpful; in the original Universal Transformer it slightly hurt machine translation even while helping smaller algorithmic tasks.",
+   "url": "https://arxiv.org/html/1807.03819v3",
+   "quote": "although it marginally degraded results on MT",
+   "loc": "Section 1",
+   "ok": true
+  },
+  {
+   "claim": "Sharing the KV cache across passes halves its memory but consistently costs accuracy, so the memory saving is a real trade rather than a free option.",
+   "url": "https://arxiv.org/html/2607.22083",
+   "quote": "Although the sharing configuration reduces the KV-cache by half, its performance gains are consistently lower than those of the full, non-sharing loop configuration.",
+   "loc": "Section 2.1",
+   "ok": true
+  },
+  {
+   "claim": "Reasoning done in latent space is harder for people to inspect than a written chain of thought.",
+   "url": "https://arxiv.org/html/2502.05171v2",
+   "quote": "we note that there is concern that this comes with costs in model oversight in comparison to verbalized chains of thought",
+   "loc": "Appendix A, Potential Implications of This Work",
+   "ok": true
+  }
+ ],
+ "formulas": [
+  "Universal Transformer step: A^t = LayerNorm((H^{t-1} + P^t) + MHSA(H^{t-1} + P^t)); H^t = LayerNorm(A^t + Transition(A^t))",
+  "Recurrent-depth core (Huginn): e = P(x); s_0 ~ N(0, sigma^2 I); s_i = R(e, s_{i-1}) for i = 1..r; p = C(s_r)",
+  "Effective depth with one shared block: depth_eff = l_P + r * l_R + l_C (Huginn: 2 + 4r + 2, i.e. 132 at r = 32)",
+  "Looped stack (Ouro): F^(t)(x) = lmhead o M_L o M_L o ... o M_L o emb(x), with M_L applied t times",
+  "Ouro exit gate: lambda_t = sigmoid(Linear_phi(h^(t))); S_t = product_{j=1..t}(1 - lambda_j); p_phi(t|x) = lambda_t * S_{t-1} for t < T_max",
+  "Dory recurrence: s_0 = x; u_t = N(s_{t-1} + x); s_t = N(F_theta(u_t)); effective depth = 32 + 40k",
+  "Compute per token scales with loop count: FLOPs ~ FLOPs_prelude + r * FLOPs_core + FLOPs_coda, while parameter count is unchanged",
+  "KV cache bytes per token with per-pass caching = 2 * (l_P + r * l_R + l_C) * kv_heads * head_dim * bytes_per_element; sharing or last-loop caching removes the factor r"
+ ],
+ "unreachable": [
+  "https://arxiv.org/html/2510.25741v6 returned 404 (Ouro has no HTML rendering); body text was read from https://arxiv.org/pdf/2510.25741v6 instead."
+ ],
+ "confidence_notes": "Universal Transformer (arXiv July 2018) is the earliest paper I found that defines the mechanism as a repeated shared block with per-position halting, and later work (Huginn, Ouro, Dory) cites it as the origin. Its own discussion notes that Gulcehre et al. (2018) had already tied self-attention weights across depth, so 'first' depends on whether the halting and variable-depth parts are included. Ouro has no arXiv HTML rendering, so body-text quotes come from the PDF and abstract quotes from the abstract page. Huginn, Ouro, Dory and Nanbeige were trained with different data, token budgets and evaluation harnesses, so their numbers are not directly comparable across papers. Nanbeige 4.2 and Dory are 2026 releases with no independent replication I found, and Nanbeige's benchmark gains are confounded with a 23T to 28T token increase. KV-cache growth depends on the serving implementation, not only on the architecture."
+}

@@ -1,0 +1,262 @@
+{
+ "id": "gpt2-xl",
+ "name": "GPT-2 XL",
+ "org": "OpenAI",
+ "date": "2019-11-05",
+ "family": "dense",
+ "params": {
+  "total": "1542M",
+  "active": null
+ },
+ "arch": {
+  "d": 1600,
+  "vocab": 50257,
+  "ctx": 1024,
+  "n_layers": 48,
+  "norm": "layernorm, pre-norm: LayerNorm applied at the input of each sub-block, plus an extra final LayerNorm after the last block",
+  "pos": "learned-absolute",
+  "act": "gelu (tanh approximation; the Hugging Face config records it as gelu_new)",
+  "tied_embeddings": true,
+  "mtp_modules": 0,
+  "layer_pattern": "48 x [pre-LN causal self-attention -> residual add, then pre-LN dense FFN -> residual add]; final LayerNorm, then linear LM head sharing the token-embedding matrix",
+  "attention": {
+   "type": "mha",
+   "heads": 25,
+   "kv_heads": 25,
+   "head_dim": 64,
+   "window": 0,
+   "notes": "Standard causal multi-head attention; Q, K, V produced by a single combined projection (c_attn, 3*d wide); scaling 1/sqrt(64); learned absolute position vectors added to token embeddings rather than any positional bias inside attention; full 1024-token context, no sliding window; no QK-norm and no attention sinks"
+  },
+  "ffn": {
+   "type": "dense",
+   "hidden": 6400,
+   "experts": 0,
+   "active_experts": 0,
+   "shared_experts": 0,
+   "expert_hidden": 0,
+   "notes": "Single 4x feed-forward block per layer (nx*4 in the reference code), GELU activation, no gating and no MoE"
+  },
+  "residual": "standard",
+  "other": "Residual-path weights scaled at initialization by 1/sqrt(N) for N residual layers, plus a depth-aware modified initialization; dropout 0.1 on embeddings, attention and residual paths; byte-level BPE tokenizer (base vocabulary 256, 50257 tokens) that can assign a probability to any Unicode string"
+ },
+ "arch_sources": {
+  "d": {
+   "url": "https://huggingface.co/openai-community/gpt2-xl/raw/main/config.json",
+   "loc": "config.json"
+  },
+  "vocab": {
+   "url": "https://huggingface.co/openai-community/gpt2-xl/raw/main/config.json",
+   "loc": "config.json"
+  },
+  "ctx": {
+   "url": "https://huggingface.co/openai-community/gpt2-xl/raw/main/config.json",
+   "loc": "config.json"
+  },
+  "n_layers": {
+   "url": "https://huggingface.co/openai-community/gpt2-xl/raw/main/config.json",
+   "loc": "config.json"
+  },
+  "norm": {
+   "url": "https://cdn.openai.com/better-language-models/language_models_are_unsupervised_multitask_learners.pdf",
+   "loc": "Sec. 2.3"
+  },
+  "pos": {
+   "url": "https://raw.githubusercontent.com/openai/gpt-2/master/src/model.py",
+   "loc": "model(), wpe variable"
+  },
+  "act": {
+   "url": "https://huggingface.co/openai-community/gpt2-xl/raw/main/config.json",
+   "loc": "config.json (activation_function)"
+  },
+  "tied_embeddings": {
+   "url": "https://raw.githubusercontent.com/openai/gpt-2/master/src/model.py",
+   "loc": "model(), logits computation"
+  },
+  "layer_pattern": {
+   "url": "https://raw.githubusercontent.com/openai/gpt-2/master/src/model.py",
+   "loc": "block()"
+  },
+  "attention": {
+   "url": "https://huggingface.co/openai-community/gpt2-xl/raw/main/config.json",
+   "loc": "config.json (n_head, n_embd)"
+  },
+  "ffn": {
+   "url": "https://raw.githubusercontent.com/openai/gpt-2/master/src/model.py",
+   "loc": "block(), mlp()"
+  },
+  "residual": {
+   "url": "https://raw.githubusercontent.com/openai/gpt-2/master/src/model.py",
+   "loc": "block()"
+  },
+  "other": {
+   "url": "https://cdn.openai.com/better-language-models/language_models_are_unsupervised_multitask_learners.pdf",
+   "loc": "Sec. 2.3"
+  }
+ },
+ "novelty": [
+  {
+   "mechanism": "Byte-level BPE tokenization",
+   "status": "introduced-here",
+   "earliest_known": "Language Models are Unsupervised Multitask Learners (Radford et al., 2019), https://cdn.openai.com/better-language-models/language_models_are_unsupervised_multitask_learners.pdf",
+   "evidence": {
+    "text": "BPE itself comes from Sennrich et al. (2015), but applying it directly to bytes so that the base vocabulary is only 256 symbols and any Unicode string is representable is presented here as the model's input representation.",
+    "quote": "BPE only requires a base vocabulary of size 256.",
+    "url": "https://cdn.openai.com/better-language-models/language_models_are_unsupervised_multitask_learners.pdf",
+    "loc": "Sec. 2.2",
+    "ok": true
+   }
+  },
+  {
+   "mechanism": "Pre-norm residual placement (LayerNorm at sub-block input)",
+   "status": "adopted",
+   "earliest_known": "Identity Mappings in Deep Residual Networks (He et al., 2016) for pre-activation residual placement, https://arxiv.org/abs/1603.05027; the GPT-2 paper cites it directly for this change",
+   "evidence": {
+    "text": "The paper describes moving layer normalization from the usual post-block position to the input of each sub-block, modelled on pre-activation residual networks, and adds one final normalization after the last block.",
+    "quote": "was moved to the input of each sub-block",
+    "url": "https://cdn.openai.com/better-language-models/language_models_are_unsupervised_multitask_learners.pdf",
+    "loc": "Sec. 2.3",
+    "ok": true
+   }
+  },
+  {
+   "mechanism": "Learned absolute position embeddings",
+   "status": "adopted",
+   "earliest_known": "Improving Language Understanding by Generative Pre-Training (Radford et al., 2018), https://cdn.openai.com/research-covers/language-unsupervised/language_understanding_paper.pdf",
+   "evidence": {
+    "text": "GPT-2 keeps the GPT-1 choice of a learned position-embedding matrix indexed by absolute position, added to the token embeddings, instead of sinusoidal encodings.",
+    "quote": "wpe = tf.get_variable('wpe', [hparams.n_ctx, hparams.n_embd],",
+    "url": "https://raw.githubusercontent.com/openai/gpt-2/master/src/model.py",
+    "loc": "model()",
+    "ok": true
+   }
+  },
+  {
+   "mechanism": "Tied input/output embeddings",
+   "status": "adopted",
+   "earliest_known": "Using the Output Embedding to Improve Language Models (Press & Wolf, 2016), https://arxiv.org/abs/1608.05859",
+   "evidence": {
+    "text": "The LM head is not a separate matrix: logits are computed by multiplying the final hidden state with the token-embedding matrix, so input and output embeddings share parameters.",
+    "quote": "logits = tf.matmul(h_flat, wte, transpose_b=True)",
+    "url": "https://raw.githubusercontent.com/openai/gpt-2/master/src/model.py",
+    "loc": "model()",
+    "ok": true
+   }
+  },
+  {
+   "mechanism": "Zero-shot task transfer framed as the main evaluation",
+   "status": "made-mainstream-here",
+   "earliest_known": "Improving Language Understanding by Generative Pre-Training (Radford et al., 2018) included zero-shot behaviour analysis, https://cdn.openai.com/research-covers/language-unsupervised/language_understanding_paper.pdf",
+   "evidence": {
+    "text": "GPT-2 treats zero-shot performance on many downstream tasks, not fine-tuned accuracy, as the headline result, which is what made this evaluation framing standard.",
+    "quote": "As an initial step towards zero-shot task transfer, we are",
+    "url": "https://cdn.openai.com/better-language-models/language_models_are_unsupervised_multitask_learners.pdf",
+    "loc": "Sec. 3.1",
+    "ok": true
+   }
+  }
+ ],
+ "adopted_by": [
+  {
+   "model": "GPT-3",
+   "mechanism": "Whole GPT-2 decoder-only stack, including pre-normalization and byte-level (reversible) tokenization",
+   "url": "https://arxiv.org/pdf/2005.14165",
+   "quote": "We use the same model and architecture as GPT-2",
+   "loc": "Sec. 2.1",
+   "ok": true
+  }
+ ],
+ "summary": "Decoder-only 1.5B Transformer that showed zero-shot task transfer emerging from web-scale language modeling alone.",
+ "explanation": [
+  {
+   "text": "It is a 48-layer decoder-only Transformer with width 1600 and a 1024-token context.",
+   "quote": "\"n_embd\": 1600,",
+   "url": "https://huggingface.co/openai-community/gpt2-xl/raw/main/config.json",
+   "loc": "config.json",
+   "ok": true
+  },
+  {
+   "text": "LayerNorm sits at the input of every attention and FFN sub-block (pre-norm), with an extra normalization after the final block.",
+   "quote": "was moved to the input of each sub-block",
+   "url": "https://cdn.openai.com/better-language-models/language_models_are_unsupervised_multitask_learners.pdf",
+   "loc": "Sec. 2.3",
+   "ok": true
+  },
+  {
+   "text": "Attention is ordinary causal multi-head attention with 25 heads of 64 dimensions, and positions are learned absolute vectors added to token embeddings.",
+   "quote": "wpe = tf.get_variable('wpe', [hparams.n_ctx, hparams.n_embd],",
+   "url": "https://raw.githubusercontent.com/openai/gpt-2/master/src/model.py",
+   "loc": "model()",
+   "ok": true
+  },
+  {
+   "text": "Each layer has one dense 4x GELU feed-forward block, and the LM head reuses the token-embedding matrix.",
+   "quote": "logits = tf.matmul(h_flat, wte, transpose_b=True)",
+   "url": "https://raw.githubusercontent.com/openai/gpt-2/master/src/model.py",
+   "loc": "model()",
+   "ok": true
+  },
+  {
+   "text": "Inputs are byte-level BPE tokens, so every string is representable and the model can be scored on any text without unknown tokens.",
+   "quote": "BPE only requires a base vocabulary of size 256.",
+   "url": "https://cdn.openai.com/better-language-models/language_models_are_unsupervised_multitask_learners.pdf",
+   "loc": "Sec. 2.2",
+   "ok": true
+  }
+ ],
+ "strengths": [
+  {
+   "text": "Reports benchmark numbers with no fine-tuning at all, including LAMBADA perplexity 8.63 and WikiText-103 perplexity 17.48 for the 1.5B model.",
+   "quote": "No training or fine-tuning was performed for any of these results.",
+   "url": "https://cdn.openai.com/better-language-models/language_models_are_unsupervised_multitask_learners.pdf",
+   "loc": "Table 3 caption",
+   "ok": true
+  },
+  {
+   "text": "Performance on the tested tasks improves smoothly and log-linearly as model capacity grows, which is the paper's main scaling argument.",
+   "quote": "The capacity of the language model is essential",
+   "url": "https://cdn.openai.com/better-language-models/language_models_are_unsupervised_multitask_learners.pdf",
+   "loc": "Abstract",
+   "ok": true
+  },
+  {
+   "text": "Because the tokenizer works on bytes, the same model can be evaluated on any corpus regardless of its preprocessing or tokenization.",
+   "quote": "BPE only requires a base vocabulary of size 256.",
+   "url": "https://cdn.openai.com/better-language-models/language_models_are_unsupervised_multitask_learners.pdf",
+   "loc": "Sec. 2.2",
+   "ok": true
+  }
+ ],
+ "weaknesses": [
+  {
+   "text": "On summarization the model only performs the task qualitatively; the paper says its quantitative results remain poor.",
+   "origin": "paper-limitations",
+   "quote": "only rudimentary according to quantitative metrics.",
+   "url": "https://cdn.openai.com/better-language-models/language_models_are_unsupervised_multitask_learners.pdf",
+   "loc": "Sec. 6 (Discussion)",
+   "ok": true
+  },
+  {
+   "text": "The authors state that on many practical tasks the un-fine-tuned model does no better than chance.",
+   "origin": "paper-limitations",
+   "quote": "still no better than random",
+   "url": "https://cdn.openai.com/better-language-models/language_models_are_unsupervised_multitask_learners.pdf",
+   "loc": "Sec. 6 (Discussion)",
+   "ok": true
+  },
+  {
+   "text": "OpenAI's later release note reports that the model can be fine-tuned for misuse, with partners producing ideological propaganda after fine-tuning.",
+   "origin": "later-work",
+   "quote": "GPT-2 can be fine-tuned for misuse.",
+   "url": "https://huggingface.co/openai-community/gpt2-xl",
+   "loc": "Risks and Limitations",
+   "ok": true
+  }
+ ],
+ "links": {
+  "paper": "https://cdn.openai.com/better-language-models/language_models_are_unsupervised_multitask_learners.pdf",
+  "config": "https://huggingface.co/openai-community/gpt2-xl/raw/main/config.json",
+  "code": "https://github.com/openai/gpt-2"
+ },
+ "unreachable": [],
+ "confidence_notes": "The paper PDF could not be fetched by the fetch tool (unsupported content type), so it was downloaded and converted to text locally; all paper quotes are substrings of that extraction. Date is the public release of the 1.5B weights (OpenAI blog, 2019-11-05); the paper itself appeared 2019-02-14, when only the smaller models were released. Parameter count 1542M follows paper Table 2; the PyTorch module actually holds about 1558M because of the 50257x1600 embedding. Head count, FFN width and weight tying are not stated in the paper and come from the config.json and the official src/model.py. Pre-norm was already used in GPT-1's code (not verified from a fetched source), so it is marked adopted rather than introduced here."
+}

@@ -1,0 +1,85 @@
+{
+ "id": "hy4",
+ "summary": "Four residual streams carry information through a gated sparse-attention decoder. Successive blocks can reuse the same index of past tokens.",
+ "links": {
+  "paper": "https://huggingface.co/tencent/Hy4",
+  "config": "https://huggingface.co/tencent/Hy4/blob/main/config.json",
+  "implementation": "https://github.com/huggingface/transformers/blob/main/src/transformers/models/hy_v4/modeling_hy_v4.py"
+ },
+ "explanation": [
+  {
+   "text": "The residual pathway uses identity Hyper-Connections (iHC) with four residual streams.",
+   "quote": "The residual pathway uses iHC (identity Hyper-Connections) to expand inter-layer information flow.",
+   "url": "https://huggingface.co/tencent/Hy4",
+   "loc": "Model card · Model Introduction",
+   "ok": true
+  },
+  {
+   "text": "Hy4 has 78 blocks: the first has a dense feed-forward and the other 77 use mixture-of-experts layers.",
+   "quote": "It consists of 78 layers, with a standard dense FFN in the first layer and MoE FFNs in the remaining 77 layers.",
+   "url": "https://huggingface.co/tencent/Hy4",
+   "loc": "Model card · Model Introduction",
+   "ok": true
+  },
+  {
+   "text": "Hy4's hyper-connection follows the DeepSeek-V4 form but drops its comb output, so the Sinkhorn step of that algorithm is skipped.",
+   "quote": "Independent Hyper-Connection following the DeepSeek-V4 form (parameters on the module). The overall difference lies in the dropping of the comb output which skips the sinkhorn part of the algorithm.",
+   "url": "https://github.com/huggingface/transformers/blob/main/src/transformers/models/hy_v4/modeling_hy_v4.py",
+   "loc": "modeling_hy_v4.py · HYV4HyperConnection",
+   "ok": true
+  },
+  {
+   "text": "Attention is gated DeepSeek Sparse Attention with IndexCache. Blocks 1 and 2 and every fourth block after them (6, 10 … 78) compute a new top-2,048 index; the three blocks in between reuse it.",
+   "quote": "the attention module employs Gated DeepSeek Sparse Attention (Gated DSA) with IndexCache for cross-layer sparse index reuse.",
+   "url": "https://huggingface.co/tencent/Hy4",
+   "loc": "Model card · Model Introduction",
+   "ok": true
+  },
+  {
+   "text": "DFly2 is a parallel drafter that reuses Hy4's KV cache and sparse indices, which keeps long-context drafting cost low and constant.",
+   "quote": "a parallel drafter, reuses Hy4's KV cache and sparse indices to support long-context speculative decoding at a low, constant cost.",
+   "url": "https://huggingface.co/tencent/Hy4",
+   "loc": "Model card · Model Introduction",
+   "ok": true
+  }
+ ],
+ "strengths": [
+  {
+   "text": "Reusing selected positions saves some indexer work across layers.",
+   "quote": "DSA: select this layer's top-k tokens, or reuse the previous full layer's on \"shared\" layers.",
+   "url": "https://github.com/huggingface/transformers/blob/main/src/transformers/models/hy_v4/modeling_hy_v4.py",
+   "loc": "modeling_hy_v4.py · HYV4Attention.forward",
+   "ok": true
+  },
+  {
+   "text": "The DFly2 drafter maintains no separate KV cache of its own.",
+   "quote": "no separate KV cache is maintained for the drafter",
+   "url": "https://huggingface.co/tencent/Hy4",
+   "loc": "Model card · DFly2 for Speculative Decoding",
+   "ok": true
+  },
+  {
+   "text": "Each draft token attends to at most about 2,000 keys, however long the context is.",
+   "quote": "each draft token attends to at most ~2K keys, regardless of context length",
+   "url": "https://huggingface.co/tencent/Hy4",
+   "loc": "Model card · DFly2 for Speculative Decoding",
+   "ok": true
+  }
+ ],
+ "weaknesses": [
+  {
+   "text": "The 770B figure covers the language backbone. Deploying the vision path or DFly2 adds parameters.",
+   "quote": "Total Parameters (excluding ViT, adapter, and DFly2)",
+   "url": "https://huggingface.co/tencent/Hy4",
+   "loc": "Model card · Model Specifications",
+   "ok": true
+  },
+  {
+   "text": "Tencent reports a notable gap to top proprietary models on hard internal benchmarks: research-level mathematics, long-horizon coding, model self-improvement and advanced visual question answering.",
+   "quote": "a notable gap remains between it and top proprietary models, particularly on challenging internal benchmarks for research-level mathematics, long-horizon coding, model self-improvement, and advanced visual question answering.",
+   "url": "https://huggingface.co/tencent/Hy4",
+   "loc": "Model card · Known Limitations",
+   "ok": true
+  }
+ ]
+}

@@ -1,0 +1,238 @@
+{
+ "id": "marin-mochi",
+ "name": "Marin Mochi 535B-A23B",
+ "org": "Open Athena (Marin)",
+ "date": "2026-11-17",
+ "family": "moe",
+ "params": {
+  "total": "535B",
+  "active": "23B"
+ },
+ "arch": {
+  "d": 6144,
+  "vocab": 128256,
+  "ctx": 262144,
+  "n_layers": 48,
+  "norm": "RMSNorm, pre-norm on attention and MLP inputs, plus RMSNorm on the token embedding and before the untied lm_head; every RMSNorm is wrapped in a rank-128 GatedNorm gate",
+  "pos": "mixed (partial RoPE over half of each head on the 2048-token sliding-window layers; no position encoding at all on global layers)",
+  "act": "swiglu",
+  "tied_embeddings": false,
+  "mtp_modules": 0,
+  "layer_pattern": "48 x [gated GQA + LatentMoE]; every 4th layer (and the last) is full-causal with NoPE and 6 KV heads, the other three are 2048-token sliding-window with half-RoPE and 12 KV heads; all 48 blocks use the MoE FFN (384 routed experts, 8 active, plus 2 shared experts), no leading dense layers",
+  "attention": {
+   "type": "gqa",
+   "heads": 48,
+   "kv_heads": 12,
+   "head_dim": 128,
+   "window": 2048,
+   "notes": "3:1 local:global interleave. Local layers use 12 KV heads (4:1 GQA) and half-width RoPE; global layers use 6 KV heads (8:1 GQA) and no RoPE. Per-head sigmoid output gate (zero-initialised, starts at 1). Exclusive self-attention (XSA) subtracts each head's output component parallel to its own value vector. Non-parametric RMS QK-norm with a fixed 1.3 multiplier, raised to 1.66 for the 65K phase and combined with a squared, floored log-length query scale up to 262K. A kernel-4 causal depthwise short convolution is applied to keys."
+  },
+  "ffn": {
+   "type": "moe",
+   "hidden": 6144,
+   "experts": 384,
+   "active_experts": 8,
+   "shared_experts": 2,
+   "expert_hidden": 3072,
+   "router": "sigmoid combine weights, top-8 renormalised to sum 2.5, with a quantile-balancing bias applied to the raw logits (10,000-bin histogram, stop-gradient, applied on the next step)",
+   "notes": "LatentMoE: tokens are down-projected 6144->3072, passed through a learnable RMSNorm, routed and processed entirely in the 3072-dim latent, then up-projected back; the router still reads the full-width token. Routed experts have 3072 intermediate width; 2 shared SwiGLU experts (3072 intermediate) run on every token at full width."
+  },
+  "residual": "standard",
+  "other": "No MTP heads and no attention residuals, mHC or extra skip connections. Logit z-loss with weight 1e-4 fused into the cross-entropy. Hyperball optimizer: MuonH on matrices, AdamH on the lm_head, plain Adam on the embedding, router, attention gate, norm gains and SConv kernels. Trained at 4K context for most of the run, then extended to 16K, 65K and finally 262K."
+ },
+ "arch_sources": {
+  "d": {
+   "url": "https://huggingface.co/open-athena/Marin-Mochi-535B-A23B/raw/main/config.json",
+   "loc": "hidden_size"
+  },
+  "vocab": {
+   "url": "https://huggingface.co/open-athena/Marin-Mochi-535B-A23B/raw/main/config.json",
+   "loc": "vocab_size"
+  },
+  "ctx": {
+   "url": "https://huggingface.co/open-athena/Marin-Mochi-535B-A23B/raw/main/config.json",
+   "loc": "max_position_embeddings"
+  },
+  "n_layers": {
+   "url": "https://huggingface.co/open-athena/Marin-Mochi-535B-A23B/raw/main/config.json",
+   "loc": "num_hidden_layers"
+  },
+  "norm": {
+   "url": "https://github.com/marin-community/marin/issues/8435",
+   "loc": "Sec. 1, Features (GatedNorm, RMSNorm on embeddings and readout)"
+  },
+  "pos": {
+   "url": "https://github.com/marin-community/marin/issues/8435",
+   "loc": "Sec. 1, Hyperparameters and Features (partial RoPE, rope-free global layers)"
+  },
+  "act": {
+   "url": "https://marin.community/blog/2026/11/09/marin-535b-architecture/",
+   "loc": "Sec. Architecture, Standard components"
+  },
+  "tied_embeddings": {
+   "url": "https://huggingface.co/open-athena/Marin-Mochi-535B-A23B/raw/main/config.json",
+   "loc": "tie_word_embeddings"
+  },
+  "mtp_modules": {
+   "url": "https://marin.community/blog/2026/11/09/marin-535b-architecture/",
+   "loc": "Open questions and further considerations, item 12"
+  },
+  "layer_pattern": {
+   "url": "https://github.com/marin-community/marin/issues/8435",
+   "loc": "Sec. 1, Features (rope-free global layers, all-MoE)"
+  },
+  "attention": {
+   "url": "https://huggingface.co/open-athena/Marin-Mochi-535B-A23B/raw/main/config.json",
+   "loc": "num_attention_heads, local_kv_heads, global_kv_heads, sliding_window, global_every, qk_mult, sconv_sites"
+  },
+  "ffn": {
+   "url": "https://huggingface.co/open-athena/Marin-Mochi-535B-A23B/raw/main/config.json",
+   "loc": "num_experts, num_experts_per_tok, latent_dim, moe_intermediate_size, num_shared_experts"
+  },
+  "residual": {
+   "url": "https://marin.community/blog/2026/11/09/marin-535b-architecture/",
+   "loc": "Sec. Shallow architecture"
+  },
+  "other": {
+   "url": "https://github.com/marin-community/marin/issues/8435",
+   "loc": "Sec. 2, Optimizer"
+  }
+ },
+ "novelty": [
+  {
+   "mechanism": "exclusive self-attention (XSA) combined with per-head gated attention",
+   "status": "adopted",
+   "earliest_known": "Exclusive Self Attention, Zhai, 2026 (https://arxiv.org/abs/2603.09078); gated attention, Qiu et al., 2025 (https://arxiv.org/abs/2505.06708)",
+   "evidence": {
+    "text": "XSA and gated attention are both taken from prior papers; Marin kept XSA because it improved router balancing early in training, not because it improved loss.",
+    "quote": "XSA improved routing during learning rate warmup.",
+    "url": "https://marin.community/blog/2026/11/09/marin-535b-architecture/",
+    "loc": "Sec. Derisking EP token dropping"
+   }
+  },
+  {
+   "mechanism": "short convolutions (kernel 4) on keys, attention output and MLP output",
+   "status": "adopted",
+   "earliest_known": "Inkling, Thinking Machines, July 2026 (https://thinkingmachines.ai/news/introducing-inkling/)",
+   "evidence": {
+    "text": "The post credits Inkling for the placement of short convolutions after the key and value projections and on the attention and MLP outputs, and uses them only on keys, not values.",
+    "quote": "Each SConv is a learned per-channel convolution over the sequence",
+    "url": "https://marin.community/blog/2026/11/09/marin-535b-architecture/",
+    "loc": "Sec. SConv on keys, attention output, MLP output"
+   }
+  },
+  {
+   "mechanism": "hybrid positions: half-RoPE local layers with NoPE global layers",
+   "status": "adopted",
+   "earliest_known": "Rope to Nope and Back Again, Yang et al., 2025 (https://arxiv.org/abs/2501.18795); SWAN-GPT, Puvvada et al., 2025 (https://arxiv.org/abs/2504.08719) pairs SWA-RoPE layers with global NoPE",
+   "evidence": {
+    "text": "Three of every four layers use 2048-token sliding-window attention with RoPE on half of each head; the fourth is full-causal and carries no position encoding.",
+    "quote": "Partial RoPE (50%) on local, NoPE on global",
+    "url": "https://marin.community/blog/2026/11/09/marin-535b-architecture/",
+    "loc": "Sec. Architecture, Standard components"
+   }
+  },
+  {
+   "mechanism": "learnable RMSNorm on the LatentMoE latent",
+   "status": "introduced-here",
+   "earliest_known": "No earlier source found; LatentMoE (Elango et al., 2026, https://arxiv.org/abs/2601.18089) introduces latent-space experts, but the post presents the latent RMSNorm as Marin's own fix for poor early results",
+   "evidence": {
+    "text": "Unmodified latent MoE underperformed (0.74-0.75x compute efficiency); adding a learnable RMSNorm to the latent recovered it to 1.25x and justified keeping latent MoE for the MFU gain.",
+    "quote": "I found the strongest results from adding a learnable RMSNorm to the latent, taking inspiration from the RMSNorm positioning on MLA.",
+    "url": "https://marin.community/blog/2026/11/09/marin-535b-architecture/",
+    "loc": "Sec. Normalized latent MoE"
+   }
+  }
+ ],
+ "summary": "A 535B-parameter open MoE with 23B active parameters, combining LatentMoE experts, hybrid sliding-window/global attention, XSA and short convolutions, released as 57 pretraining checkpoints.",
+ "explanation": [
+  {
+   "text": "It is deliberately shallow and wide: 48 layers at width 6144, a choice made mainly for throughput on the training stack.",
+   "quote": "The hero model is 6,144 wide and 48 layers deep, a width-to-depth ratio of 128.",
+   "url": "https://marin.community/blog/2026/11/09/marin-535b-architecture/",
+   "loc": "Sec. Shallow architecture"
+  },
+  {
+   "text": "Every block uses a sparse feed-forward with 384 routed experts, 8 active per token, and 2 shared SwiGLU experts.",
+   "quote": "with 2 shared experts and SwiGLU activation",
+   "url": "https://marin.community/blog/2026/11/09/marin-535b-architecture/",
+   "loc": "Sec. Architecture, Standard components"
+  },
+  {
+   "text": "Attention alternates three 2048-token sliding-window layers with one full-causal layer, using 4:1 GQA locally and 8:1 globally, with per-head sigmoid gates.",
+   "quote": "3:1 local sliding-window (2,048) / global attention, with GQA (4:1 local, 8:1 global) and gated attention",
+   "url": "https://marin.community/blog/2026/11/09/marin-535b-architecture/",
+   "loc": "Sec. Architecture, Standard components"
+  },
+  {
+   "text": "Local layers rotate only half of each head with RoPE, while global layers use no positional encoding and rely on log-length query scaling for long context.",
+   "quote": "Partial RoPE (50%) on local, NoPE on global",
+   "url": "https://marin.community/blog/2026/11/09/marin-535b-architecture/",
+   "loc": "Sec. Architecture, Standard components"
+  },
+  {
+   "text": "Short causal convolutions add local token mixing at three sites, and the key convolution is what makes one-layer induction heads possible.",
+   "quote": "The convolution on keys enables 1-layer induction heads.",
+   "url": "https://marin.community/blog/2026/11/09/marin-535b-architecture/",
+   "loc": "Sec. SConv on keys, attention output, MLP output"
+  }
+ ],
+ "strengths": [
+  {
+   "text": "Short convolutions gave a clear loss improvement on top of the rest of the recipe.",
+   "quote": "We see a substantial loss improvement from this.",
+   "url": "https://marin.community/blog/2026/11/09/marin-535b-architecture/",
+   "loc": "Sec. SConv on keys, attention output, MLP output"
+  },
+  {
+   "text": "Running the experts in a 3072-dim latent halves the all-to-all payload, which is what made latent MoE worth its complexity.",
+   "quote": "This made latent MoE worth including for the MFU gain from halving all-to-all communication.",
+   "url": "https://marin.community/blog/2026/11/09/marin-535b-architecture/",
+   "loc": "Sec. Normalized latent MoE"
+  },
+  {
+   "text": "The recipe stayed stable under heavy expert-parallel token dropping, with no loss spikes even at 40 percent dropping.",
+   "quote": "We see learning still progress with zero loss spikes even at 40 pct dropping.",
+   "url": "https://github.com/marin-community/marin/issues/8435",
+   "loc": "Issue body, derisking token dropping"
+  },
+  {
+   "text": "XSA improved expert routing during learning-rate warmup, which mattered because the run dropped tokens that overflowed an expert's capacity.",
+   "quote": "XSA improved routing during learning rate warmup.",
+   "url": "https://marin.community/blog/2026/11/09/marin-535b-architecture/",
+   "loc": "Sec. Derisking EP token dropping"
+  }
+ ],
+ "weaknesses": [
+  {
+   "text": "The routed experts in the first two layers receive very small gradients and appear to contribute little; the team suggests an early auxiliary loss may be needed.",
+   "origin": "paper-limitations",
+   "quote": "the routed experts in the first two layers receive abnormally small gradients and likely contribute little",
+   "url": "https://marin.community/blog/2026/11/09/marin-535b-architecture/",
+   "loc": "Open questions and further considerations, item 13"
+  },
+  {
+   "text": "Depth enhancers such as attention residuals and mHC were left out because they could not be made efficient in time, so depth was traded away for width.",
+   "origin": "paper-limitations",
+   "quote": "because I could not make them run efficiently in time",
+   "url": "https://marin.community/blog/2026/11/09/marin-535b-architecture/",
+   "loc": "Sec. Shallow architecture"
+  },
+  {
+   "text": "The QK multiplier is fixed and has to be adjusted by hand at each context extension instead of being learned.",
+   "origin": "paper-limitations",
+   "quote": "The fixed QK multiplier is manually extended during context extension.",
+   "url": "https://marin.community/blog/2026/11/09/marin-535b-architecture/",
+   "loc": "Open questions and further considerations, item 3"
+  }
+ ],
+ "links": {
+  "paper": "",
+  "config": "https://huggingface.co/open-athena/Marin-Mochi-535B-A23B/raw/main/config.json",
+  "code": "https://github.com/marin-community/marin/blob/12d8b6f09f96ad4f0277445765c1a00dbc81d5be/experiments/grug/moe_hero_ep/model.py"
+ },
+ "unreachable": [
+  "https://huggingface.co/marin-community/marin-535b-a23b/raw/main/config.json"
+ ],
+ "confidence_notes": "There is no paper: the architecture post (marin.community / Open Athena, 2026-11-09) and GitHub issue #8435 are the official documentation, and a tech report is still announced as forthcoming. Weights live under the open-athena HF org, not marin-community as hinted; the repo is a checkpoint set, not a single model, so the config.json is from the main branch (step 393491), which is the 262K-context phase. That config reports max_position_embeddings 262144 and qk_mult 1.66, while most of pretraining ran at 4K with qk_mult 1.3, so 'ctx' here is the maximum supported rather than the main pretraining length. Active parameters are 22.76B non-embedding per token (rounded to 23B). The prompt hint said 2 full-width shared experts; the sources say both shared and routed experts are half width (intermediate 3072), with shared experts running on the full 6144-dim stream and routed experts on the 3072-dim latent, and I followed the sources. Expert width 3072 is both the latent dim and the routed expert intermediate size, so the ffn hidden/expert_hidden split is my labelling. Date is the first public weight release (57 checkpoints, 2026-11-17); pretraining finished 2026-11-05 and the architecture post is 2026-11-09."
+}

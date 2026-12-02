@@ -1,0 +1,261 @@
+{
+  "id": "position",
+  "title": "Where am I? Position signals",
+  "plain_explanation": "Self-attention alone treats a sequence as a bag of tokens: if you shuffle the words, each query still sees the same set of keys, so the output hardly changes. A position signal fixes this by making a token's representation depend on where it sits. There are three broad families. Absolute methods add or learn one vector per slot (1, 2, 3, …) and mix it into the token embedding. Relative methods, such as ALiBi, leave embeddings alone and instead add a distance-dependent term to the attention score. Rotary methods (RoPE) sit between the two: they rotate each query and key by an angle proportional to its absolute position, so the dot product depends only on the difference. Because the causal mask already reveals order, some recent models omit position encoding in selected layers (NoPE) and interleave those with RoPE layers. The choice affects how far a model generalises beyond its training length, and how much memory and compute long contexts cost.",
+  "steps": [
+    "Start with token embeddings only: the vectors for the same words in different orders are identical, so attention cannot tell the orders apart.",
+    "Absolute route: build one vector per slot (fixed sinusoids or a learned table) and add it to the token embedding before the first layer, like stamping each token with its address.",
+    "Rotary route: inside every attention layer, split each query and key into 2-D pairs and rotate pair i by angle position × θ_i; early pairs spin fast, late pairs barely move.",
+    "After rotation, the query-key dot product depends on the offset m − n; the absolute phases cancel, so the score encodes relative distance.",
+    "ALiBi route: skip all position vectors and instead add a fixed triangular penalty to the attention logits, larger for keys farther to the left.",
+    "NoPE route: remove every explicit term and let the causal mask do the work; a token infers its position from how many predecessors it can see.",
+    "Hybrid route: stack layers that alternate RoPE and NoPE, or local RoPE attention and global NoPE attention, so nearby order and long-range retrieval are handled by different layers."
+  ],
+  "origin": [
+    {
+      "what": "Fixed sinusoidal absolute encoding: sine for even dimensions, cosine for odd, with wavelengths in a geometric progression; added to the token embedding at the bottom of the stack.",
+      "paper": "Attention Is All You Need (2017)",
+      "url": "https://arxiv.org/html/1706.03762v7",
+      "quote": "we use sine and cosine functions of different frequencies",
+      "loc": "Section 3.5, Positional Encoding"
+    },
+    {
+      "what": "Learned absolute encoding: a trainable vector for each position, added to the token embedding; used by BERT and carried into the GPT-2/GPT-3 line.",
+      "paper": "BERT: Pre-training of Deep Bidirectional Transformers for Language Understanding (2019)",
+      "url": "https://arxiv.org/html/1810.04805v2",
+      "quote": "we train the rest 10% of the steps of sequence of 512 to learn the positional embeddings",
+      "loc": "Appendix A.2, Pre-training Procedure"
+    },
+    {
+      "what": "Rotary Position Embedding (RoPE): multiply query and key vectors by a position-dependent rotation, so their inner product depends on the relative offset while the encoding itself is absolute.",
+      "paper": "RoFormer: Enhanced Transformer with Rotary Position Embedding (2021)",
+      "url": "https://arxiv.org/html/2104.09864v5",
+      "quote": "the proposed RoPE encodes the absolute position with a rotation matrix and meanwhile incorporates the explicit relative position dependency in self-attention formulation",
+      "loc": "Abstract"
+    },
+    {
+      "what": "Attention with Linear Biases (ALiBi): add no position vectors at all; add a fixed, head-specific negative bias to each attention score, proportional to the query-key distance.",
+      "paper": "Train Short, Test Long: Attention with Linear Biases Enables Input Length Extrapolation (2021)",
+      "url": "https://arxiv.org/html/2108.12409v2",
+      "quote": "ALiBi does not add positional embeddings to word embeddings; instead, it biases query-key attention scores with a penalty that is proportional to their distance.",
+      "loc": "Abstract"
+    },
+    {
+      "what": "No Position Encoding (NoPE): decoder-only Transformers with no explicit position term; the causal mask alone supplies order information, and this was found to generalise better to unseen lengths than explicit encodings in the study.",
+      "paper": "The Impact of Positional Encoding on Length Generalization in Transformers (2023)",
+      "url": "https://arxiv.org/html/2305.19466v2",
+      "quote": "Transformers without positional encoding (NoPE) outperform all explicit positional encoding schemes.",
+      "loc": "Section 1, Introduction"
+    }
+  ],
+  "milestones": [
+    {
+      "year": 2017,
+      "model_or_paper": "Transformer (Vaswani et al.)",
+      "what_changed": "Introduced the fixed sinusoidal encoding and compared it with learned embeddings; the two scored almost the same, and sinusoids were kept on the hope of extrapolating to longer sequences.",
+      "url": "https://arxiv.org/html/1706.03762v7",
+      "quote": "We chose the sinusoidal version because it may allow the model to extrapolate to sequence lengths longer than the ones encountered during training.",
+      "loc": "Section 3.5, Positional Encoding"
+    },
+    {
+      "year": 2019,
+      "model_or_paper": "GPT-2 / GPT-3 era (learned absolute embeddings)",
+      "what_changed": "The GPT line used a learned position-embedding table rather than sinusoids; simple and effective in-distribution, but the table stops at the trained context length.",
+      "url": "https://arxiv.org/html/2204.06745v1",
+      "quote": "instead of the learned positional embeddings used in GPT models",
+      "loc": "Section 2.1.1, Rotary Positional Embeddings"
+    },
+    {
+      "year": 2022,
+      "model_or_paper": "GPT-J / GPT-NeoX-20B (partial RoPE)",
+      "what_changed": "Applied rotary embeddings to only a fraction of each head's dimensions (25% in GPT-NeoX) instead of all of them, trading some positional resolution for efficiency.",
+      "url": "https://arxiv.org/html/2501.18795v1",
+      "quote": "also explored combining RoPE and NoPE by applying rotational embeddings to a portion of the head dimensions",
+      "loc": "Section 3, Model Architecture"
+    },
+    {
+      "year": 2023,
+      "model_or_paper": "YaRN (Peng et al.)",
+      "what_changed": "Extended RoPE context windows by interpolating frequencies by wavelength band (NTK-by-parts) plus a length-dependent attention temperature, with far less fine-tuning than prior methods.",
+      "url": "https://arxiv.org/html/2309.00071v2",
+      "quote": "requiring 10x less tokens and 2.5x less training steps than previous methods",
+      "loc": "Abstract"
+    },
+    {
+      "year": 2025,
+      "model_or_paper": "Llama 4 Scout (iRoPE)",
+      "what_changed": "Interleaved attention layers without positional embeddings among RoPE layers, and added inference-time attention temperature scaling, to support very long contexts.",
+      "url": "https://ai.meta.com/blog/llama-4-multimodal-intelligence/",
+      "quote": "the use of interleaved attention layers without positional embeddings",
+      "loc": "Pre-training section, iRoPE paragraph"
+    },
+    {
+      "year": 2025,
+      "model_or_paper": "SmolLM3-3B",
+      "what_changed": "Removed RoPE from every fourth layer (NoPE) and used YaRN at inference to reach 128k, twice its 64k training context.",
+      "url": "https://huggingface.co/blog/smollm3",
+      "quote": "selectively removing rotary position embeddings from every 4th layer",
+      "loc": "Architecture and training details, NoPE bullet"
+    },
+    {
+      "year": 2026,
+      "model_or_paper": "Gemma 4",
+      "what_changed": "Uses standard RoPE in local sliding-window layers and pruned proportional RoPE (p = 0.25) in global layers, part of a package that cuts global KV-cache footprint by up to 37.5%.",
+      "url": "https://huggingface.co/blog/gemma4",
+      "quote": "Dual RoPE configurations: standard RoPE for sliding layers, pruned RoPE for global layers, to enable longer context.",
+      "loc": "Overview of Capabilities and Architecture"
+    },
+    {
+      "year": 2026,
+      "model_or_paper": "Marin 535B-A23B (Open Athena / Marin)",
+      "what_changed": "Applies partial RoPE to half of the dimensions in local sliding-window layers and no positional encoding at all in global layers.",
+      "url": "https://openathena.ai/blog/marin-535b-architecture/",
+      "quote": "Partial RoPE (50%) on local, NoPE on global",
+      "loc": "Architecture, Standard components"
+    }
+  ],
+  "measured_effects": [
+    {
+      "claim": "Replacing fixed sinusoids with learned absolute embeddings changed development BLEU by about 0.1 point, which the authors called nearly identical.",
+      "number": "25.7 BLEU with learned embeddings vs 25.8 BLEU with sinusoids, newstest2013 dev, base model",
+      "url": "https://arxiv.org/html/1706.03762v7",
+      "quote": "found that the two versions produced nearly identical results",
+      "loc": "Table 3, row (E)"
+    },
+    {
+      "claim": "RoPE gave a small but consistent translation gain over a sinusoidal Transformer baseline under matched training settings.",
+      "number": "27.5 BLEU (RoFormer) vs 27.3 BLEU (Transformer-base), WMT 2014 English-to-German",
+      "url": "https://arxiv.org/html/2104.09864v5",
+      "quote": "The proposed RoFormer gives better BLEU scores compared to its baseline alternative",
+      "loc": "Table 1, Section 4.1.3"
+    },
+    {
+      "claim": "ALiBi let a 1.3B model trained on 1024 tokens match a sinusoidal model trained on 2048 tokens at evaluation length 2048, while training faster and using less memory.",
+      "number": "same perplexity at 2048 tokens; 11% faster training; 11% less memory",
+      "url": "https://arxiv.org/html/2108.12409v2",
+      "quote": "training 11% faster and using 11% less memory",
+      "loc": "Abstract and Section 4.2"
+    },
+    {
+      "claim": "On WikiText-103 with 16-layer models, ALiBi beat the sinusoidal baseline when both were trained and evaluated at 3072 tokens.",
+      "number": "17.60 perplexity (ALiBi, L=3072) vs 18.67 perplexity (sinusoidal, L=3072)",
+      "url": "https://arxiv.org/html/2108.12409v2",
+      "quote": "model achieves 17.60 perplexity",
+      "loc": "Section 4.1"
+    },
+    {
+      "claim": "An 8B hybrid with NoPE and RoPE layers lost much less accuracy than a RoPE-only baseline when RULER retrieval moved from 8k to 256k context.",
+      "number": "96.6 to 57.1 (about 41% drop) for the RoPE baseline vs 96.1 to 74.8 (about 22.1% drop) for RNoPE-SWA",
+      "url": "https://arxiv.org/html/2501.18795v1",
+      "quote": "the baseline model dropped from 96.6 to 57.1 (about 41%) on retrieval",
+      "loc": "Section 5.2.2 and Table 6"
+    },
+    {
+      "claim": "The same hybrid layout was substantially cheaper to train because most layers used a short sliding window instead of full attention.",
+      "number": "about 50% faster at 64k context; nearly 2x faster at 128k",
+      "url": "https://arxiv.org/html/2501.18795v1",
+      "quote": "approximately 50% faster than the baseline at a 64k context length and nearly 2x faster at 128k",
+      "loc": "Section 5.3, Impacts on Training and Inference"
+    },
+    {
+      "claim": "YaRN reached its context-extension results with a very short fine-tuning run relative to earlier methods.",
+      "number": "400 training steps and about 0.1% of the original pre-training corpus; 10x fewer tokens and 2.5x fewer steps than prior methods",
+      "url": "https://arxiv.org/html/2309.00071v2",
+      "quote": "with only 400 training steps",
+      "loc": "Section 4, Experiments"
+    },
+    {
+      "claim": "YaRN was the first method in that comparison to make Llama 2 use a 128k context window effectively.",
+      "number": "128k effective context on Llama 2, with s=32 fine-tuned on 64k data",
+      "url": "https://arxiv.org/html/2309.00071v2",
+      "quote": "first method to successfully extend the effective context size of Llama 2 to 128k",
+      "loc": "Section 4.3.1"
+    },
+    {
+      "claim": "At 1B parameters with a 1024-token training context, RoPE alone did not extrapolate: its perplexity rose sharply on longer inputs.",
+      "number": "1B parameters, 1024-token training context; RoPE perplexity explodes at length generalisation",
+      "url": "https://arxiv.org/html/2305.19466v2",
+      "quote": "Rotary fails to generalize as its perplexity explodes",
+      "loc": "Section 7, Scaling up to 1B models"
+    },
+    {
+      "claim": "Gemma 4's long-context package, which includes p-RoPE with p=0.25 on global layers, KV-cache sharing and keys reused as values, cuts the global KV cache substantially.",
+      "number": "up to 37.5% smaller global KV-cache footprint",
+      "url": "https://arxiv.org/html/2607.02770",
+      "quote": "these optimizations reduce the global KV cache footprint by up to 37.5%",
+      "loc": "Section 1, Introduction"
+    },
+    {
+      "claim": "SmolLM3 reaches 128k context at inference by combining NoPE layers, a raised RoPE theta and YaRN, despite training only to 64k.",
+      "number": "128k inference context, 2x the 64k training length",
+      "url": "https://huggingface.co/blog/smollm3",
+      "quote": "the model can handle up to 128k context (2x extension beyond the 64k training length)",
+      "loc": "Long Context extension"
+    },
+    {
+      "claim": "Llama 4 Scout combines interleaved NoPE layers with a 256k training context and reports a much longer supported context than Llama 3.",
+      "number": "10 million tokens supported, up from 128K in Llama 3",
+      "url": "https://ai.meta.com/blog/llama-4-multimodal-intelligence/",
+      "quote": "Llama 4 Scout dramatically increases the supported context length from 128K in Llama 3 to an industry leading 10 million tokens.",
+      "loc": "Post-training section, Llama 4 Scout"
+    }
+  ],
+  "tradeoffs": [
+    {
+      "claim": "Learned absolute embeddings have no vector for positions beyond the training length, so they cannot extrapolate at all.",
+      "url": "https://arxiv.org/html/2108.12409v2",
+      "quote": "it therefore has no ability to extrapolate.",
+      "loc": "Section 2.1, footnote 4"
+    },
+    {
+      "claim": "Fixed sinusoidal embeddings were hoped to extrapolate, but in practice a trained model degraded only a few dozen tokens past its training length.",
+      "url": "https://arxiv.org/html/2108.12409v2",
+      "quote": "cannot extrapolate to more than a few dozen tokens beyond",
+      "loc": "Section 2.1"
+    },
+    {
+      "claim": "RoPE by itself does not solve length generalisation; models still fail well beyond the context seen during pre-training without an extension method.",
+      "url": "https://arxiv.org/html/2309.00071v2",
+      "quote": "none are able to generalize to sequences significantly longer than their pre-trained length",
+      "loc": "Section 1, Introduction"
+    },
+    {
+      "claim": "Uniform interpolation of RoPE positions (Position Interpolation) compresses all frequencies and loses fine positional detail needed to separate nearby tokens.",
+      "url": "https://arxiv.org/html/2309.00071v2",
+      "quote": "Stretching the RoPE embeddings indiscriminately results in the loss of important high frequency details",
+      "loc": "Section 3.1"
+    },
+    {
+      "claim": "ALiBi's distance penalty creates a recency bias, so it concentrates attention on nearby tokens rather than spreading it over the whole context.",
+      "url": "https://arxiv.org/html/2305.19466v2",
+      "quote": "ALiBi (due to its recency bias) strongly favors short-range attention",
+      "loc": "Section 6.1"
+    },
+    {
+      "claim": "Removing position encoding entirely costs accuracy on ordinary in-distribution benchmarks, even when it helps at longer lengths.",
+      "url": "https://arxiv.org/html/2501.18795v1",
+      "quote": "the NoPE variant lags behind",
+      "loc": "Section 2.2.1"
+    },
+    {
+      "claim": "Hybrid local/global layouts need their interleaving ratio tuned; the authors' ablation settled on three local layers per global layer.",
+      "url": "https://arxiv.org/html/2501.18795v1",
+      "quote": "a 1:3 ratio strikes an optimal balance between computational efficiency and performance",
+      "loc": "Section 3, Model Architecture"
+    }
+  ],
+  "formulas": [
+    "PE(pos, 2i) = sin(pos / 10000^(2i/d)), PE(pos, 2i+1) = cos(pos / 10000^(2i/d))",
+    "absolute: x_pos = token_embedding + PE(pos)",
+    "RoPE: q_m = R(mΘ) W_q x_m, k_n = R(nΘ) W_k x_n, so q_m·k_n = x_m^T W_q^T R((n−m)Θ) W_k x_n",
+    "RoPE frequencies: θ_i = 10000^(−2i/d), i = 0 … d/2−1; d/2 two-dimensional rotation blocks",
+    "ALiBi: score(i,j) = q_i·k_j + m_h · (j − i), with m_h = 2^(−8h/H) for h = 1 … H heads",
+    "YaRN: scale s = L′/L; NTK-aware base b′ = b · s^(|D|/(|D|−2)); attention temperature √(1/t) = 0.1 ln(s) + 1",
+    "p-RoPE: rotate only the first p·d head dimensions; p = 1 is full RoPE, p = 0 is NoPE",
+    "KV cache bytes per token = 2 · layers · kv_heads · head_dim · bytes"
+  ],
+  "unreachable": [
+    "https://cdn.openai.com/better-language-models/language_models_are_unsupervised_multitask_learners.pdf"
+  ],
+  "confidence_notes": "High confidence for the four mechanism papers (Vaswani, RoFormer, ALiBi, NoPE) and for YaRN; all quotes were string-checked against the fetched pages after whitespace normalisation. The GPT-2 paper at cdn.openai.com was downloaded but its text does not discuss positional embeddings at all, so the learned-absolute GPT claim is supported instead by GPT-NeoX's statement that GPT models used learned positional embeddings, and by BERT's appendix for the learned table itself. Some arXiv HTML renders math with duplicated symbols (for example 'pp-RoPE' and 'L=3072 L=3072'); I avoided quoting those spans and used neighbouring plain-text sentences. Meta's Llama 4 launch blog is the only source for iRoPE; it states interleaved layers without positional embeddings but does not give the exact interleaving period or layer schedule. Gemma 4's p=0.25 figure comes from the technical report; the quoted 37.5% KV-cache reduction is attributed there to the combination of p-RoPE, KV-cache sharing and keys-as-values, not to p-RoPE alone. SmolLM3's NoPE is every fourth layer at full attention, not a local/global split. Marin's layout is documented in an Open Athena architecture post, not a peer-reviewed paper. PaLM and LLaMA are widely described as the models that made RoPE standard, but I did not find a clean quotable sentence in their HTML texts, so that adoption claim is left out rather than supported weakly."
+}

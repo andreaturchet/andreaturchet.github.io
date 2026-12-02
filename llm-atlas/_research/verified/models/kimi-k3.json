@@ -1,0 +1,294 @@
+{
+ "id": "kimi-k3",
+ "name": "Kimi K3",
+ "org": "Moonshot AI (Kimi Team)",
+ "date": "2026-07-27",
+ "family": "hybrid",
+ "params": {
+  "total": "2.78T",
+  "active": "104.2B"
+ },
+ "arch": {
+  "d": 7168,
+  "vocab": 163840,
+  "ctx": 1048576,
+  "n_layers": 93,
+  "norm": "rmsnorm, pre-norm (RMSNorm before each attention/FFN sublayer; block attention residuals replace the standard residual accumulation)",
+  "pos": "nope (no positional encoding on the Gated MLA layers; position information comes only from the KDA recurrence)",
+  "act": "situ (SiTU-GLU: tanh-softcapped SwiGLU with beta1 = 4 on the gate branch and beta2 = 25 on the up branch)",
+  "tied_embeddings": false,
+  "mtp_modules": 1,
+  "layer_pattern": "23 blocks of [3 KDA layers + 1 Gated MLA layer], each attention layer followed by a Stable LatentMoE FFN, plus one extra Gated MLA at layer 93; layer 1 has the single dense FFN, the other 92 use MoE; 69 KDA + 24 Gated MLA in total, with block attention residuals over 8 blocks of 12 layers",
+  "attention": {
+   "type": "mla",
+   "heads": 96,
+   "kv_heads": 96,
+   "head_dim": 192,
+   "window": 0,
+   "notes": "Gated MLA in 24 of 93 layers (every 4th layer, plus the final layer). NoPE: no rotary part is applied even though the config retains qk_rope_head_dim 64; qk_nope_head_dim 128, v_head_dim 128. KV compressed to kv_lora_rank 512, query to q_lora_rank 1536. Input-dependent, channel-wise full-rank output gate. Attention output kept in FP32 during training. Full (unwindowed) attention over the whole context."
+  },
+  "secondary_mixer": {
+   "type": "kda",
+   "heads": 96,
+   "notes": "Kimi Delta Attention in 69 of 93 layers, head_dim 128, short-conv kernel 4, channel-wise forget gate with lower-bounded log-decay g = g_min * sigmoid(e^A z), g_min = -5, full-rank input-dependent output gate, chunkwise-parallel form."
+  },
+  "ffn": {
+   "type": "moe",
+   "hidden": 33792,
+   "experts": 896,
+   "active_experts": 16,
+   "shared_experts": 2,
+   "expert_hidden": 3072,
+   "router": "sigmoid",
+   "notes": "Stable LatentMoE: routed experts operate in a 3584-wide latent space (0.5x of d) between W_down and W_up; RMSNorm before W_up; 2 full-width shared experts in every layer; auxiliary-loss-free top-k with an expert bias updated by Quantile Balancing (histogram estimate), renormalized weights, sparsity 56."
+  },
+  "residual": "attention-residuals",
+  "other": "Native multimodal: a from-scratch MoonViT-V2 encoder (27 layers, 401M parameters, patch size 14, 2x2 pixel shuffle, shared parameters for images and video) feeds a lightweight MLP projector into the same backbone. One MTP layer mirrors a backbone block and is fine-tuned as an EAGLE-3-style draft model. Per-Head Muon optimizer orthogonalizes each attention head's momentum block separately. Post-training uses MXFP4 weights with MXFP8 activations (quantization-aware training)."
+ },
+ "arch_sources": {
+  "d": {
+   "url": "https://huggingface.co/moonshotai/Kimi-K3/raw/main/config.json",
+   "loc": "text_config.hidden_size"
+  },
+  "vocab": {
+   "url": "https://huggingface.co/moonshotai/Kimi-K3/raw/main/config.json",
+   "loc": "text_config.vocab_size"
+  },
+  "ctx": {
+   "url": "https://huggingface.co/moonshotai/Kimi-K3/raw/main/config.json",
+   "loc": "text_config.max_position_embeddings"
+  },
+  "n_layers": {
+   "url": "https://huggingface.co/moonshotai/Kimi-K3/raw/main/config.json",
+   "loc": "text_config.num_hidden_layers"
+  },
+  "norm": {
+   "url": "https://arxiv.org/html/2607.24653",
+   "loc": "Fig. 2; config.json rms_norm_eps"
+  },
+  "pos": {
+   "url": "https://arxiv.org/html/2607.24653",
+   "loc": "Sec. 2.1.2, Sec. 3.4"
+  },
+  "act": {
+   "url": "https://huggingface.co/moonshotai/Kimi-K3/raw/main/config.json",
+   "loc": "text_config.hidden_act"
+  },
+  "tied_embeddings": {
+   "url": "https://huggingface.co/moonshotai/Kimi-K3/raw/main/config.json",
+   "loc": "text_config.tie_word_embeddings"
+  },
+  "mtp_modules": {
+   "url": "https://arxiv.org/html/2607.24653",
+   "loc": "Table 1 (Number of MTP Layers)"
+  },
+  "layer_pattern": {
+   "url": "https://arxiv.org/html/2607.24653",
+   "loc": "Fig. 2, Sec. 2.1, Table 1"
+  },
+  "attention": {
+   "url": "https://huggingface.co/moonshotai/Kimi-K3/raw/main/config.json",
+   "loc": "q_lora_rank, kv_lora_rank, qk_nope_head_dim, qk_rope_head_dim, v_head_dim, mla_use_nope, mla_use_output_gate; Sec. 2.1.2"
+  },
+  "secondary_mixer": {
+   "url": "https://huggingface.co/moonshotai/Kimi-K3/raw/main/config.json",
+   "loc": "linear_attn_config (kda_layers, head_dim, short_conv_kernel_size, gate_lower_bound); Sec. 2.1.1"
+  },
+  "ffn": {
+   "url": "https://huggingface.co/moonshotai/Kimi-K3/raw/main/config.json",
+   "loc": "num_experts, num_experts_per_token, num_shared_experts, moe_intermediate_size, routed_expert_hidden_size, moe_router_activation_func; Sec. 2.3"
+  },
+  "residual": {
+   "url": "https://arxiv.org/html/2607.24653",
+   "loc": "Sec. 2.2"
+  },
+  "other": {
+   "url": "https://arxiv.org/html/2607.24653",
+   "loc": "Sec. 2.4, Sec. 2.5, Table 1"
+  }
+ },
+ "novelty": [
+  {
+   "mechanism": "SiTU-GLU activation",
+   "status": "introduced-here",
+   "earliest_known": "Kimi K3 technical report (2026); no earlier proposal of this exact bounded GLU found, it builds on SwiGLU (2020) and tanh soft-capping",
+   "evidence": {
+    "text": "The paper proposes a SwiGLU variant whose gate and up branches are both tanh-softcapped, which bounds the product and avoids activation explosion in the routed experts.",
+    "quote": "To satisfy these requirements, we propose Sigmoid Tanh Unit GLU (SiTU-GLU).",
+    "url": "https://arxiv.org/html/2607.24653",
+    "loc": "Sec. 2.3.2",
+    "ok": true
+   }
+  },
+  {
+   "mechanism": "Quantile Balancing (QB) for MoE routing",
+   "status": "introduced-here",
+   "earliest_known": "Kimi K3 technical report (2026); the balanced-assignment view is credited to a February 2026 blog post by Jianlin Su",
+   "evidence": {
+    "text": "Instead of a fixed-step bias update, each expert bias is set from a quantile of the router-score margins so the expert receives its target load, estimated from an all-reduced histogram.",
+    "quote": "we introduce Quantile Balancing (QB), which sets each expert bias from the router-score quantile",
+    "url": "https://arxiv.org/html/2607.24653",
+    "loc": "Sec. 2.3.3",
+    "ok": true
+   }
+  },
+  {
+   "mechanism": "Normalized LatentMoE (Stable LatentMoE)",
+   "status": "introduced-here",
+   "earliest_known": "LatentMoE: Toward Optimal Accuracy per FLOP and Parameter in Mixture of Experts (2026), https://arxiv.org/abs/2601.18089; Kimi K3 adds the pre-up-projection RMSNorm",
+   "evidence": {
+    "text": "Kimi K3 keeps the LatentMoE layout but inserts an RMSNorm between expert aggregation and the up-projection to stop the routed branch from blowing up at 2.8T scale.",
+    "quote": "Stable LatentMoE addresses these two failure modes with three components: an RMSNorm before the up-projection and Sigmoid Tanh Unit GLU (SiTU-GLU)",
+    "url": "https://arxiv.org/html/2607.24653",
+    "loc": "Sec. 2.3",
+    "ok": true
+   }
+  },
+  {
+   "mechanism": "Block Attention Residuals",
+   "status": "adopted",
+   "earliest_known": "Attention Residuals (Kimi Team, 2026), https://arxiv.org/abs/2603.15031",
+   "evidence": {
+    "text": "AttnRes, including the block variant, comes from an earlier Kimi paper; K3 is the first model at this scale to use it, with 8 blocks of 12 layers.",
+    "quote": "for Kimi K3, we partition its layers into 8 blocks with 12-layer size, giving a partial final block and 9 total blocks when counting the embedding layer.",
+    "url": "https://arxiv.org/html/2607.24653",
+    "loc": "Sec. 2.2",
+    "ok": true
+   }
+  },
+  {
+   "mechanism": "3:1 KDA to gated MLA hybrid with NoPE global attention",
+   "status": "adopted",
+   "earliest_known": "Kimi Linear: An Expressive, Efficient Attention Architecture (2025), https://arxiv.org/abs/2510.26692",
+   "evidence": {
+    "text": "The uniform 3:1 KDA-to-global-attention ratio and NoPE on the MLA layers were introduced in Kimi Linear; K3 scales the recipe to 2.8T parameters and 1M context.",
+    "quote": "Consequently, no explicit positional encoding is applied to their queries or keys.",
+    "url": "https://arxiv.org/html/2607.24653",
+    "loc": "Sec. 2.1.2",
+    "ok": true
+   }
+  },
+  {
+   "mechanism": "Lower-bounded KDA decay",
+   "status": "introduced-here",
+   "earliest_known": "Kimi Delta Attention (Kimi Linear, 2025) uses an unbounded negative-Softplus decay; related lower-bounded recurrence gates appear in HGRN2 (2024) and RWKV-7 (2025)",
+   "evidence": {
+    "text": "K3 replaces the unbounded Softplus decay mapping with a scaled sigmoid floored at -5, which keeps the chunkwise rescaling inside BF16 range and removes the position-pair diagonal path.",
+    "quote": "Kimi K3 instead uses a scaled sigmoid to bound the log-decay from below",
+    "url": "https://arxiv.org/html/2607.24653",
+    "loc": "Sec. 2.1.1",
+    "ok": true
+   }
+  }
+ ],
+ "adopted_by": [
+  {
+   "model": "Kimi K3.1 Pro",
+   "mechanism": "KDA hybrid backbone and SiTU-GLU retained, with Gated MLA swapped for Gated DSA",
+   "url": "https://huggingface.co/moonshotai/Kimi-K3.1-Pro",
+   "quote": "Compared with Kimi K3, we replace the full-attention Gated MLA layers with Gated DeepSeek Sparse Attention (Gated DSA) layers for more efficient long-context modeling.",
+   "ok": true
+  },
+  {
+   "model": "ID Balancing (MoE load-balancing method)",
+   "mechanism": "Quantile Balancing used as the reference proportional controller",
+   "url": "https://arxiv.org/html/2609.39137",
+   "quote": "Kimi K3’s Quantile Balancing acts as a generalized proportional controller, setting the bias from a target computed on the current batch",
+   "ok": true
+  }
+ ],
+ "summary": "A 2.8T-parameter hybrid MoE with 3:1 KDA-to-gated-MLA attention, block attention residuals, and a stabilized 896-expert latent MoE activating 16 experts per token.",
+ "explanation": [
+  {
+   "text": "The backbone alternates three Kimi Delta Attention layers with one full Gated MLA layer, and an extra MLA layer closes the network so the last layer always sees the whole context.",
+   "quote": "Each block contains three Kimi Delta Attention (KDA) layers followed by one Gated MLA layer, with each attention layer paired with a Stable LatentMoE feed-forward network.",
+   "url": "https://arxiv.org/html/2607.24653",
+   "loc": "Fig. 2",
+   "ok": true
+  },
+  {
+   "text": "Depth information flows through attention residuals: the 93 layers are split into 8 blocks of 12 layers, the last one partial, and each layer attends over block-level sums rather than a single running state.",
+   "quote": "for Kimi K3, we partition its layers into 8 blocks with 12-layer size",
+   "url": "https://arxiv.org/html/2607.24653",
+   "loc": "Sec. 2.2",
+   "ok": true
+  },
+  {
+   "text": "Each mixing layer after the first feeds a latent MoE that routes to 16 of 896 experts through a 3584-wide bottleneck, with two full-width shared experts per layer.",
+   "quote": "This enables Kimi K3 to scale channel mixing to 896 routed experts with 16 active experts per token, corresponding to a sparsity of 56.",
+   "url": "https://arxiv.org/html/2607.24653",
+   "loc": "Sec. 2.3",
+   "ok": true
+  },
+  {
+   "text": "No positional encoding is used anywhere; position information is carried by the KDA decay, which is what lets the model extrapolate to 1M tokens without retuning RoPE.",
+   "quote": "Kimi K3 uses no explicit positional embedding (NoPE), and instead encodes positional information implicitly through the recurrent gating and decay mechanism of KDA.",
+   "url": "https://arxiv.org/html/2607.24653",
+   "loc": "Sec. 3.4",
+   "ok": true
+  }
+ ],
+ "strengths": [
+  {
+   "text": "Reported ~2.5x better scaling efficiency than Kimi K2 from the combined architecture, data and training changes.",
+   "quote": "yielding an approximate 2.5× improvement in overall scaling efficiency over Kimi K2",
+   "url": "https://huggingface.co/moonshotai/Kimi-K3",
+   "loc": "Key Features",
+   "ok": true
+  },
+  {
+   "text": "Very high expert sparsity (16 of 896) with stabilization tricks that keep the routed branch trainable at 2.8T parameters.",
+   "quote": "Stable LatentMoE expands the routed expert space to 896 experts, with 16 activated per token, while normalization, SiTU-GLU, and Quantile Balancing stabilize optimization at extreme sparsity.",
+   "url": "https://arxiv.org/html/2607.24653",
+   "loc": "Sec. 1",
+   "ok": true
+  },
+  {
+   "text": "Block attention residuals reduce the memory and communication cost of depth-wise attention and bound the inference-time state.",
+   "quote": "while this block structure also bounds the inference-time state",
+   "url": "https://arxiv.org/html/2607.24653",
+   "loc": "Sec. 2.2",
+   "ok": true
+  },
+  {
+   "text": "1M-token context, reached without any positional-encoding change, so extending the window needs no RoPE rescaling or YaRN.",
+   "quote": "Kimi K3 supports a context window of up to 1 million tokens.",
+   "url": "https://arxiv.org/html/2607.24653",
+   "loc": "Sec. 3.4",
+   "ok": true
+  }
+ ],
+ "weaknesses": [
+  {
+   "text": "The report states that research-level reasoning still lags the best proprietary models, with lower HLE-Full and CritPt scores.",
+   "origin": "paper-limitations",
+   "quote": "However, a gap remains on research-level tasks: on HLE-Full it trails Claude Fable 5 and GPT-5.6 Sol both with and without tools, at 56.0% and 43.5% respectively",
+   "url": "https://arxiv.org/html/2607.24653",
+   "loc": "Sec. 6.1.4",
+   "ok": true
+  },
+  {
+   "text": "The 24 full-attention Gated MLA layers are expensive at 1M context; the successor model replaced them with sparse attention explicitly for long-context efficiency.",
+   "origin": "later-work",
+   "quote": "Compared with Kimi K3, we replace the full-attention Gated MLA layers with Gated DeepSeek Sparse Attention (Gated DSA) layers for more efficient long-context modeling.",
+   "url": "https://huggingface.co/moonshotai/Kimi-K3.1-Pro",
+   "loc": "Model Summary, footnote",
+   "ok": true
+  },
+  {
+   "text": "Quantile Balancing reads the global quantile from an all-reduced histogram, so the bias is only approximate at the histogram's bin resolution.",
+   "origin": "later-work",
+   "quote": "However, the estimate remains approximate, as its resolution is limited by the histogram bin width.",
+   "url": "https://arxiv.org/html/2609.28053",
+   "loc": "Sec. 2",
+   "ok": true
+  }
+ ],
+ "links": {
+  "paper": "https://arxiv.org/abs/2607.24653",
+  "config": "https://huggingface.co/moonshotai/Kimi-K3/raw/main/config.json",
+  "code": "https://github.com/MoonshotAI/Kimi-K3"
+ },
+ "unreachable": [],
+ "confidence_notes": "All architecture numbers come from the Hugging Face config.json and agree with Table 1 of the report (2.78T total, 104.2B active, 93 layers, 160K vocabulary). The config lists num_nextn_predict_layers 0 while Table 1 and Sec. 4.1.4 describe one MTP layer, so mtp_modules is taken from Table 1 and may not be part of the released checkpoint. head_dim 192 is the sum of qk_nope_head_dim 128 and the nominal qk_rope_head_dim 64; because mla_use_nope is true, no rotary part is applied. The report has no dedicated Limitations section, so the first weakness is the paper's own statement of a remaining gap in Sec. 6.1.4 rather than a listed limitation. The 3:1 ratio is approximate in the config: 69 KDA layers and 24 Gated MLA layers over 93 layers, with the extra MLA layer appended at the end."
+}

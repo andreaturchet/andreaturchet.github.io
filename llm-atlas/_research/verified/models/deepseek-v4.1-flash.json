@@ -1,0 +1,291 @@
+{
+ "id": "deepseek-v4.1-flash",
+ "name": "DeepSeek-V4.1-Flash",
+ "org": "DeepSeek-AI",
+ "date": "2026-09-10",
+ "family": "encdec",
+ "params": {
+  "total": "763B total (552B backbone + 196B Engram)",
+  "active": "16B decode / 8B prefill"
+ },
+ "arch": {
+  "d": 5120,
+  "vocab": 129280,
+  "ctx": 1048576,
+  "n_layers": 40,
+  "norm": "rmsnorm, pre-norm",
+  "pos": "decoupled-rope: RoPE on 64 of 512 head dims, theta 10000, YaRN factor 16 from 64K to 1M; the CSA2 compression path uses theta 160000",
+  "act": "swiglu (silu) with clamping at 10",
+  "tied_embeddings": false,
+  "mtp_modules": 0,
+  "layer_pattern": "20-layer causal encoder [2 x SWA, then 18 x CSA2 m=2 in 3 groups of 6: 1 Full + 5 Reuse] followed by 20-layer decoder [20 x CSA2 m=1 in 5 groups of 4: group 1 = 1 Full + 3 Reuse, groups 2-5 = 1 Reindex + 3 Reuse]; MoE FFN in all 40 layers; Engram modules at layers 1 and 14; DSpark drafter after layer 40",
+  "attention": {
+   "type": "other (CSA2: compressed sparse attention with cross-layer KV and index reuse, plus sliding-window attention in every layer)",
+   "heads": 64,
+   "kv_heads": 1,
+   "head_dim": 512,
+   "window": 128,
+   "notes": "MLA-style latent KV (query LoRA rank 1280, output LoRA rank 1024, 8 output groups, each output 1024 dims); config sets num_key_value_heads to 1 because KV is a shared latent rather than one MQA head. CSA2 compresses every 2 tokens into one main-KV entry in the encoder (m=2) and uses uncompressed main KV in the decoder (m=1). A lightweight indexer (32 heads x 128 dims) scores entries and selects top-512 per query; the first decoder Full layer builds a candidate pool of at most 2048 blocks x 8 positions = 16384 positions that later Reindex layers search. Main KV is stored in FP4 (E2M1 with one E4M3 scale per 16 channels); SWA KV stays in FP8."
+  },
+  "ffn": {
+   "type": "moe",
+   "experts": 384,
+   "active_experts": 6,
+   "shared_experts": 1,
+   "expert_hidden": 2304,
+   "router": "sqrtsoftplus scoring with auxiliary-loss-free bias correction (noaux_tc), routed scaling factor 1.5; separate correction biases for image and text tokens",
+   "notes": "DeepSeekMoE shared plus fine-grained routed experts, MoE in all 40 transformer blocks; SwiGLU with clamp 10"
+  },
+  "residual": "mHC (Single-Pass mHC): 4 residual streams per block, token-wise mixing coefficients, 20 Sinkhorn-Knopp iterations, fused into a single Mega-mHC kernel at inference",
+  "other": "Causal encoder-decoder (CED): decoder global KV and compression weights are projected from the layer-20 encoder hidden state with layer-specific matrices, so prefill runs only half the layers. Engram conditional memory adds 196B parameters in two modules (N-gram orders 2-4, 8 hash heads, tables of about 16M entries each). DSpark speculative decoding replaces MTP: a 3-block drafter proposes 5 positions with a Markov head and confidence-scheduled verification. DeepSeek-ViT vision encoder (32 layers, width 1024, patch 14, 2D-RoPE, 3x3 pixel unshuffle) plus a 2-layer MLP projector. Global KV footprint is 890 bytes per token."
+ },
+ "arch_sources": {
+  "d": {
+   "url": "https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash/raw/main/config.json",
+   "loc": "text_config.hidden_size"
+  },
+  "vocab": {
+   "url": "https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash/raw/main/config.json",
+   "loc": "text_config.vocab_size"
+  },
+  "ctx": {
+   "url": "https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash/raw/main/config.json",
+   "loc": "text_config.max_position_embeddings"
+  },
+  "n_layers": {
+   "url": "https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash/raw/main/config.json",
+   "loc": "text_config.num_hidden_layers"
+  },
+  "norm": {
+   "url": "https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash/blob/main/DeepSeek_V41_Tech_Report.pdf",
+   "loc": "Sec. 2.4.1 (input pre-norm) and Sec. 4.2.2 (RMSNorm modules)"
+  },
+  "pos": {
+   "url": "https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash/raw/main/config.json",
+   "loc": "text_config.rope_scaling, rope_theta, qk_rope_head_dim, compress_rope_theta"
+  },
+  "act": {
+   "url": "https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash/blob/main/DeepSeek_V41_Tech_Report.pdf",
+   "loc": "Sec. 4.2.1"
+  },
+  "tied_embeddings": {
+   "url": "https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash/raw/main/config.json",
+   "loc": "text_config.tie_word_embeddings"
+  },
+  "mtp_modules": {
+   "url": "https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash/blob/main/DeepSeek_V41_Tech_Report.pdf",
+   "loc": "Sec. 2.1"
+  },
+  "layer_pattern": {
+   "url": "https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash/blob/main/DeepSeek_V41_Tech_Report.pdf",
+   "loc": "Sec. 4.2.1 and Figure 3"
+  },
+  "attention": {
+   "url": "https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash/blob/main/DeepSeek_V41_Tech_Report.pdf",
+   "loc": "Sec. 2.3, Sec. 2.3.2, Sec. 4.2.1; config.json for rope/head dims"
+  },
+  "ffn": {
+   "url": "https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash/blob/main/DeepSeek_V41_Tech_Report.pdf",
+   "loc": "Sec. 4.2.1"
+  },
+  "residual": {
+   "url": "https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash/blob/main/DeepSeek_V41_Tech_Report.pdf",
+   "loc": "Sec. 2.4.1; config.json hc_mult and hc_sinkhorn_iters"
+  },
+  "params": {
+   "url": "https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash/blob/main/DeepSeek_V41_Tech_Report.pdf",
+   "loc": "Sec. 2.1"
+  }
+ },
+ "novelty": [
+  {
+   "mechanism": "Causal Encoder-Decoder (CED)",
+   "status": "introduced-here",
+   "earliest_known": "You Only Cache Once: Decoder-Decoder Architectures for Language Models (YOCO), 2024, https://arxiv.org/abs/2405.05254",
+   "evidence": {
+    "text": "The paper presents CED as a new architecture that builds on YOCO's idea of sharing the lower half's KV cache with the upper half, adding layer-dependent KV projections from the final encoder state and layer-wise SWA.",
+    "quote": "the Causal Encoder-Decoder (CED) architecture, inspired by YoCo (Sun et al., 2024).",
+    "url": "https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash/blob/main/DeepSeek_V41_Tech_Report.pdf",
+    "loc": "Sec. 2.2",
+    "ok": true
+   }
+  },
+  {
+   "mechanism": "CSA2 cross-layer KV, indexer-K and top-k index reuse (Full / Reindex / Reuse)",
+   "status": "introduced-here",
+   "earliest_known": "cross-layer KV sharing: Reducing Transformer Key-Value Cache Size with Cross-Layer Attention, 2024, https://arxiv.org/abs/2405.12981 ; cross-layer top-k index reuse: IndexCache, 2026, https://arxiv.org/abs/2603.12201",
+   "evidence": {
+    "text": "CSA2 is claimed to be the first scheme covering KV sharing and index reuse together, whereas prior work covered only one dimension.",
+    "quote": "CSA2 exploits the three dimensions jointly: it shares main KV and indexer K across layers and allows layers to reuse Top-K indices, with cache sharing and index reuse decoupled.",
+    "url": "https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash/blob/main/DeepSeek_V41_Tech_Report.pdf",
+    "loc": "Sec. 2.3",
+    "ok": true
+   }
+  },
+  {
+   "mechanism": "Single-Pass mHC (shifted input-mixing coefficients, Mega-mHC kernel)",
+   "status": "introduced-here",
+   "earliest_known": "mHC: Manifold-Constrained Hyper-Connections, 2025/2026, https://arxiv.org/abs/2512.24880 (multi-stream residual variants build on Hyper-Connections, 2024)",
+   "evidence": {
+    "text": "mHC with multiple residual streams was introduced in DeepSeek-V4; this paper shifts the mixing coefficients by one block so the whole update fuses into one kernel.",
+    "quote": "we keep the existing multi-kernel implementation, since the shift only changes which mixing coefficients each block applies",
+    "url": "https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash/blob/main/DeepSeek_V41_Tech_Report.pdf",
+    "loc": "Sec. 2.4.1",
+    "ok": true
+   }
+  },
+  {
+   "mechanism": "Hierarchical Sparse Indexer (shared candidate pool in the decoder)",
+   "status": "introduced-here",
+   "earliest_known": "HISA: Efficient Hierarchical Indexing for Fine-Grained Sparse Attention, 2026, https://arxiv.org/abs/2603.28458",
+   "evidence": {
+    "text": "Block-level pruning of indexer candidates existed before (HISA); this paper adds a decoder-only hierarchy in which the first Full-Mode layer's block selection bounds the search of later Reindex layers.",
+    "quote": "We therefore introduce the Hierarchical Sparse Indexer, which is used only in the decoder of CED to reduce this repeated scoring during decode.",
+    "url": "https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash/blob/main/DeepSeek_V41_Tech_Report.pdf",
+    "loc": "Sec. 2.3.2",
+    "ok": true
+   }
+  },
+  {
+   "mechanism": "SWA Bounded Replay",
+   "status": "introduced-here",
+   "earliest_known": "none found for the replay scheme itself; it relies on PowerAttention (2025) showing SWA's effective receptive field is much smaller than its window, https://arxiv.org/abs/2503.03588",
+   "evidence": {
+    "text": "Instead of persisting SWA KV or replaying L/2 x n_win tokens, the model replays only the last n_win tokens and accepts small approximation error.",
+    "quote": "SWA Bounded Replay, which approximately reconstructs the required SWA KV states by replaying only the most recent",
+    "url": "https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash/blob/main/DeepSeek_V41_Tech_Report.pdf",
+    "loc": "Sec. 1 and Sec. 2.2",
+    "ok": true
+   }
+  },
+  {
+   "mechanism": "Engram conditional memory",
+   "status": "adopted",
+   "earliest_known": "Conditional Memory via Scalable Lookup: A New Axis of Sparsity for Large Language Models, 2026, https://arxiv.org/abs/2601.07372",
+   "evidence": {
+    "text": "Engram is imported from earlier DeepSeek work with two changes: the short causal convolution is dropped and embeddings use a Sinkhorn-balanced update.",
+    "quote": "We augment DeepSeek-V4.1-Flash with Engram (Cheng et al., 2026c), the conditional memory module introduced in our previous work to decouple memorization from computation.",
+    "url": "https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash/blob/main/DeepSeek_V41_Tech_Report.pdf",
+    "loc": "Sec. 2.4.2",
+    "ok": true
+   }
+  },
+  {
+   "mechanism": "DSpark speculative decoding",
+   "status": "adopted",
+   "earliest_known": "DSpark: Confidence-Scheduled Speculative Decoding with Semi-Autoregressive Generation, 2026, https://arxiv.org/abs/2607.05147",
+   "evidence": {
+    "text": "DSpark is a previously published DeepSeek drafter, trained in a separate stage after backbone pretraining instead of joint MTP training.",
+    "quote": "We also introduce the DSpark (Cheng et al., 2026a) speculative decoding architecture",
+    "url": "https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash/blob/main/DeepSeek_V41_Tech_Report.pdf",
+    "loc": "Sec. 1",
+    "ok": true
+   }
+  }
+ ],
+ "adopted_by": [],
+ "summary": "A 40-layer multimodal MoE split into causal encoder and decoder, cutting prefill compute and KV-cache size with shared global KV, FP4 caching and sparse attention.",
+ "explanation": [
+  {
+   "text": "The backbone is two 20-layer halves rather than a plain decoder stack.",
+   "quote": "Its language backbone comprises 40 causal Transformer layers, organized into a 20-layer causal encoder followed by a 20-layer decoder.",
+   "url": "https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash/blob/main/DeepSeek_V41_Tech_Report.pdf",
+   "loc": "Sec. 2.1",
+   "ok": true
+  },
+  {
+   "text": "The first decoder block projects the shared global keys and values from the final encoder states. The remaining decoder blocks read those same global keys and values.",
+   "quote": "the KV entries are not derived from their respective hidden states",
+   "url": "https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash/blob/main/DeepSeek_V41_Tech_Report.pdf",
+   "loc": "Sec. 2.2",
+   "ok": true
+  },
+  {
+   "text": "The first decoder block selects the initial top-k positions. Decoder blocks 5, 9, 13 and 17 select new positions from a shared candidate pool. The intervening blocks reuse the most recent selection.",
+   "quote": "The modes differ in how they obtain main KV, indexer K, and Top-K indices.",
+   "url": "https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash/blob/main/DeepSeek_V41_Tech_Report.pdf",
+   "loc": "Sec. 2.3.1",
+   "ok": true
+  },
+  {
+   "text": "Every layer also keeps a local sliding window of 128 tokens, whose KV is reconstructed approximately at prefill time rather than persisted.",
+   "quote": "we introduce Decoder SWA Bounded Replay, which only prefills the last",
+   "url": "https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash/blob/main/DeepSeek_V41_Tech_Report.pdf",
+   "loc": "Sec. 2.2",
+   "ok": true
+  },
+  {
+   "text": "All 40 blocks use a DeepSeekMoE feed-forward with one shared and 384 routed experts, 6 of them active per token.",
+   "quote": "Each MoE layer consists of 1 shared expert and 384 routed experts",
+   "url": "https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash/blob/main/DeepSeek_V41_Tech_Report.pdf",
+   "loc": "Sec. 4.2.1",
+   "ok": true
+  }
+ ],
+ "strengths": [
+  {
+   "text": "Prefill is cheaper than decode because only the encoder half runs for the prompt.",
+   "quote": "the model to activate only 8B parameters per token during prefill, compared with 16B during decode",
+   "url": "https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash/blob/main/DeepSeek_V41_Tech_Report.pdf",
+   "loc": "Sec. 6",
+   "ok": true
+  },
+  {
+   "text": "In-HBM global KV shrinks to 890 bytes per token, about a quarter of DeepSeek-V4-Flash.",
+   "quote": "These designs reduce its global KV cache footprint (always in HBM) to 890 bytes per token",
+   "url": "https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash/blob/main/DeepSeek_V41_Tech_Report.pdf",
+   "loc": "Abstract",
+   "ok": true
+  },
+  {
+   "text": "Decode cost stays nearly flat as context grows from 4K to 1M tokens.",
+   "quote": "DeepSeek-V4.1-Flash maintains nearly constant Decode FLOPs as context length increases",
+   "url": "https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash/blob/main/DeepSeek_V41_Tech_Report.pdf",
+   "loc": "Figure 2 caption",
+   "ok": true
+  },
+  {
+   "text": "The compression does not cost quality relative to the previous Flash model.",
+   "quote": "Despite its much smaller KV cache footprint, the model delivers substantially better performance than the baseline.",
+   "url": "https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash/blob/main/DeepSeek_V41_Tech_Report.pdf",
+   "loc": "Abstract",
+   "ok": true
+  }
+ ],
+ "weaknesses": [
+  {
+   "text": "Sparse-selection mistakes and approximate SWA reconstruction may degrade quality in boundary cases the authors did not test.",
+   "origin": "paper-limitations",
+   "quote": "Potential selection errors in CSA2 and approximate state reconstruction in SWA Bounded Replay may still cause capability degradation in untested boundary cases.",
+   "url": "https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash/blob/main/DeepSeek_V41_Tech_Report.pdf",
+   "loc": "Sec. 6",
+   "ok": true
+  },
+  {
+   "text": "The architecture's robustness boundaries are not yet characterized.",
+   "origin": "paper-limitations",
+   "quote": "the newly introduced architectural changes also create robustness boundaries that have yet to be fully characterized",
+   "url": "https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash/blob/main/DeepSeek_V41_Tech_Report.pdf",
+   "loc": "Sec. 6",
+   "ok": true
+  },
+  {
+   "text": "The authors caution that benchmark parity does not mean the model matches the frontier capabilities of leading closed-source systems.",
+   "origin": "paper-limitations",
+   "quote": "this parity does not imply that the model matches the frontier capabilities of leading closed-source systems",
+   "url": "https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash/blob/main/DeepSeek_V41_Tech_Report.pdf",
+   "loc": "Sec. 6",
+   "ok": true
+  }
+ ],
+ "links": {
+  "paper": "https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash/blob/main/DeepSeek_V41_Tech_Report.pdf",
+  "config": "https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash/raw/main/config.json",
+  "code": "https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash/blob/main/inference/model.py"
+ },
+ "unreachable": [
+  "https://huggingface.co/deepseek-ai/DeepSeek-V4/blob/main/DeepSeek_V4_Tech_Report.pdf",
+  "https://github.com/deepseek-ai/DeepSeek-V4.1-Flash"
+ ],
+ "confidence_notes": "Release date is the Hugging Face repo creation timestamp (2026-09-10), which matches the arXiv posting arXiv:2609.19969. Parameter count: the paper reports 552B backbone plus 196B Engram, while the model page lists 763B total. kv_heads=1 is the MLA latent setting from config, not one MQA head. mtp_modules=0 because the paper says MTP is omitted, although config.json still carries num_nextn_predict_layers=3, which appears to describe the 3-block DSpark drafter rather than MTP heads. Router scoring (sqrtsoftplus, noaux_tc, scaling 1.5) comes only from config.json; the paper describes it as auxiliary-loss-free balancing with modality-specific biases. No later model adopting these mechanisms was found, so adopted_by is empty. The paper cites PowerAttention for the SWA receptive-field observation but I did not test that arXiv id separately."
+}

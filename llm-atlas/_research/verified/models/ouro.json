@@ -1,0 +1,275 @@
+{
+ "id": "ouro",
+ "name": "Ouro-2.6B-Thinking",
+ "org": "ByteDance Seed",
+ "date": "2025-10-29",
+ "family": "looped",
+ "params": {
+  "total": "2.6B",
+  "active": null
+ },
+ "arch": {
+  "d": 2048,
+  "vocab": 49152,
+  "ctx": 65536,
+  "n_layers": 48,
+  "norm": "rmsnorm, sandwich (RMSNorm before and after both the attention and the FFN sub-layers)",
+  "pos": "rope",
+  "act": "swiglu",
+  "tied_embeddings": false,
+  "mtp_modules": 0,
+  "layer_pattern": "48 x [MHA + SwiGLU FFN]; the same 48-layer stack is applied 4 times (total_ut_steps=4), with an exit gate and LM head after every pass",
+  "attention": {
+   "type": "mha",
+   "heads": 16,
+   "kv_heads": 16,
+   "head_dim": 128,
+   "window": 0,
+   "notes": "All 48 layers use full causal attention (layer_types is all full_attention); RoPE theta 1,000,000 in the released config, raised to 1M only in the long-context stages; no QK-norm, no attention sinks."
+  },
+  "ffn": {
+   "type": "dense",
+   "hidden": 5632,
+   "experts": 0,
+   "active_experts": 0,
+   "shared_experts": 0,
+   "expert_hidden": 0,
+   "notes": "SwiGLU gated MLP (gate/up/down projections); no mixture-of-experts."
+  },
+  "residual": "standard",
+  "other": "Whole-stack looping: every one of the 48 blocks is reused for each of the 4 recurrent passes, giving 192 block applications at inference. The exit gate is a single Linear(2048, 1) on the final hidden state after each pass and is trained with an entropy-regularized exit distribution; inference uses a Q-exit threshold on the cumulative exit probability. The 2.6B model was obtained by upcycling the 24-layer 1.4B model through layer duplication."
+ },
+ "arch_sources": {
+  "d": {
+   "url": "https://huggingface.co/ByteDance/Ouro-2.6B-Thinking/raw/main/config.json",
+   "loc": "config.json (hidden_size)"
+  },
+  "vocab": {
+   "url": "https://huggingface.co/ByteDance/Ouro-2.6B-Thinking/raw/main/config.json",
+   "loc": "config.json (vocab_size)"
+  },
+  "ctx": {
+   "url": "https://huggingface.co/ByteDance/Ouro-2.6B-Thinking/raw/main/config.json",
+   "loc": "config.json (max_position_embeddings)"
+  },
+  "n_layers": {
+   "url": "https://arxiv.org/html/2510.25741v5",
+   "loc": "Table 2"
+  },
+  "norm": {
+   "url": "https://arxiv.org/html/2510.25741v5",
+   "loc": "Sec. 4.1"
+  },
+  "pos": {
+   "url": "https://arxiv.org/html/2510.25741v5",
+   "loc": "Table 2; Sec. 4.1"
+  },
+  "act": {
+   "url": "https://arxiv.org/html/2510.25741v5",
+   "loc": "Table 2; Sec. 4.1"
+  },
+  "tied_embeddings": {
+   "url": "https://huggingface.co/ByteDance/Ouro-2.6B-Thinking/raw/main/config.json",
+   "loc": "config.json (tie_word_embeddings=false)"
+  },
+  "layer_pattern": {
+   "url": "https://arxiv.org/html/2510.25741v5",
+   "loc": "Sec. 3.1; Table 2"
+  },
+  "attention": {
+   "url": "https://huggingface.co/ByteDance/Ouro-2.6B-Thinking/raw/main/config.json",
+   "loc": "config.json (num_attention_heads, num_key_value_heads, head_dim, layer_types, rope_theta)"
+  },
+  "ffn": {
+   "url": "https://huggingface.co/ByteDance/Ouro-2.6B-Thinking/raw/main/config.json",
+   "loc": "config.json (intermediate_size, hidden_act)"
+  },
+  "residual": {
+   "url": "https://huggingface.co/ByteDance/Ouro-2.6B-Thinking/raw/main/modeling_ouro.py",
+   "loc": "OuroDecoderLayer.forward"
+  },
+  "other": {
+   "url": "https://arxiv.org/html/2510.25741v5",
+   "loc": "Sec. 3.1; Sec. 3.2; Sec. 4.3"
+  },
+  "params": {
+   "url": "https://arxiv.org/html/2510.25741v5",
+   "loc": "Table 2"
+  }
+ },
+ "novelty": [
+  {
+   "mechanism": "Weight-tied whole-stack recurrence (recurrent depth)",
+   "status": "adopted",
+   "earliest_known": "Universal Transformers (Dehghani et al., 2018), https://arxiv.org/abs/1807.03819",
+   "evidence": {
+    "text": "The paper describes its looped stack as a scaled-up instance of an existing line of work, tracing it back to the Universal Transformer, so the recurrence itself is not new here.",
+    "quote": "An extensive range of prior studies have explored LoopLM at modest scales",
+    "url": "https://arxiv.org/html/2510.25741v5",
+    "loc": "Sec. 1",
+    "ok": true
+   }
+  },
+  {
+   "mechanism": "Learned per-token early-exit (halting) gate read out with a Q-exit threshold",
+   "status": "adopted",
+   "earliest_known": "Dynamic per-position halting: Universal Transformers (Dehghani et al., 2018), https://arxiv.org/abs/1807.03819; Q-exit threshold: PALBERT (Balagansky & Gavrilov, 2022), cited by the paper without an arXiv link",
+   "evidence": {
+    "text": "The deterministic threshold rule that turns the learned halting probabilities into an exit step is credited by the authors to earlier work on PALBERT.",
+    "quote": "This deterministic, quantile-based policy follows the Q-exit criterion introduced in PALBERT",
+    "url": "https://arxiv.org/html/2510.25741v5",
+    "loc": "Sec. 3.2",
+    "ok": true
+   }
+  },
+  {
+   "mechanism": "Entropy-regularized depth allocation under a uniform prior over loop steps",
+   "status": "introduced-here",
+   "earliest_known": "No earlier identical proposal found; closest prior is PonderNet (Banino et al., 2021), https://arxiv.org/abs/2107.05407, which optimizes a similar halting ELBO but with a geometric prior",
+   "evidence": {
+    "text": "The authors present the entropy-regularized, uniform-prior exit objective as their own fix for exits collapsing to shallow or maximal depth, and note that prior work used geometric or Poisson-lognormal priors instead.",
+    "quote": "We avoid this with entropy-reguarization under a uniform prior over exit steps for unbiased depth exploration",
+    "url": "https://arxiv.org/html/2510.25741v5",
+    "loc": "Sec. 1 (contribution list); see also Sec. 3.3",
+    "ok": true
+   }
+  },
+  {
+   "mechanism": "Second-stage gate training supervised by measured per-step loss improvement",
+   "status": "introduced-here",
+   "earliest_known": "No earlier source found",
+   "evidence": {
+    "text": "After pre-training, the language model is frozen and only the exit gate is fine-tuned against labels built from the actual drop in per-token loss at each extra pass.",
+    "quote": "we freeze the LM parameters and train only the exit gate to make termination decisions based on realized performance gains",
+    "url": "https://arxiv.org/html/2510.25741v5",
+    "loc": "Sec. 3.4",
+    "ok": true
+   }
+  },
+  {
+   "mechanism": "Loop depth as a pre-training scaling axis at multi-trillion-token scale",
+   "status": "made-mainstream-here",
+   "earliest_known": "Earlier looped models existed at modest scale (Universal Transformers 2018; Huginn 2025, https://arxiv.org/abs/2502.05171); this is the first looped LM trained for 7.7T tokens that the paper or its successors identify",
+   "evidence": {
+    "text": "The paper argues that previous looped models were small-scale, and positions its own multi-trillion-token pre-training as the first demonstration of the paradigm at foundation-model scale.",
+    "quote": "We scale LoopLM pre-training to 7.7T tokens",
+    "url": "https://arxiv.org/html/2510.25741v5",
+    "loc": "Sec. 1",
+    "ok": true
+   }
+  }
+ ],
+ "adopted_by": [
+  {
+   "model": "LT2-Hybrid / Ouro-Hybrid-1.4B",
+   "mechanism": "Weight-tied looped stack, converted to hybrid linear attention by distillation from Ouro",
+   "url": "https://arxiv.org/html/2605.20670v2",
+   "quote": "our converted Ouro-Hybrid-1.4B retains the quality of its full-attention teacher",
+   "ok": true
+  }
+ ],
+ "summary": "Ouro-2.6B-Thinking is a 2.6B looped language model that reuses one 48-layer stack for four recurrent passes with a learned early-exit gate.",
+ "explanation": [
+  {
+   "text": "The model is a standard decoder-only Transformer whose entire stack of blocks is applied repeatedly instead of once.",
+   "quote": "The core architecture consists of a stack of Transformer blocks applied recurrently.",
+   "url": "https://arxiv.org/html/2510.25741v5",
+   "loc": "Sec. 4.1",
+   "ok": true
+  },
+  {
+   "text": "Each block pairs 16-head multi-head attention with RoPE and a SwiGLU MLP of width 5632.",
+   "quote": "Each block uses Multi-Head Attention (MHA) with Rotary Position Embeddings (RoPE)",
+   "url": "https://arxiv.org/html/2510.25741v5",
+   "loc": "Sec. 4.1",
+   "ok": true
+  },
+  {
+   "text": "After every recurrent pass an exit gate and the LM head are evaluated on the final hidden state, producing a per-step exit probability.",
+   "quote": "we add an exit gate that runs in parallel with the LM head at each step",
+   "url": "https://arxiv.org/html/2510.25741v5",
+   "loc": "Sec. 3.2",
+   "ok": true
+  },
+  {
+   "text": "Pre-training minimizes the exit-weighted loss over all passes plus an entropy term, which under a uniform prior keeps the predicted depth from collapsing.",
+   "quote": "a uniform prior is depth-unbiased",
+   "url": "https://arxiv.org/html/2510.25741v5",
+   "loc": "Sec. 3.3",
+   "ok": true
+  },
+  {
+   "text": "At inference the cumulative exit probability is compared with a threshold, and the model stops at the first pass that crosses it.",
+   "quote": "we terminate at the first step where the cumulative probability crosses",
+   "url": "https://arxiv.org/html/2510.25741v5",
+   "loc": "Sec. 3.2",
+   "ok": true
+  }
+ ],
+ "strengths": [
+  {
+   "text": "Parameter efficiency: with 4 passes, the 2.6B model is reported to match dense models of 8B parameters on most benchmarks.",
+   "quote": "1.4B and 2.6B parameter LoopLMs match 4B and 8B standard transformers on most benchmarks",
+   "url": "https://arxiv.org/html/2510.25741v5",
+   "loc": "Sec. 1",
+   "ok": true
+  },
+  {
+   "text": "The gain is attributed to composing stored facts, not to storing more of them: measured knowledge capacity stays near 2 bits per parameter in both looped and non-looped models.",
+   "quote": "recurrence does not increase raw knowledge storage (approximately 2 bits per parameter for looped and non-looped models)",
+   "url": "https://arxiv.org/html/2510.25741v5",
+   "loc": "Sec. 1; Sec. 6.1",
+   "ok": true
+  },
+  {
+   "text": "Adaptive depth decouples compute from parameter count, letting easy inputs exit after fewer passes and hard ones use more.",
+   "quote": "simple inputs can terminate after fewer recurrent steps, while complex ones allocate more iterations",
+   "url": "https://arxiv.org/html/2510.25741v5",
+   "loc": "Sec. 1",
+   "ok": true
+  },
+  {
+   "text": "Safety scores improve as the number of recurrent steps grows, including at depths beyond the trained value of 4.",
+   "quote": "with safety improving as recurrent steps increase (including extrapolated steps)",
+   "url": "https://arxiv.org/html/2510.25741v5",
+   "loc": "Sec. 1; Sec. 7.1",
+   "ok": true
+  }
+ ],
+ "weaknesses": [
+  {
+   "text": "Quality is tuned to the trained loop count: benchmark scores drop when the model is run at 6 to 8 passes, so extra depth is not free.",
+   "origin": "paper-limitations",
+   "quote": "performance is optimized for the depth seen during training",
+   "url": "https://arxiv.org/html/2510.25741v5",
+   "loc": "Sec. 5.3",
+   "ok": true
+  },
+  {
+   "text": "Inference memory: a naive looped decode keeps a separate KV cache per recurrent pass, so the 4-pass model needs several times the cache of a single-pass model.",
+   "origin": "paper-limitations",
+   "quote": "naively, each recurrent step requires maintaining its own KV cache",
+   "url": "https://arxiv.org/html/2510.25741v5",
+   "loc": "Sec. 5.4.2",
+   "ok": true
+  },
+  {
+   "text": "Later work reports that Ouro's exit prior is applied uniformly across tokens, so the model behaves like a fixed lower-depth loop and the promised per-token compute savings do not materialize without further changes.",
+   "origin": "later-work",
+   "quote": "Ouro’s early-exit prior is enforced on each token equally",
+   "url": "https://arxiv.org/html/2610.09013",
+   "loc": "Abstract",
+   "ok": true
+  }
+ ],
+ "links": {
+  "paper": "https://arxiv.org/abs/2510.25741",
+  "config": "https://huggingface.co/ByteDance/Ouro-2.6B-Thinking/raw/main/config.json",
+  "code": "https://github.com/ByteDance/Ouro"
+ },
+ "unreachable": [
+  "https://arxiv.org/html/2510.25741",
+  "https://arxiv.org/html/2510.25741v6"
+ ],
+ "confidence_notes": "Layer count: the HF model card table says 24 layers and 4 recurrent steps, but config.json has num_hidden_layers=48 with 48 layer_types entries, Table 2 of the paper lists 48 layers for the 2.6B model, and later papers (arXiv:2610.21594) and Raschka's architecture gallery both state 48 distinct blocks applied 4 times (192 block applications); I used 48. Context: config max_position_embeddings is 65536, while the model card gives 32K for SFT and Table 1 shows 64K long-context training then 32K mid-training. The paper has no dedicated Limitations section, so the first two weaknesses are its own reported failure modes (Sec. 5.3 and Sec. 5.4.2) rather than a stated limitations list. Stage II gate training and the uniform-prior objective are labelled introduced-here because I found no earlier identical proposal, but both build directly on PonderNet and PALBERT. Quotes were verified against the v5 HTML of the paper and the later-work pages; the v6 PDF was also read for cross-checking."
+}

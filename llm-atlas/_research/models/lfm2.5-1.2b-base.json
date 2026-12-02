@@ -1,0 +1,81 @@
+{
+ "id": "lfm2.5-1.2b-base",
+ "summary": "Ten short convolutions mix neighbouring tokens. Six attention blocks can retrieve information from across the prefix.",
+ "links": {
+  "paper": "https://huggingface.co/LiquidAI/LFM2.5-1.2B-Base",
+  "config": "https://huggingface.co/LiquidAI/LFM2.5-1.2B-Base/blob/main/config.json",
+  "implementation": "https://github.com/huggingface/transformers/blob/main/src/transformers/models/lfm2/modeling_lfm2.py"
+ },
+ "explanation": [
+  {
+   "text": "Ten short convolutions mix neighbouring tokens. Six attention blocks can retrieve information from across the prefix.",
+   "quote": "10 double-gated LIV convolution blocks + 6 GQA blocks",
+   "url": "https://huggingface.co/LiquidAI/LFM2.5-1.2B-Base",
+   "loc": "Model card"
+  },
+  {
+   "text": "The convolution kernel spans three positions. Attention appears in blocks 3, 6, 9, 11, 13 and 15.",
+   "quote": "\"conv_L_cache\": 3",
+   "url": "https://huggingface.co/LiquidAI/LFM2.5-1.2B-Base/blob/main/config.json",
+   "loc": "config.json"
+  },
+  {
+   "text": "The implementation scales the configured feed-forward width of 12,288 to 8,192 before building the SwiGLU projections.",
+   "quote": "int(2 * intermediate_size / 3)",
+   "url": "https://github.com/huggingface/transformers/blob/main/src/transformers/models/lfm2/modeling_lfm2.py",
+   "loc": "Lfm2MLP"
+  },
+  {
+   "text": "Liquid explains the reliance on short convolutions, rather than full recurrences or attention layers, by its target device class, the embedded SoC CPU, and the underlying kernel libraries.",
+   "quote": "the structure and reliance of LFM2 on short convolutions instead of full recurrences or attention layers originates from the target device class, the embedded SoC CPU, as well as the underlying kernel libraries",
+   "url": "https://www.liquid.ai/blog/liquid-foundation-models-v2-our-second-series-of-generative-ai-models",
+   "loc": "LFM2 blog · Systematic Neural Architecture Search in LIV Operators"
+  },
+  {
+   "text": "The six GQA blocks handle long-range retrieval. Once they are present, Liquid found the gated short convolution alone sufficient for the best balance of quality, latency and memory it observed.",
+   "quote": "Once a handful of GQA blocks are available to handle long-range retrieval, the inexpensive gated short convolution alone is sufficient to reach the best quality–latency–memory trade-off we observe",
+   "url": "https://arxiv.org/abs/2511.23404",
+   "loc": "LFM2 Technical Report · § 2.2"
+  }
+ ],
+ "strengths": [
+  {
+   "text": "Only the six attention blocks accumulate per-token KV, each for eight KV heads.",
+   "quote": "GQA reduces KV traffic by sharing keys/values across head groups while preserving multi-head queries",
+   "url": "https://arxiv.org/abs/2511.23404",
+   "loc": "LFM2 Technical Report · § 2.2 Attention and MLP"
+  },
+  {
+   "text": "Liquid describes the gated short convolution as fast local mixing with good cache behaviour on CPUs.",
+   "quote": "This operator provides fast local mixing with excellent cache behavior on CPUs.",
+   "url": "https://arxiv.org/abs/2511.23404",
+   "loc": "LFM2 Technical Report · § 2.2"
+  },
+  {
+   "text": "Liquid reports fast CPU inference and a low memory profile for LFM2.5 compared with similar-sized models.",
+   "quote": "LFM2.5 offers extremely fast inference speed on CPUs with a low memory profile compared to similar-sized models.",
+   "url": "https://www.liquid.ai/blog/introducing-lfm2-5-the-next-generation-of-on-device-ai",
+   "loc": "LFM2.5 blog · Language Models"
+  }
+ ],
+ "weaknesses": [
+  {
+   "text": "The model card documents a 32,768-token context. The larger positional limit in the configuration is not the documented operating context.",
+   "quote": "32,768 tokens",
+   "url": "https://huggingface.co/LiquidAI/LFM2.5-1.2B-Base",
+   "loc": "Model card"
+  },
+  {
+   "text": "Liquid does not claim that the LFM2 architecture is optimal for large-batch server settings or for any particular accelerator family.",
+   "quote": "we do not claim the resulting architectures or quantization schemes are optimal for large-batch server settings or any particular accelerator family",
+   "url": "https://arxiv.org/abs/2511.23404",
+   "loc": "LFM2 Technical Report · § 9.2 Limitations and Future Work"
+  },
+  {
+   "text": "Liquid observes that the LFM2 backbone performs best on short to medium context interactions, task-oriented applications and edge deployments with tight latency and memory budgets.",
+   "quote": "In practice, we observe that LFM2 performs best on workloads that align with its design targets: short to medium context interactions, task-oriented applications, and edge deployments with tight latency and memory budgets.",
+   "url": "https://arxiv.org/abs/2511.23404",
+   "loc": "LFM2 Technical Report · § 9.2 Limitations and Future Work"
+  }
+ ]
+}

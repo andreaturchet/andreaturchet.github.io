@@ -1,0 +1,243 @@
+{
+ "id": "qwen3-next",
+ "name": "Qwen3-Next-80B-A3B-Instruct",
+ "org": "Qwen Team, Alibaba Group",
+ "date": "2025-09-09",
+ "family": "hybrid",
+ "params": {
+  "total": "80B",
+  "active": "3B"
+ },
+ "arch": {
+  "d": 2048,
+  "vocab": 151936,
+  "ctx": 262144,
+  "n_layers": 48,
+  "norm": "rmsnorm, pre-norm; zero-centered and weight-decayed variant for stability",
+  "pos": "partial-rope applied in the gated attention layers only (64 of each 256-dim head, rope_theta 10000000); Gated DeltaNet layers use a short convolution instead of RoPE",
+  "act": "swiglu",
+  "tied_embeddings": false,
+  "mtp_modules": 1,
+  "layer_pattern": "12 x [3 x (Gated DeltaNet + MoE) + 1 x (Gated Attention + MoE)]; MoE FFN in all 48 layers; one separate MTP layer in the checkpoint",
+  "attention": {
+   "type": "gated",
+   "heads": 16,
+   "kv_heads": 2,
+   "head_dim": 256,
+   "window": 0,
+   "notes": "GQA with a head-specific sigmoid gate applied to the SDPA output; partial RoPE on 64 of 256 dims, rope_theta 10000000; use_sliding_window false; no attention sinks per the gated-attention paper"
+  },
+  "secondary_mixer": {
+   "type": "deltanet",
+   "heads": 32,
+   "notes": "Gated DeltaNet (gated delta rule): 32 value heads, 16 QK heads, value/key head dim 128, short convolution kernel 4, L2-normalized q/k, per-head decay alpha and write strength beta, output gate before projection"
+  },
+  "ffn": {
+   "type": "moe",
+   "hidden": 5120,
+   "experts": 512,
+   "active_experts": 10,
+   "shared_experts": 1,
+   "expert_hidden": 512,
+   "router": "softmax top-10 with normalized probabilities (norm_topk_prob true), aux loss coefficient 0.001",
+   "notes": "mlp_only_layers is empty, so every one of the 48 layers uses MoE; the 5120 intermediate_size field is the unused dense-FFN config value; shared expert has its own 512-wide intermediate size"
+  },
+  "residual": "standard",
+  "other": "One MTP layer (mtp.fc plus mtp.layers.0 with its own 512-expert MoE) is present in the safetensors index and is used for speculative decoding (NEXTN / qwen3_next_mtp). YaRN scaling extends the 262144-token window to about 1010000 tokens. Stability measures include zero-centered, weight-decayed normalization."
+ },
+ "arch_sources": {
+  "d": {
+   "url": "https://huggingface.co/Qwen/Qwen3-Next-80B-A3B-Instruct/raw/main/config.json",
+   "loc": "hidden_size"
+  },
+  "vocab": {
+   "url": "https://huggingface.co/Qwen/Qwen3-Next-80B-A3B-Instruct/raw/main/config.json",
+   "loc": "vocab_size"
+  },
+  "ctx": {
+   "url": "https://huggingface.co/Qwen/Qwen3-Next-80B-A3B-Instruct/raw/main/config.json",
+   "loc": "max_position_embeddings"
+  },
+  "n_layers": {
+   "url": "https://huggingface.co/Qwen/Qwen3-Next-80B-A3B-Instruct/raw/main/config.json",
+   "loc": "num_hidden_layers"
+  },
+  "norm": {
+   "url": "https://huggingface.co/Qwen/Qwen3-Next-80B-A3B-Instruct",
+   "loc": "Model Overview, Stability Optimizations"
+  },
+  "pos": {
+   "url": "https://huggingface.co/Qwen/Qwen3-Next-80B-A3B-Instruct/raw/main/config.json",
+   "loc": "partial_rotary_factor, head_dim, rope_theta"
+  },
+  "act": {
+   "url": "https://huggingface.co/Qwen/Qwen3-Next-80B-A3B-Instruct/raw/main/config.json",
+   "loc": "hidden_act"
+  },
+  "tied_embeddings": {
+   "url": "https://huggingface.co/Qwen/Qwen3-Next-80B-A3B-Instruct/raw/main/config.json",
+   "loc": "tie_word_embeddings"
+  },
+  "mtp_modules": {
+   "url": "https://huggingface.co/Qwen/Qwen3-Next-80B-A3B-Instruct/raw/main/model.safetensors.index.json",
+   "loc": "keys mtp.fc.weight and mtp.layers.0.*"
+  },
+  "layer_pattern": {
+   "url": "https://huggingface.co/Qwen/Qwen3-Next-80B-A3B-Instruct",
+   "loc": "Model Overview, Hybrid Layout"
+  },
+  "attention": {
+   "url": "https://huggingface.co/Qwen/Qwen3-Next-80B-A3B-Instruct",
+   "loc": "Model Overview, Gated Attention"
+  },
+  "secondary_mixer": {
+   "url": "https://huggingface.co/Qwen/Qwen3-Next-80B-A3B-Instruct/raw/main/config.json",
+   "loc": "linear_num_value_heads, linear_num_key_heads, linear_value_head_dim, linear_key_head_dim, linear_conv_kernel_dim"
+  },
+  "ffn": {
+   "url": "https://huggingface.co/Qwen/Qwen3-Next-80B-A3B-Instruct/raw/main/config.json",
+   "loc": "num_experts, num_experts_per_tok, moe_intermediate_size, shared_expert_intermediate_size, norm_topk_prob"
+  },
+  "other": {
+   "url": "https://huggingface.co/Qwen/Qwen3-Next-80B-A3B-Instruct",
+   "loc": "Model Overview; Quickstart; Processing Ultra-Long Texts"
+  }
+ },
+ "novelty": [
+  {
+   "mechanism": "gated delta rule (data-dependent decay gate combined with the delta update rule)",
+   "status": "introduced-here",
+   "earliest_known": "Gated Delta Networks: Improving Mamba2 with Delta Rule (Yang, Kautz, Hatamizadeh), 2024, https://arxiv.org/abs/2412.06464",
+   "evidence": {
+    "text": "The paper combines Mamba2-style scalar decay with DeltaNet's delta rule, so the state can be cleared quickly while single key-value pairs are still written selectively.",
+    "quote": "This formulation unifies the advantages of both gating mechanisms and the delta rule",
+    "url": "https://arxiv.org/html/2412.06464",
+    "loc": "Sec. 3.1",
+    "ok": true
+   }
+  },
+  {
+   "mechanism": "head-specific sigmoid gate on the SDPA output (gated attention)",
+   "status": "introduced-here",
+   "earliest_known": "Gated Attention for Large Language Models: Non-linearity, Sparsity, and Attention-Sink-Free (Qiu et al., Qwen Team), 2025, https://arxiv.org/abs/2505.06708",
+   "evidence": {
+    "text": "A sigmoid gate multiplied into each head's attention output was the best of 30 gating variants tested, giving lower perplexity, fewer loss spikes, and no attention sink.",
+    "quote": "we employ head-specific, multiplicative gating utilizing the sigmoid activation function",
+    "url": "https://arxiv.org/html/2505.06708",
+    "loc": "Sec. 2.2",
+    "ok": true
+   }
+  },
+  {
+   "mechanism": "3:1 interleaving of gated linear-attention and full-attention layers at 80B MoE scale",
+   "status": "made-mainstream-here",
+   "earliest_known": "Gated Delta Networks: Improving Mamba2 with Delta Rule (Yang, Kautz, Hatamizadeh), 2024, https://arxiv.org/abs/2412.06464 (hybrid GatedDeltaNet + sliding-window attention, 1.3B scale)",
+   "evidence": {
+    "text": "The GDN paper proposed hybrid stacks of linear-recurrent layers with attention for small models; Qwen3-Next applies a fixed 3:1 ratio across a 48-layer, 512-expert model.",
+    "quote": "we combine linear recurrent layers with sliding window attention (SWA), resulting in GatedDeltaNet-H1",
+    "url": "https://arxiv.org/html/2412.06464",
+    "loc": "Sec. 3.4, Hybrid models",
+    "ok": true
+   }
+  }
+ ],
+ "summary": "An 80B-parameter sparse MoE (3B active) alternating Gated DeltaNet and gated attention layers to cut long-context cost while keeping 512-expert capacity.",
+ "explanation": [
+  {
+   "text": "The stack has 48 layers; every fourth layer is full gated attention and the other three are Gated DeltaNet, giving 12 repetitions of the 3:1 pattern.",
+   "quote": "Number of Layers: 48",
+   "url": "https://huggingface.co/Qwen/Qwen3-Next-80B-A3B-Instruct",
+   "loc": "Model Overview",
+   "ok": true
+  },
+  {
+   "text": "The attention layers use grouped-query attention with 16 query heads and 2 KV heads at head dimension 256, with RoPE on only 64 dimensions.",
+   "quote": "Number of Attention Heads: 16 for Q and 2 for KV",
+   "url": "https://huggingface.co/Qwen/Qwen3-Next-80B-A3B-Instruct",
+   "loc": "Model Overview, Gated Attention",
+   "ok": true
+  },
+  {
+   "text": "The linear layers are Gated DeltaNet with 32 value heads and 16 QK heads at head dimension 128, using the gated delta rule for their recurrence.",
+   "quote": "Number of Linear Attention Heads: 32 for V and 16 for QK",
+   "url": "https://huggingface.co/Qwen/Qwen3-Next-80B-A3B-Instruct",
+   "loc": "Model Overview, Gated DeltaNet",
+   "ok": true
+  },
+  {
+   "text": "Every layer's FFN is a sparse MoE with 512 experts of width 512, routing 10 experts per token plus one shared expert.",
+   "quote": "Number of Experts: 512",
+   "url": "https://huggingface.co/Qwen/Qwen3-Next-80B-A3B-Instruct",
+   "loc": "Model Overview, Mixture of Experts",
+   "ok": true
+  },
+  {
+   "text": "The native context is 262144 tokens, and YaRN scaling is used to reach about one million tokens.",
+   "quote": "Context Length: 262,144 natively and extensible up to 1,010,000 tokens",
+   "url": "https://huggingface.co/Qwen/Qwen3-Next-80B-A3B-Instruct",
+   "loc": "Model Overview",
+   "ok": true
+  }
+ ],
+ "strengths": [
+  {
+   "text": "The model card reports the base model outperforming the dense Qwen3-32B-Base with 10% of its training cost and ten times its inference throughput on contexts beyond 32K tokens.",
+   "quote": "with 10% of the total training cost and with 10 times inference throughput for context over 32K tokens",
+   "url": "https://huggingface.co/Qwen/Qwen3-Next-80B-A3B-Instruct",
+   "loc": "Highlights",
+   "ok": true
+  },
+  {
+   "text": "The gated delta rule outperforms Mamba2 and DeltaNet on language modeling, retrieval, length extrapolation and long-context tasks in the controlled 1.3B comparison.",
+   "quote": "consistently surpasses existing models like Mamba2 and DeltaNet across multiple benchmarks",
+   "url": "https://arxiv.org/html/2412.06464",
+   "loc": "Abstract",
+   "ok": true
+  },
+  {
+   "text": "The attention gate improves training stability and removes attention sinks, which in turn helps length generalization.",
+   "quote": "gating improves training stability, largely reducing the loss spike",
+   "url": "https://arxiv.org/html/2505.06708",
+   "loc": "Sec. 3.2.2",
+   "ok": true
+  },
+  {
+   "text": "Gating at the SDPA output is reported to make context-length extension work without retraining.",
+   "quote": "SDPA Output Gating Facilitates Context Length Extension",
+   "url": "https://arxiv.org/html/2505.06708",
+   "loc": "Sec. 4.4 (heading)",
+   "ok": true
+  }
+ ],
+ "weaknesses": [
+  {
+   "text": "The recurrent layers are weak at local shifts and comparisons, and their fixed-size state makes retrieval hard, which is why full-attention layers are kept in the mix.",
+   "origin": "paper-limitations",
+   "quote": "Linear transformers have limitations in modeling local shifts and comparisons, and their fixed state size makes it hard for retrieval tasks",
+   "url": "https://arxiv.org/html/2412.06464",
+   "loc": "Sec. 3.4",
+   "ok": true
+  },
+  {
+   "text": "Evidence for the gated delta rule comes from 1.3B-parameter models trained on 100B tokens; the paper has no large-scale ablation of the mechanism itself.",
+   "origin": "paper-limitations",
+   "quote": "all models are trained under identical conditions with 1.3B parameters on 100B tokens",
+   "url": "https://arxiv.org/html/2412.06464",
+   "loc": "Sec. 4, Setup",
+   "ok": true
+  },
+  {
+   "text": "MTP weights ship with the checkpoint but are not supported by Transformers, so the speculative-decoding speedup requires vLLM or SGLang.",
+   "origin": "paper-limitations",
+   "quote": "Multi-Token Prediction (MTP) is not generally available in Hugging Face Transformers.",
+   "url": "https://huggingface.co/Qwen/Qwen3-Next-80B-A3B-Instruct",
+   "loc": "Quickstart",
+   "ok": true
+  }
+ ],
+ "links": {
+  "config": "https://huggingface.co/Qwen/Qwen3-Next-80B-A3B-Instruct/raw/main/config.json"
+ },
+ "unreachable": [],
+ "confidence_notes": "No paper exists for Qwen3-Next itself; links.paper and links.code are omitted for that reason. Date is the Hugging Face repo createdAt (2025-09-09), not a paper date. The full_attention_interval=4 in config.json plus 48 layers implies the 3:1 pattern stated on the card. mtp_modules=1 comes from a single mtp.layers.0 group plus mtp.fc in the safetensors index; the config.json has no num_nextn_predict_layers field. Router is inferred as softmax top-k from norm_topk_prob and router_aux_loss_coef; the config does not name the scoring function. 'residual: standard' is not stated in any fetched source and is an inference from the published modeling code family, treat as low confidence. YaRN is documented as static, which the model card warns can hurt short-text performance; not listed as a weakness to keep the list at three."
+}

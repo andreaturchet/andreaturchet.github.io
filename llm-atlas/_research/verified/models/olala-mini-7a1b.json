@@ -1,0 +1,92 @@
+{
+ "id": "olala-mini-7a1b",
+ "summary": "Four Mamba-3 blocks precede each differential attention block. Every block sends tokens through a latent mixture of experts.",
+ "links": {
+  "paper": "https://huggingface.co/OVHaiLLM/Olala-v1.0-mini-7A1B",
+  "config": "https://huggingface.co/OVHaiLLM/Olala-v1.0-mini-7A1B/blob/main/config.json",
+  "implementation": "https://huggingface.co/OVHaiLLM/Olala-v1.0-mini-7A1B/blob/main/modeling_olala.py"
+ },
+ "explanation": [
+  {
+   "text": "The 36-block decoder ends with a Mamba-3 block. Only the seven attention blocks keep a growing KV cache.",
+   "quote": "Olala-v1.0-mini-7A1B is a 36-layer hybrid: 29 Mamba-3 layers and 7 attention layers spread uniformly across depth (every fifth layer, pattern MMMMA repeated)",
+   "url": "https://huggingface.co/OVHaiLLM/Olala-v1.0-mini-7A1B/blob/main/Olala-v1.0-mini.pdf",
+   "loc": "Technical report · § 7.1",
+   "ok": true
+  },
+  {
+   "text": "Rank-four factors build the keys and values for 12 heads. The 48 queries split into 36 signal and 12 noise heads.",
+   "quote": "The final architecture combines the two techniques: at the 7A1B scale the attention layers use 48 widened query heads, of which 36 are signal heads, the 3:1 GDA ratio",
+   "url": "https://huggingface.co/OVHaiLLM/Olala-v1.0-mini-7A1B/blob/main/Olala-v1.0-mini.pdf",
+   "loc": "Technical report · § 3.3.2",
+   "ok": true
+  },
+  {
+   "text": "Mamba-3 blocks use the MIMO form: the rank-one outer-product state update is replaced by a rank-r update computed as a small matrix-matrix multiplication.",
+   "quote": "Mamba-3’s MIMO (multi-input multi-output) formulation replaces the rank-one, outer-product state update of the SISO form by a rank-r update, turning it into a small matrix-matrix multiplication.",
+   "url": "https://huggingface.co/OVHaiLLM/Olala-v1.0-mini-7A1B/blob/main/Olala-v1.0-mini.pdf",
+   "loc": "Technical report · § 3.4",
+   "ok": true
+  },
+  {
+   "text": "Routed experts do not read the 1,536-wide residual stream directly; each receives a linear projection of it at 384 dimensions.",
+   "quote": "instead of feeding each expert the full residual stream, every expert receives a linearly projected version of it at reduced dimension",
+   "url": "https://huggingface.co/OVHaiLLM/Olala-v1.0-mini-7A1B/blob/main/Olala-v1.0-mini.pdf",
+   "loc": "Technical report · § 4 · Latent-MoE",
+   "ok": true
+  },
+  {
+   "text": "Blocks read the residual stream without pre-normalization. GeoNorm keeps the geometry of Post-Norm but replaces its hard renormalization with a smooth update.",
+   "quote": "which keeps the Post-Norm geometry while replacing its hard projection with a smooth one. So under GeoNorm, there is no more pre-normalization, i.e., the residual read incorporates no normalization.",
+   "url": "https://huggingface.co/OVHaiLLM/Olala-v1.0-mini-7A1B/blob/main/Olala-v1.0-mini.pdf",
+   "loc": "Technical report · § 6",
+   "ok": true
+  }
+ ],
+ "strengths": [
+  {
+   "text": "Most blocks keep a fixed recurrent state, limiting cache growth with context length.",
+   "quote": "only 7 of its 36 layers keep a KV cache",
+   "url": "https://huggingface.co/OVHaiLLM/Olala-v1.0-mini-7A1B",
+   "loc": "Model card",
+   "ok": true
+  },
+  {
+   "text": "At a fixed state size, the rank-r MIMO update multiplies the state-update FLOPs by up to r without increasing decode latency.",
+   "quote": "At fixed state size this multiplies the FLOPs of the update by up to r without increasing decode latency",
+   "url": "https://huggingface.co/OVHaiLLM/Olala-v1.0-mini-7A1B/blob/main/Olala-v1.0-mini.pdf",
+   "loc": "Technical report · § 3.4",
+   "ok": true
+  },
+  {
+   "text": "Normalized embeddings, GeoNorm writes and the absence of a final norm keep the residual stream on a hypersphere; the report finds that this configuration trains more stably than a regular Pre-Norm recipe.",
+   "quote": "At the 7A1B scale, embedding normalisation and the removal of the final RMSNorm are required to keep the residual stream on the hypersphere as a global invariant, and the fully-on-sphere configuration trains more stably than a regular Pre-Norm recipe.",
+   "url": "https://huggingface.co/OVHaiLLM/Olala-v1.0-mini-7A1B/blob/main/Olala-v1.0-mini.pdf",
+   "loc": "Technical report · § 6 · Takeaway",
+   "ok": true
+  }
+ ],
+ "weaknesses": [
+  {
+   "text": "Input and generated output must share the released 32K token budget.",
+   "quote": "Context: 32K tokens, input and output together.",
+   "url": "https://huggingface.co/OVHaiLLM/Olala-v1.0-mini-7A1B",
+   "loc": "Model card · Limitations",
+   "ok": true
+  },
+  {
+   "text": "Three of the 29 Mamba-3 layers degenerated during training: in each, one head's output grew to dwarf every other head in the layer.",
+   "quote": "during the 7A1B run, three of the twenty-nine Mamba-3 layers degenerated, each collapsing to a state where a single head’s output magnitude dwarfs every other head in the layer.",
+   "url": "https://huggingface.co/OVHaiLLM/Olala-v1.0-mini-7A1B/blob/main/Olala-v1.0-mini.pdf",
+   "loc": "Technical report · § 12",
+   "ok": true
+  },
+  {
+   "text": "Activation spikes in the squared-ReLU experts, together with the runaway Mamba-3 magnitudes, make any activation format with fp16 block scales overflow; the report traces every post-training quantization failure to them.",
+   "quote": "Together with the mixer magnitudes, they explain every post-training quantization failure we hit: any activation format with fp16 block scales overflows on the affected paths",
+   "url": "https://huggingface.co/OVHaiLLM/Olala-v1.0-mini-7A1B/blob/main/Olala-v1.0-mini.pdf",
+   "loc": "Technical report · § 12",
+   "ok": true
+  }
+ ]
+}

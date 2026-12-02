@@ -1,0 +1,68 @@
+{
+ "id": "mimo-v2.6-flash-rl",
+ "summary": "A 48-block language decoder verifies proposals from a separate five-layer drafter. Most backbone blocks attend within a 128-token window.",
+ "links": {
+  "paper": "https://huggingface.co/XiaomiMiMo/MiMo-V2.6-Flash-RL",
+  "config": "https://huggingface.co/XiaomiMiMo/MiMo-V2.6-Flash-RL/blob/main/config.json"
+ },
+ "explanation": [
+  {
+   "text": "The backbone has 39 local attention layers and nine global layers. The first block has a dense feed-forward.",
+   "quote": "The first Transformer block uses global attention with a dense FFN. Remaining blocks interleave local SWA and GA; both use sparse MoE FFNs without shared experts.",
+   "url": "https://huggingface.co/XiaomiMiMo/MiMo-V2.6-Flash-RL",
+   "loc": "Model card · Model Architecture · LLM Backbone"
+  },
+  {
+   "text": "DFlash proposes seven subsequent tokens in parallel for the main decoder to verify.",
+   "quote": "it predicts 7 subsequent tokens in a single forward pass for parallel verification by the backbone.",
+   "url": "https://huggingface.co/XiaomiMiMo/MiMo-V2.6-Flash-RL/blob/main/MiMo_V2_6_technical_report.pdf",
+   "loc": "§ 2.4 · Speculative Decoder"
+  },
+  {
+   "text": "Draft tokens attend to each other in both directions within their block, and to at most 1,024 backbone context positions before the anchor token.",
+   "quote": "Tokens attend bidirectionally within their draft block and to at most 1,024 backbone context positions preceding the anchor.",
+   "url": "https://huggingface.co/XiaomiMiMo/MiMo-V2.6-Flash-RL/blob/main/MiMo_V2_6_technical_report.pdf",
+   "loc": "§ 2.4 · Speculative Decoder"
+  },
+  {
+   "text": "MiMo-V2.6 also has MTP blocks built from sliding-window attention and a dense feed-forward, which improve model performance during pre-training.",
+   "quote": "MiMo-V2.6 also integrates an SWA and dense FFN based MTP (Gloeckle et al., 2024; Liu et al., 2024; Xia et al., 2025) to improve model performance during pre-training.",
+   "url": "https://huggingface.co/XiaomiMiMo/MiMo-V2.6-Flash-RL/blob/main/MiMo_V2_6_technical_report.pdf",
+   "loc": "§ 2.1 · Overall Architecture"
+  }
+ ],
+ "strengths": [
+  {
+   "text": "The verifier can check several draft tokens in one forward pass.",
+   "quote": "5-layer SWA MTP drafter (DFlash-style). Predicts 7 subsequent tokens per forward pass for parallel verification.",
+   "url": "https://huggingface.co/XiaomiMiMo/MiMo-V2.6-Flash-RL",
+   "loc": "Model card · Speculative Decoder"
+  },
+  {
+   "text": "Under context parallelism, each sliding-window layer exchanges only the keys and values its queries can reach, at most one window.",
+   "quote": "layers exchange only the KV their queries can reach—at most a window-sized segment",
+   "url": "https://huggingface.co/XiaomiMiMo/MiMo-V2.6-Flash-RL/blob/main/MiMo_V2_6_technical_report.pdf",
+   "loc": "§ 6 · Training Optimization"
+  },
+  {
+   "text": "DFlash was trained on the SFT policy and then fine-tuned on early RL rollout logs. In that setup it reached a 31.3% higher average accepted length than the MTP configuration.",
+   "quote": "Initially trained on the SFT policy, DFlash is then finetuned on early RL rollout logs resampled to match the RL training distribution. Under this default configuration, average accepted length is 31.3% higher than with the MTP configuration.",
+   "url": "https://huggingface.co/XiaomiMiMo/MiMo-V2.6-Flash-RL/blob/main/MiMo_V2_6_technical_report.pdf",
+   "loc": "§ 6 · Draft Model Acceleration"
+  }
+ ],
+ "weaknesses": [
+  {
+   "text": "Each token activates 15B of the 309B parameters, but every expert has to be held in memory.",
+   "quote": "Sparse MoE (Mixture of Experts), 309B total / 15B activated parameters",
+   "url": "https://huggingface.co/XiaomiMiMo/MiMo-V2.6-Flash-RL",
+   "loc": "Model card · Model Summary"
+  },
+  {
+   "text": "In training, long sequences inflate the memory footprint, and uneven load across experts pushes peak memory higher.",
+   "quote": "Long sequences also inflate the memory footprint, and MoE expert imbalance pushes peak memory higher.",
+   "url": "https://huggingface.co/XiaomiMiMo/MiMo-V2.6-Flash-RL/blob/main/MiMo_V2_6_technical_report.pdf",
+   "loc": "§ 6 · Training Optimization"
+  }
+ ]
+}

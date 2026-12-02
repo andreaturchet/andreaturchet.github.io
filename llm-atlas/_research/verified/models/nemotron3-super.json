@@ -1,0 +1,261 @@
+{
+ "id": "nemotron3-super",
+ "name": "NVIDIA Nemotron 3 Super 120B-A12B",
+ "org": "NVIDIA",
+ "date": "2026-03-11",
+ "family": "hybrid",
+ "params": {
+  "total": "120.6B",
+  "active": "12.7B"
+ },
+ "arch": {
+  "d": 4096,
+  "vocab": 131072,
+  "ctx": 1048576,
+  "n_layers": 88,
+  "norm": "rmsnorm, pre-norm (RMSNorm before every mixer; rescale_prenorm_residual enabled)",
+  "pos": "nope",
+  "act": "relu2 (squared ReLU) in the routed and shared expert MLPs; silu for the gated Mamba-2 path",
+  "tied_embeddings": false,
+  "mtp_modules": 2,
+  "layer_pattern": "88 layers: 40 Mamba-2 layers and 40 standalone MoE FFN layers alternate strictly (M,E,M,E,...), and 8 GQA attention layers are inserted between pairs as global anchors after layers 7, 16, 25, 36, 47, 58, 69 and 78 (config hybrid_override_pattern 'MEMEMEM*EMEMEMEM*EMEMEMEM*...', where M = Mamba-2, E = MoE FFN, * = attention)",
+  "attention": {
+   "type": "gqa",
+   "heads": 32,
+   "kv_heads": 2,
+   "head_dim": 128,
+   "window": 0,
+   "notes": "No positional embeddings at all (NoPE): no rotary, no learned positions. Full causal attention with no bias and no dropout; only 8 of 88 layers are attention, used as global anchors; queries are 4096-dimensional in total, keys/values 256-dimensional."
+  },
+  "secondary_mixer": {
+   "type": "mamba2",
+   "heads": 128,
+   "notes": "State size 128, head dimension 64, 8 groups, conv kernel 4, expand factor 2, chunk size 128, gated RMSNorm with silu; constant-size state during generation."
+  },
+  "ffn": {
+   "type": "moe",
+   "hidden": 2688,
+   "experts": 512,
+   "active_experts": 22,
+   "shared_experts": 1,
+   "expert_hidden": 2688,
+   "router": "sigmoid",
+   "notes": "LatentMoE: routed experts read and write a 1024-dimensional latent space via down/up projections, while the router and the single shared expert (intermediate size 5376) stay in the full 4096 dimension. Top-22 of 512 experts, 8 groups with group-limited selection, sigmoid scores with auxiliary-loss-free bias correction and routed scaling factor 5.0. Experts are single up/down projections with relu2, not gated."
+  },
+  "residual": "standard (pre-norm residual adds; no hyper-connections or attention residuals)",
+  "other": "MTP head of 2 shared-weight layers attached for speculative decoding; pre-trained in NVFP4, with the final 15% of the network, QKV/attention projections, latent projections, MTP layers and embeddings kept in BF16 and the Mamba output projection in MXFP8."
+ },
+ "arch_sources": {
+  "d": {
+   "url": "https://arxiv.org/html/2604.12374v1",
+   "loc": "Sec. 2.1, Table 1"
+  },
+  "vocab": {
+   "url": "https://huggingface.co/nvidia/NVIDIA-Nemotron-3-Super-120B-A12B-BF16/raw/main/config.json",
+   "loc": "vocab_size"
+  },
+  "ctx": {
+   "url": "https://arxiv.org/html/2604.12374v1",
+   "loc": "Sec. 2.1.3"
+  },
+  "n_layers": {
+   "url": "https://arxiv.org/html/2604.12374v1",
+   "loc": "Table 1"
+  },
+  "norm": {
+   "url": "https://arxiv.org/html/2604.12374v1",
+   "loc": "Sec. 2.1.3"
+  },
+  "pos": {
+   "url": "https://arxiv.org/html/2604.12374v1",
+   "loc": "Sec. 2.1.3"
+  },
+  "act": {
+   "url": "https://huggingface.co/nvidia/NVIDIA-Nemotron-3-Super-120B-A12B-BF16/raw/main/config.json",
+   "loc": "mlp_hidden_act, mamba_hidden_act"
+  },
+  "tied_embeddings": {
+   "url": "https://arxiv.org/html/2604.12374v1",
+   "loc": "Sec. 2.1.3"
+  },
+  "mtp_modules": {
+   "url": "https://arxiv.org/html/2604.12374v1",
+   "loc": "Table 1"
+  },
+  "layer_pattern": {
+   "url": "https://huggingface.co/nvidia/NVIDIA-Nemotron-3-Super-120B-A12B-BF16/raw/main/config.json",
+   "loc": "hybrid_override_pattern"
+  },
+  "attention": {
+   "url": "https://arxiv.org/html/2604.12374v1",
+   "loc": "Sec. 2.1.3, Table 1"
+  },
+  "secondary_mixer": {
+   "url": "https://arxiv.org/html/2604.12374v1",
+   "loc": "Table 1"
+  },
+  "ffn": {
+   "url": "https://arxiv.org/html/2604.12374v1",
+   "loc": "Table 1, Sec. 2.4"
+  },
+  "residual": {
+   "url": "https://huggingface.co/nvidia/NVIDIA-Nemotron-3-Super-120B-A12B-BF16/raw/main/config.json",
+   "loc": "rescale_prenorm_residual"
+  }
+ },
+ "novelty": [
+  {
+   "mechanism": "LatentMoE (expert routing and expert compute in a 1024-dim latent space)",
+   "status": "made-mainstream-here",
+   "earliest_known": "LatentMoE: Toward Optimal Accuracy per FLOP and Parameter in Mixture of Experts (Elango et al., 2026), https://arxiv.org/abs/2601.18089",
+   "evidence": {
+    "text": "The method was proposed in a separate January 2026 paper, but Nemotron 3 Super is the first model reported to scale sparsely with latent-space experts instead of standard MoE experts.",
+    "quote": "Nemotron 3 Super is the first model to scale sparsely using LatentMoE layers rather than standard MoE layers.",
+    "url": "https://arxiv.org/html/2604.12374v1",
+    "loc": "Sec. 2.1, caption of Figure 2",
+    "ok": true
+   }
+  },
+  {
+   "mechanism": "Shared-weight MTP heads for recursive speculative drafting",
+   "status": "introduced-here",
+   "earliest_known": "Better & Faster Large Language Models via Multi-token Prediction (Gloeckle et al., 2024), https://arxiv.org/abs/2404.19737 (independent offset heads; weight sharing across heads is the new part here)",
+   "evidence": {
+    "text": "Standard MTP trains N independent heads, one per prediction offset. Super instead trains heads that share parameters, so one head is exposed to several offsets and can be applied recursively at inference.",
+    "quote": "sharing parameters across multiple MTP heads during training, yielding a unified prediction head exposed to multiple offsets",
+    "url": "https://arxiv.org/html/2604.12374v1",
+    "loc": "Sec. 2.1.2",
+    "ok": true
+   }
+  },
+  {
+   "mechanism": "Hybrid Mamba-2 + sparse MoE stack with a few attention anchors",
+   "status": "adopted",
+   "earliest_known": "Nemotron-H: A Family of Accurate and Efficient Hybrid Mamba-Transformer Models (NVIDIA, 2025), https://arxiv.org/abs/2504.03624",
+   "evidence": {
+    "text": "The hybrid layout is a scale-up of the architecture from Nemotron 3 Nano, which in turn descends from the Nemotron-H hybrid family; Super's new element is the sparse latent expert layer inside that layout.",
+    "quote": "Nemotron 3 Super 120B-A12B Base scales up the hybrid Mamba-Attention Mixture-of-Experts (MoE) architecture introduced in Nemotron-3 Nano",
+    "url": "https://arxiv.org/html/2604.12374v1",
+    "loc": "Sec. 2.1",
+    "ok": true
+   }
+  }
+ ],
+ "adopted_by": [
+  {
+   "model": "Nemotron 3 Ultra (550B-A55B)",
+   "mechanism": "LatentMoE, shared-weight MTP and NVFP4 pre-training",
+   "url": "https://arxiv.org/abs/2606.15007",
+   "quote": "employing multiple key technologies - LatentMoE, Multi Token Prediction (MTP), NVFP4 pre-training",
+   "ok": true
+  },
+  {
+   "model": "NVIDIA Nemotron 3.5 Super VL 120B-A12B",
+   "mechanism": "interleaved Mamba-2 / MoE / attention stack with MTP speculative decoding",
+   "url": "https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16/raw/main/README.md",
+   "quote": "The model combines interleaved Mamba-2, Mixture-of-Experts (MoE), and attention layers",
+   "ok": true
+  }
+ ],
+ "summary": "A 120.6B-parameter hybrid of Mamba-2, sparse LatentMoE and eight NoPE attention layers, using shared-weight MTP heads for fast speculative decoding at 1M context.",
+ "explanation": [
+  {
+   "text": "The stack holds 88 layers: 40 Mamba-2 layers paired with 40 MoE FFN layers, and 8 GQA attention layers spaced 9 or 11 layers apart as global anchors.",
+   "quote": "The 88-layer stack follows a periodic interleaving pattern in which MoE layers are paired with Mamba-2 blocks.",
+   "url": "https://arxiv.org/html/2604.12374v1",
+   "loc": "Sec. 2.1.3",
+   "ok": true
+  },
+  {
+   "text": "Only a fraction of the 512 experts in each MoE layer fire per token, and those experts compute in a 1024-dimensional latent space rather than the 4096-dimensional model width.",
+   "quote": "Each MoE layer activates only a subset of experts per token (top-22 routing)",
+   "url": "https://arxiv.org/html/2604.12374v1",
+   "loc": "Sec. 2.1.3",
+   "ok": true
+  },
+  {
+   "text": "Position information comes entirely from the Mamba recurrence, because the attention layers use no positional embeddings and are otherwise plain GQA with RMSNorm.",
+   "quote": "we omit positional embeddings, dropout, and bias terms in linear layers, use RMSNorm for normalization, and maintain un-tied embedding and output weights",
+   "url": "https://arxiv.org/html/2604.12374v1",
+   "loc": "Sec. 2.1.3",
+   "ok": true
+  },
+  {
+   "text": "Two shared-weight MTP layers double as a built-in draft model, so speculative decoding needs no separate checkpoint.",
+   "quote": "sharing parameters across multiple MTP heads during training, yielding a unified prediction head exposed to multiple offsets",
+   "url": "https://arxiv.org/html/2604.12374v1",
+   "loc": "Sec. 2.1.2",
+   "ok": true
+  },
+  {
+   "text": "Pre-training ran in NVFP4 for 25 trillion tokens, with sensitive layers held in BF16 or MXFP8.",
+   "quote": "We pre-trained Nemotron 3 Super in NVFP4, demonstrating stable and accurate pre-training in low precision.",
+   "url": "https://arxiv.org/html/2604.12374v1",
+   "loc": "Sec. 1",
+   "ok": true
+  }
+ ],
+ "strengths": [
+  {
+   "text": "It carries 120.6B parameters of capacity while spending only 12.7B per forward pass, so quality scales with storage rather than compute.",
+   "quote": "We extend this foundation to 120.6B total parameters, maintaining a constrained active budget of 12.7B parameters",
+   "url": "https://arxiv.org/html/2604.12374v1",
+   "loc": "Sec. 2.1",
+   "ok": true
+  },
+  {
+   "text": "Mamba-2 layers keep a constant-size state instead of a growing KV cache, which is the main reason long-context decoding stays cheap.",
+   "quote": "which operate with a constant-sized state during generation, substantially reducing memory overhead and latency",
+   "url": "https://arxiv.org/html/2604.12374v1",
+   "loc": "Sec. 2.1.3",
+   "ok": true
+  },
+  {
+   "text": "Latent expert computation cuts both per-expert weight loads and all-to-all traffic, which is what makes 512 experts and top-22 routing affordable.",
+   "quote": "Shifting routed expert computation and all-to-all traffic into the latent space reduces both per-expert weight loads and communication payloads",
+   "url": "https://arxiv.org/html/2604.12374v1",
+   "loc": "Sec. 2.1.1",
+   "ok": true
+  },
+  {
+   "text": "The built-in MTP head reached the best average acceptance length of the compared models on SPEED-Bench at draft length 7.",
+   "quote": "Nemotron-3 Super achieves the highest overall average acceptance length (3.45)",
+   "url": "https://arxiv.org/html/2604.12374v1",
+   "loc": "Sec. 2.1.2",
+   "ok": true
+  }
+ ],
+ "weaknesses": [
+  {
+   "text": "The shipped MTP head accepted about 3.45 tokens per verification step at draft length 7; NVIDIA later released a retrained MTPv2 head that reached 4.31, so the built-in drafter was not the best this architecture could do.",
+   "origin": "later-work",
+   "quote": "the updated MTPv2 head improved mean acceptance length from approximately",
+   "url": "https://huggingface.co/nvidia/Nemotron-3-Super-120B-A12B-BF16-MTPv2/raw/main/README.md",
+   "loc": "Multi-Token Prediction Speculative Decoding",
+   "ok": true
+  },
+  {
+   "text": "NVFP4 training underflowed small gradients: by the end of pre-training, 7% of parameter gradients were exactly zero, concentrated in low-norm expert channels.",
+   "origin": "paper-limitations",
+   "quote": "By the end of pretraining, zero-valued weight gradient elements accounted for 7% of total parameters",
+   "url": "https://arxiv.org/html/2604.12374v1",
+   "loc": "Sec. 2.2",
+   "ok": true
+  },
+  {
+   "text": "The 1M-token long-context phase cost accuracy on math benchmarks, which required an extra training stage mixing 1M and 4k sequences to recover.",
+   "origin": "paper-limitations",
+   "quote": "to mitigate the minor impact we observed on the math-related benchmarks",
+   "url": "https://arxiv.org/html/2604.12374v1",
+   "loc": "Sec. 2.6",
+   "ok": true
+  }
+ ],
+ "links": {
+  "paper": "https://research.nvidia.com/labs/nemotron/files/NVIDIA-Nemotron-3-Super-Technical-Report.pdf",
+  "config": "https://huggingface.co/nvidia/NVIDIA-Nemotron-3-Super-120B-A12B-BF16/raw/main/config.json",
+  "code": "https://github.com/NVIDIA-NeMo/Nemotron"
+ },
+ "unreachable": [],
+ "confidence_notes": "The technical report is also on arXiv (2604.12374) and all quotes were checked against its HTML version (https://arxiv.org/html/2604.12374v1). Config vs paper conflicts: config num_nextn_predict_layers is 1 while Table 1 lists 2 shared-weight MTP layers (the MTP pattern '*E' spans two layers); config max_position_embeddings is 262144 while the paper and model card state up to 1M context (the card says the HF default is 256k for VRAM reasons); config still carries rope_theta/partial_rotary_factor fields, but modeling_nemotron_h.py applies no rotary, matching the paper's statement that positional embeddings are omitted. The layer pattern (40 Mamba-2 + 40 MoE + 8 attention) was decoded from config hybrid_override_pattern, because the paper's Figure 2 is only schematic; attention-layer positions are 1-based. Release date follows the model card ('Release Date: March 11, 2026'); third-party mirrors appeared on 2026-03-06. LatentMoE is credited by the report to Elango et al. 2026, so it is marked made-mainstream-here rather than introduced-here."
+}

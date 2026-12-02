@@ -1,0 +1,258 @@
+{
+ "id": "deepseek-v2",
+ "name": "DeepSeek-V2",
+ "org": "DeepSeek-AI",
+ "date": "2024-05-07",
+ "family": "moe",
+ "params": {
+  "total": "236B",
+  "active": "21B"
+ },
+ "arch": {
+  "d": 5120,
+  "vocab": 102400,
+  "ctx": 131072,
+  "n_layers": 60,
+  "norm": "rmsnorm, pre-norm; extra RMS Norm applied after the compressed latent vectors",
+  "pos": "decoupled-rope",
+  "act": "swiglu",
+  "tied_embeddings": false,
+  "mtp_modules": 0,
+  "layer_pattern": "layer 0: MLA + dense FFN (12288); layers 1-59: MLA + MoE FFN (2 shared + 160 routed experts, 6 routed active); MLA in all 60 layers",
+  "attention": {
+   "type": "mla",
+   "heads": 128,
+   "kv_heads": 1,
+   "head_dim": 128,
+   "window": 0,
+   "notes": "Keys and values are jointly down-projected to a 512-dim latent (kv_lora_rank 512), which is the only K/V state cached and is shared by all 128 heads. Per-head query/key is 128 non-positional dims plus 64 RoPE dims (192 total); v head dim 128. Queries are also low-rank compressed (q_lora_rank 1536). Position is carried by a single 64-dim RoPE key shared across heads. At inference the key/value up-projections are absorbed into the query and output projections. No QK-norm, no attention sinks."
+  },
+  "ffn": {
+   "type": "moe",
+   "hidden": 12288,
+   "experts": 160,
+   "active_experts": 6,
+   "shared_experts": 2,
+   "expert_hidden": 1536,
+   "router": "softmax",
+   "notes": "Only layer 0 has a dense FFN (intermediate size 12288); layers 1-59 are MoE. Each routed expert has intermediate size 1536 and 6 are selected per token from 160; 2 shared experts are always active. config.json also specifies group-limited greedy selection (8 groups, top-3 groups), routed_scaling_factor 16.0, and norm_topk_prob false. Training adds expert-level, device-level and communication balance losses plus device-limited routing (at most 3 devices per token)."
+  },
+  "residual": "standard",
+  "other": "Trained with a 4K sequence length on 8.1T tokens and extended to 128K with YaRN applied only to the decoupled RoPE key; KV cache is stated to equal GQA with 2.25 groups."
+ },
+ "arch_sources": {
+  "params.total": {
+   "url": "https://arxiv.org/html/2405.04434v5",
+   "loc": "Abstract"
+  },
+  "d": {
+   "url": "https://arxiv.org/html/2405.04434v5",
+   "loc": "Sec. 3.1.2"
+  },
+  "vocab": {
+   "url": "https://huggingface.co/deepseek-ai/DeepSeek-V2/raw/main/config.json",
+   "loc": "config.json (vocab_size)"
+  },
+  "ctx": {
+   "url": "https://arxiv.org/html/2405.04434v5",
+   "loc": "Abstract"
+  },
+  "n_layers": {
+   "url": "https://arxiv.org/html/2405.04434v5",
+   "loc": "Sec. 3.1.2"
+  },
+  "norm": {
+   "url": "https://arxiv.org/html/2405.04434v5",
+   "loc": "Sec. 3.1.2"
+  },
+  "pos": {
+   "url": "https://arxiv.org/html/2405.04434v5",
+   "loc": "Sec. 2.1.3"
+  },
+  "act": {
+   "url": "https://huggingface.co/deepseek-ai/DeepSeek-V2/raw/main/config.json",
+   "loc": "config.json (hidden_act)"
+  },
+  "tied_embeddings": {
+   "url": "https://huggingface.co/deepseek-ai/DeepSeek-V2/raw/main/config.json",
+   "loc": "config.json (tie_word_embeddings)"
+  },
+  "mtp_modules": {
+   "url": "https://huggingface.co/deepseek-ai/DeepSeek-V2/raw/main/config.json",
+   "loc": "config.json (no multi-token-prediction layers)"
+  },
+  "layer_pattern": {
+   "url": "https://arxiv.org/html/2405.04434v5",
+   "loc": "Sec. 3.1.2"
+  },
+  "attention.type": {
+   "url": "https://arxiv.org/html/2405.04434v5",
+   "loc": "Sec. 2.1"
+  },
+  "attention.heads": {
+   "url": "https://arxiv.org/html/2405.04434v5",
+   "loc": "Sec. 3.1.2"
+  },
+  "attention.kv_heads": {
+   "url": "https://arxiv.org/html/2405.04434v5",
+   "loc": "Sec. 2.1.2, Table 1"
+  },
+  "attention.head_dim": {
+   "url": "https://huggingface.co/deepseek-ai/DeepSeek-V2/raw/main/config.json",
+   "loc": "config.json (qk_nope_head_dim, qk_rope_head_dim, v_head_dim)"
+  },
+  "ffn": {
+   "url": "https://arxiv.org/html/2405.04434v5",
+   "loc": "Sec. 3.1.2"
+  },
+  "ffn.router": {
+   "url": "https://huggingface.co/deepseek-ai/DeepSeek-V2/raw/main/config.json",
+   "loc": "config.json (scoring_func, topk_method, n_group, topk_group)"
+  },
+  "residual": {
+   "url": "https://arxiv.org/html/2405.04434v5",
+   "loc": "Sec. 2"
+  },
+  "other": {
+   "url": "https://arxiv.org/html/2405.04434v5",
+   "loc": "Sec. 3.1.4"
+  }
+ },
+ "novelty": [
+  {
+   "mechanism": "Multi-head Latent Attention (MLA): low-rank joint K/V compression",
+   "status": "introduced-here",
+   "earliest_known": "No earlier proposal found; nearest precursors are Multi-Query Attention (Shazeer, 2019, https://arxiv.org/abs/1911.02150) and Grouped-Query Attention (Ainslie et al., 2023, https://arxiv.org/abs/2305.13245), which share K/V across heads but do not compress them into a cached latent",
+   "evidence": {
+    "text": "The paper presents MLA as its own design, in which keys and values are jointly compressed into a low-rank latent vector that is the sole KV-cache entry.",
+    "quote": "we introduce MLA, an attention mechanism equipped with low-rank key-value joint compression",
+    "url": "https://arxiv.org/html/2405.04434v5",
+    "loc": "Sec. 1"
+   }
+  },
+  {
+   "mechanism": "Decoupled RoPE (position dims split off into a separate shared key)",
+   "status": "introduced-here",
+   "earliest_known": "RoFormer (Su et al., 2021, https://arxiv.org/abs/2104.09864) introduced RoPE itself; no earlier paper found that splits the position-carrying dimensions into a separate key shared across heads",
+   "evidence": {
+    "text": "Applying RoPE to the compressed keys would block the absorption of the up-projection into the query matrix, so a separate small RoPE query/key pair carries position.",
+    "quote": "As a solution, we propose the decoupled RoPE strategy",
+    "url": "https://arxiv.org/html/2405.04434v5",
+    "loc": "Sec. 2.1.3"
+   }
+  },
+  {
+   "mechanism": "Fine-grained expert segmentation with shared-expert isolation (DeepSeekMoE)",
+   "status": "adopted",
+   "earliest_known": "DeepSeekMoE: Towards Ultimate Expert Specialization in Mixture-of-Experts Language Models (Dai et al., 2024), https://arxiv.org/abs/2401.06066",
+   "evidence": {
+    "text": "DeepSeek-V2 does not claim the MoE design; it adopts the DeepSeekMoE scheme of splitting experts finely and isolating shared experts.",
+    "quote": "which adopts fine-grained expert segmentation and shared expert isolation",
+    "url": "https://arxiv.org/html/2405.04434v5",
+    "loc": "Sec. 2.2.1"
+   }
+  },
+  {
+   "mechanism": "Device-limited routing for MoE",
+   "status": "introduced-here",
+   "earliest_known": "No earlier paper found; presented here as a DeepSeek design that caps the number of devices a token's experts may span",
+   "evidence": {
+    "text": "To bound expert-parallel communication, each token's routed experts are restricted to at most 3 devices, chosen by affinity before the top-K expert selection.",
+    "quote": "We design a device-limited routing mechanism to bound MoE-related communication costs.",
+    "url": "https://arxiv.org/html/2405.04434v5",
+    "loc": "Sec. 2.2.2"
+   }
+  }
+ ],
+ "adopted_by": [
+  {
+   "model": "DeepSeek-V3",
+   "mechanism": "MLA and DeepSeekMoE",
+   "url": "https://arxiv.org/abs/2412.19437",
+   "quote": "DeepSeek-V3 adopts Multi-head Latent Attention (MLA) and DeepSeekMoE architectures"
+  },
+  {
+   "model": "Kimi K2",
+   "mechanism": "MLA",
+   "url": "https://arxiv.org/html/2507.20534v1",
+   "quote": "employing Multi-head Latent Attention (MLA)"
+  }
+ ],
+ "summary": "Sparse MoE model (236B total, 21B active) whose Multi-head Latent Attention compresses the KV cache and whose fine-grained shared-expert MoE cuts training cost.",
+ "explanation": [
+  {
+   "text": "DeepSeek-V2 is a 236B-parameter Mixture-of-Experts Transformer that activates 21B parameters per token and supports a 128K context.",
+   "quote": "It comprises 236B total parameters, of which 21B are activated for each token, and supports a context length of 128K tokens.",
+   "url": "https://arxiv.org/abs/2405.04434",
+   "loc": "Abstract"
+  },
+  {
+   "text": "MLA down-projects keys and values jointly into a 512-dim latent that is the only thing cached, and the up-projections can be folded into the query and output matrices at inference.",
+   "quote": "The core of MLA is the low-rank joint compression for keys and values to reduce KV cache",
+   "url": "https://arxiv.org/html/2405.04434v5",
+   "loc": "Sec. 2.1.2"
+  },
+  {
+   "text": "Position is not applied to the compressed keys, because that would break the fold-in; instead a separate 64-dim RoPE key shared across heads carries position.",
+   "quote": "RoPE is incompatible with low-rank KV compression.",
+   "url": "https://arxiv.org/html/2405.04434v5",
+   "loc": "Sec. 2.1.3"
+  },
+  {
+   "text": "The FFN stack is DeepSeekMoE with one dense layer followed by 59 MoE layers, each using 2 shared experts and 160 routed experts of intermediate size 1536, of which 6 routed experts fire per token.",
+   "quote": "Each MoE layer consists of 2 shared experts and 160 routed experts",
+   "url": "https://arxiv.org/html/2405.04434v5",
+   "loc": "Sec. 3.1.2"
+  }
+ ],
+ "strengths": [
+  {
+   "text": "The latent KV cache is as small as that of GQA with only 2.25 groups, a small fraction of a 128-head MHA cache, while the paper reports quality above MHA, not below it as with MQA or GQA.",
+   "quote": "MLA requires only a small amount of KV cache, equal to GQA with only 2.25 groups, but can achieve stronger performance than MHA.",
+   "url": "https://arxiv.org/html/2405.04434v5",
+   "loc": "Sec. 2.1.4"
+  },
+  {
+   "text": "Compared with DeepSeek 67B it cuts training cost and KV-cache size substantially and raises maximum generation throughput.",
+   "quote": "saves 42.5% of training costs, reduces the KV cache by 93.3%, and boosts the maximum generation throughput to 5.76 times",
+   "url": "https://arxiv.org/html/2405.04434v5",
+   "loc": "Abstract"
+  },
+  {
+   "text": "It reaches top-tier open-source scores while activating only 21B parameters per token, so inference FLOPs per token stay far below dense 70B-class models.",
+   "quote": "With only 21B activated parameters, DeepSeek-V2 achieves top-tier performance among open-source models.",
+   "url": "https://arxiv.org/html/2405.04434v5",
+   "loc": "Table 2 caption"
+  }
+ ],
+ "weaknesses": [
+  {
+   "text": "Training data is mainly Chinese and English, so the model is not reliable in other languages.",
+   "origin": "paper-limitations",
+   "quote": "since our data primarily consist of Chinese and English content, our model may exhibit limited proficiency in other languages.",
+   "url": "https://arxiv.org/html/2405.04434v5",
+   "loc": "Sec. 5"
+  },
+  {
+   "text": "The weights are frozen after pre-training and can still produce false or unverified output.",
+   "origin": "paper-limitations",
+   "quote": "the lack of ongoing knowledge updates after pre-training, the possibility of generating non-factual information such as unverified advice, and a chance to produce hallucinations.",
+   "url": "https://arxiv.org/html/2405.04434v5",
+   "loc": "Sec. 5"
+  },
+  {
+   "text": "Because MLA never materialises full key matrices during inference, QK-normalisation cannot be applied to it, which removes a common training-stability tool.",
+   "origin": "later-work",
+   "quote": "is not applicable to multi-head latent attention (MLA), because its Key matrices are not fully materialized during inference.",
+   "url": "https://arxiv.org/html/2507.20534v1",
+   "loc": "Sec. 2.1"
+  }
+ ],
+ "links": {
+  "paper": "https://arxiv.org/abs/2405.04434",
+  "config": "https://huggingface.co/deepseek-ai/DeepSeek-V2/raw/main/config.json",
+  "code": "https://github.com/deepseek-ai/DeepSeek-V2"
+ },
+ "unreachable": [],
+ "confidence_notes": "Architecture numbers come from config.json and match Sec. 3.1.2 of the paper. head_dim 128 is the non-positional QK and value head dim; a query/key head is 192 dims once the 64 RoPE dims are appended. kv_heads is set to 1 because a single 512-dim latent per token is shared by all heads, although config.json lists num_key_value_heads 128 for the MLA up-projections. tie_word_embeddings is false in config. The group-limited top-k routing settings exist in config.json but are not described in the paper text. Pre-norm placement and SwiGLU are inherited from DeepSeek 67B (paper says unspecified details follow that model); the paper states only the extra RMS Norm after compressed latents. Context is 131072 as claimed in the paper; config.json sets max_position_embeddings 163840 with YaRN scaling. mtp_modules is 0 because no MTP layers appear in the config or paper; multi-token prediction came with DeepSeek-V3."
+}

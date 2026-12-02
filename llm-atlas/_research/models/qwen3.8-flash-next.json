@@ -1,0 +1,239 @@
+{
+ "id": "qwen3.8-flash-next",
+ "name": "Qwen3.8-Flash-Next",
+ "org": "Qwen Team, Alibaba Group",
+ "date": "2026-08-24",
+ "family": "hybrid",
+ "params": {
+  "total": "125B",
+  "active": "6B"
+ },
+ "arch": {
+  "d": 2560,
+  "vocab": 248320,
+  "ctx": 262144,
+  "n_layers": 48,
+  "norm": "rmsnorm, zero-centered, pre-norm (the gated-residual read replaces each block's pre-norm)",
+  "pos": "partial-rope: rotary on 64 of 256 attention head dims in QSA layers; GDN layers carry no positional encoding; vision tower uses interleaved mRoPE sections [11, 11, 10]",
+  "act": "swiglu (silu gate)",
+  "tied_embeddings": false,
+  "mtp_modules": 1,
+  "layer_pattern": "12 x [3 layers of (Gated DeltaNet -> MoE) then 1 layer of (Qwen Sparse Attention -> MoE)] = 48 layers; routed+shared MoE in every layer; one n-gram embedding lookup at layer 2 only; 1 MTP layer built on QSA",
+  "attention": {
+   "type": "other (Qwen Sparse Attention, QSA)",
+   "heads": 24,
+   "kv_heads": 2,
+   "head_dim": 256,
+   "notes": "QSA replaces full attention in every fourth layer: a compressed MQA indexer (4 query heads, 1 shared key head, head dim 128, partial RoPE on 64 of 128 dims) average-pools keys into micro-blocks of 4 tokens, selects top-k blocks under a 2048-token budget (512 blocks), then runs sparse core attention; sigmoid output gate; no attention bias; partial RoPE on 64 of 256 core-attention dims."
+  },
+  "secondary_mixer": {
+   "type": "deltanet",
+   "heads": 48,
+   "notes": "Gated DeltaNet in 3 of every 4 layers: 16 key/query heads and 48 value heads, key/value head dim 128, depthwise causal short conv with kernel 4, L2-normalized q/k, data-dependent decay and write gates, sigmoid output gate over zero-centered RMSNorm output; fixed-size recurrent state replaces the KV cache."
+  },
+  "ffn": {
+   "type": "moe",
+   "hidden": 640,
+   "experts": 512,
+   "active_experts": 10,
+   "shared_experts": 1,
+   "expert_hidden": 640,
+   "router": "not stated in the report or config (router auxiliary-loss coefficient 0.001)",
+   "notes": "10 routed experts plus 1 shared expert per token; expert intermediate size 640; SwiGLU fc1 split into gate and up halves for the Muon update."
+  },
+  "residual": "other (Gated Residual: 4 parallel residual branches, elementwise data-dependent read gate computed over all branches, one data-dependent scalar write per branch, and no branch-mixing operator; the gated read replaces the block pre-norm)",
+  "other": "Multimodal model: 27-layer ViT vision encoder (hidden 1152, patch 16, output 2560) feeding the 48-layer language backbone. The single 20,000,000-entry n-gram table (bigrams/trigrams, 8 heads per n-gram) sits at layer 2 and is prefetched from host memory. MTP layer reuses QSA top-k indices across speculative decoding steps. Residual branches support FP8 storage. The released checkpoint holds about 180B parameters in total, counting 51B n-gram and 4B MTP parameters on top of the 125B backbone."
+ },
+ "arch_sources": {
+  "d": {
+   "url": "https://huggingface.co/Qwen/Qwen3.8-Flash-Next/raw/main/config.json",
+   "loc": "text_config.hidden_size"
+  },
+  "vocab": {
+   "url": "https://huggingface.co/Qwen/Qwen3.8-Flash-Next/raw/main/config.json",
+   "loc": "text_config.vocab_size"
+  },
+  "ctx": {
+   "url": "https://huggingface.co/Qwen/Qwen3.8-Flash-Next/raw/main/config.json",
+   "loc": "text_config.max_position_embeddings"
+  },
+  "n_layers": {
+   "url": "https://huggingface.co/Qwen/Qwen3.8-Flash-Next/raw/main/config.json",
+   "loc": "text_config.num_hidden_layers"
+  },
+  "norm": {
+   "url": "https://github.com/QwenLM/Qwen3.8-Flash-Next/raw/main/tech_report.pdf",
+   "loc": "Sec. 2.1.1 and Sec. 2.2"
+  },
+  "pos": {
+   "url": "https://huggingface.co/Qwen/Qwen3.8-Flash-Next/raw/main/config.json",
+   "loc": "text_config.partial_rotary_factor, rope_parameters"
+  },
+  "act": {
+   "url": "https://huggingface.co/Qwen/Qwen3.8-Flash-Next/raw/main/config.json",
+   "loc": "text_config.hidden_act"
+  },
+  "tied_embeddings": {
+   "url": "https://huggingface.co/Qwen/Qwen3.8-Flash-Next/raw/main/config.json",
+   "loc": "text_config.tie_word_embeddings"
+  },
+  "mtp_modules": {
+   "url": "https://huggingface.co/Qwen/Qwen3.8-Flash-Next/raw/main/config.json",
+   "loc": "text_config.mtp_num_hidden_layers"
+  },
+  "layer_pattern": {
+   "url": "https://huggingface.co/Qwen/Qwen3.8-Flash-Next",
+   "loc": "Model Overview, Hidden Layout"
+  },
+  "attention": {
+   "url": "https://huggingface.co/Qwen/Qwen3.8-Flash-Next",
+   "loc": "Model Overview, Qwen Sparse Attention"
+  },
+  "secondary_mixer": {
+   "url": "https://huggingface.co/Qwen/Qwen3.8-Flash-Next",
+   "loc": "Model Overview, Gated DeltaNet"
+  },
+  "ffn": {
+   "url": "https://huggingface.co/Qwen/Qwen3.8-Flash-Next",
+   "loc": "Model Overview, Mixture Of Experts"
+  },
+  "residual": {
+   "url": "https://huggingface.co/Qwen/Qwen3.8-Flash-Next",
+   "loc": "Model Overview, Gated Residual"
+  },
+  "other": {
+   "url": "https://github.com/QwenLM/Qwen3.8-Flash-Next/raw/main/tech_report.pdf",
+   "loc": "Abstract, Sec. 2.1.2, Sec. 2.3"
+  }
+ },
+ "novelty": [
+  {
+   "mechanism": "Qwen Sparse Attention (QSA), micro-block scoring with a compressed lightweight indexer",
+   "status": "introduced-here",
+   "earliest_known": "DeepSeek Sparse Attention (DSA) in DeepSeek-V3.2, 2025, https://arxiv.org/abs/2512.02556 (lightweight indexer selecting tokens); MoBA, 2025, https://arxiv.org/abs/2502.13189 (block-level top-k selection)",
+   "evidence": {
+    "text": "The report presents QSA as sparse attention that scores context per micro-block with a compressed MQA indexer, so indexing cost itself falls with sequence length; it replaces full attention in the hybrid during continued pretraining.",
+    "quote": "QSA employs a lightweight indexer that compresses the sequence into micro-block representations, estimates their importance, and selects the most relevant context for attention computation.",
+    "url": "https://github.com/QwenLM/Qwen3.8-Flash-Next/raw/main/tech_report.pdf",
+    "loc": "Sec. 2.1.2"
+   }
+  },
+  {
+   "mechanism": "Gated Residual (GR): widened multi-branch residual with elementwise gated read",
+   "status": "introduced-here",
+   "earliest_known": "Hyper-Connections, 2024, https://arxiv.org/abs/2409.19606; Alternating Updates (AltUp), 2023",
+   "evidence": {
+    "text": "The design widens the residual stream to four branches and adds a data-dependent elementwise read gate plus a per-branch scalar write, dropping the branch-mixing matrix of hyper-connections.",
+    "quote": "The residual stream is widened to four branches (Baykal et al., 2023; Zhu et al., 2024) and read through an elementwise gate, a design we call Gated Residual (GR)",
+    "url": "https://github.com/QwenLM/Qwen3.8-Flash-Next/raw/main/tech_report.pdf",
+    "loc": "Sec. 1"
+   }
+  },
+  {
+   "mechanism": "Off-accelerator n-gram embedding layer at layer 2 (20,000,000 entries)",
+   "status": "adopted",
+   "earliest_known": "N-Grammer: Augmenting Transformers with latent n-grams, 2022, https://arxiv.org/abs/2207.06366",
+   "evidence": {
+    "text": "The report adds capacity outside the backbone with one n-gram embedding table placed at layer 2, sized at 20 million entries and prefetched from host memory so it costs almost no per-token FLOPs.",
+    "quote": "Capacity is added outside the backbone by a single n-gram embedding layer whose tables are prefetched from host memory.",
+    "url": "https://github.com/QwenLM/Qwen3.8-Flash-Next/raw/main/tech_report.pdf",
+    "loc": "Abstract"
+   }
+  },
+  {
+   "mechanism": "Gated DeltaNet as the majority token mixer (3 of every 4 layers)",
+   "status": "adopted",
+   "earliest_known": "Gated Delta Networks: Improving Mamba2 with Delta Rule, 2024, https://arxiv.org/abs/2412.06464",
+   "evidence": {
+    "text": "Three of every four token-mixing layers are Gated DeltaNet and the fourth is a token-level attention layer; the report keeps this interleaving after recovering it as the strongest of three architecture candidates.",
+    "quote": "We place one such full-attention layer in every four layers, with the other three layers using GDN.",
+    "url": "https://github.com/QwenLM/Qwen3.8-Flash-Next/raw/main/tech_report.pdf",
+    "loc": "Sec. 2.1.1"
+   }
+  }
+ ],
+ "summary": "Sparse-MoE hybrid mixing Gated DeltaNet with micro-block sparse attention, a four-branch gated residual and an offloaded 20M-entry n-gram embedding for cheaper long context.",
+ "explanation": [
+  {
+   "text": "Token mixing is 3 Gated DeltaNet layers followed by 1 Qwen Sparse Attention layer, and each mixer is followed by a sparse MoE FFN with 512 experts, 10 routed plus 1 shared, of intermediate size 640.",
+   "quote": "Hidden Layout: 12 × (3 × (Gated DeltaNet → MoE) → 1 × (Qwen Sparse Attention → MoE))",
+   "url": "https://huggingface.co/Qwen/Qwen3.8-Flash-Next",
+   "loc": "Model Overview"
+  },
+  {
+   "text": "The Gated DeltaNet layers summarize the prefix into a fixed-size recurrent state, so three quarters of the layers avoid a growing KV cache and mix tokens in linear time.",
+   "quote": "GDN compresses the prefix into a fixed-size recurrent state",
+   "url": "https://github.com/QwenLM/Qwen3.8-Flash-Next/raw/main/tech_report.pdf",
+   "loc": "Sec. 2.1.1"
+  },
+  {
+   "text": "QSA scores average-pooled micro-blocks of 4 tokens with a 4-head MQA indexer, selects the top blocks within a 2048-token budget, and attends only to those tokens.",
+   "quote": "Budget: 512 blocks or 2048 tokens",
+   "url": "https://huggingface.co/Qwen/Qwen3.8-Flash-Next",
+   "loc": "Model Overview, Qwen Sparse Attention"
+  },
+  {
+   "text": "Every sublayer reads and writes through four residual branches; a single low-rank gate produces elementwise read weights while the write is one scalar per branch.",
+   "quote": "Gated Residual modulates information flowing through widened residual streams via an element-wise, data-dependent read gate and a per-branch scalar write gate.",
+   "url": "https://huggingface.co/Qwen/Qwen3.8-Flash-Next",
+   "loc": "Highlights"
+  },
+  {
+   "text": "A single 20M-entry n-gram embedding table at layer 2 adds 51B parameters that are prefetched from host memory rather than held on the accelerator.",
+   "quote": "Capacity is added outside the backbone by a single n-gram embedding layer whose tables are prefetched from host memory.",
+   "url": "https://github.com/QwenLM/Qwen3.8-Flash-Next/raw/main/tech_report.pdf",
+   "loc": "Abstract"
+  }
+ ],
+ "strengths": [
+  {
+   "text": "Reaches the level of the 397B-A17B predecessor on 14 pretraining benchmarks while activating about a third of the parameters and using roughly a ninth of the training FLOPs.",
+   "quote": "leads the 397B-A17B predecessor on eight and trails it on the rest by at most 2.6 points",
+   "url": "https://github.com/QwenLM/Qwen3.8-Flash-Next/raw/main/tech_report.pdf",
+   "loc": "Abstract"
+  },
+  {
+   "text": "QSA gives large kernel-level speedups at very long context, where dense attention is dominated by the full key sequence.",
+   "quote": "At a context length of 1M, QSA is 7.6× faster than dense attention in prefill and 4.9× faster in decode at the kernel level.",
+   "url": "https://github.com/QwenLM/Qwen3.8-Flash-Next/raw/main/tech_report.pdf",
+   "loc": "Sec. 1"
+  },
+  {
+   "text": "Switching from full attention to sparse attention did not cost general benchmark quality: sparse scored higher on the average and on most tasks, and improved RULER beyond 512K.",
+   "quote": "QSA matches or outperforms the full-attention baseline on seven of the eight benchmarks",
+   "url": "https://github.com/QwenLM/Qwen3.8-Flash-Next/raw/main/tech_report.pdf",
+   "loc": "Sec. 2.1.2"
+  },
+  {
+   "text": "The full-scale run finished without a single loss spike and without clipping tricks such as QK-clip or SwiGLU-clip; the report names the gate in the gated residual as a key contributor.",
+   "quote": "the full-scale training of Qwen3.8-Flash-Next proceeded smoothly without a single loss spike",
+   "url": "https://github.com/QwenLM/Qwen3.8-Flash-Next/raw/main/tech_report.pdf",
+   "loc": "Sec. 1"
+  }
+ ],
+ "weaknesses": [
+  {
+   "text": "Decode is dominated by recurrent-state traffic: a later serving study reports that the Gated DeltaNet states of this model occupy as many bytes per request as the attention cache of thousands of tokens, so they must be loaded and stored at every step.",
+   "origin": "later-work",
+   "quote": "every decode step loads and stores whole recurrent states, which on Qwen3.8-Flash-Next take as many bytes per request as the attention cache of thousands of tokens.",
+   "url": "https://arxiv.org/abs/2611.06084",
+   "loc": "Abstract"
+  },
+  {
+   "text": "The learned indexer is a training bottleneck: a later systems paper notes that selection scores every previous token while sparse attention reads only k, and reports a 1.57x speedup for this model's QSA layers at 1M tokens once selection overhead is cut.",
+   "origin": "later-work",
+   "quote": "Selection, however, grows into the training bottleneck.",
+   "url": "https://arxiv.org/abs/2610.32057",
+   "loc": "Abstract"
+  }
+ ],
+ "links": {
+  "paper": "https://github.com/QwenLM/Qwen3.8-Flash-Next/blob/main/tech_report.pdf",
+  "config": "https://huggingface.co/Qwen/Qwen3.8-Flash-Next/raw/main/config.json",
+  "code": "https://github.com/QwenLM/Qwen3.8-Flash-Next"
+ },
+ "unreachable": [
+  "https://qwen.ai/blog?id=qwen3.8-flash-next"
+ ],
+ "confidence_notes": "Headline 125B/6B counts the language backbone only; the released checkpoint is about 180B parameters because it adds 51B n-gram and 4B MTP parameters (HF safetensors total 179,999,981,459). Date 2026-08-24 is the Hugging Face repo creation timestamp; the tech report is dated 2026-08-26. The report has no Limitations section, so both weaknesses come from later arXiv papers (Nov 2026). QSA is marked introduced-here for its micro-block compressed indexer, but it builds directly on DSA token-level selection and MoBA block-level selection, so the boundary is a matter of interpretation. The MoE router activation is not given in the paper or config, so it is marked unspecified rather than assumed. Architecture numbers are from config.json, cross-checked against the paper and model card; ablation tables in the paper use smaller 25B-A3B/28-layer models and were not used for this sheet."
+}

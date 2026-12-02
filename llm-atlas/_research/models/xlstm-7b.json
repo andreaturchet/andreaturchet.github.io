@@ -1,0 +1,207 @@
+{
+  "id": "xlstm-7b",
+  "name": "xLSTM 7B",
+  "org": "NXAI GmbH (NX-AI), with JKU Linz",
+  "date": "2025-03-17",
+  "family": "recurrent",
+  "params": { "total": "6.87B", "active": null },
+  "arch": {
+    "d": 4096,
+    "vocab": 50304,
+    "ctx": 8192,
+    "n_layers": 32,
+    "norm": "rmsnorm, pre-norm at block entry and before the MLP; LayerNorm is used head-wise inside the mLSTM cell on its output; an output norm sits after the last block",
+    "pos": "none",
+    "act": "swiglu",
+    "tied_embeddings": false,
+    "mtp_modules": 0,
+    "layer_pattern": "32 identical blocks, each: pre-RMSNorm -> mLSTM (8 heads, matrix memory) -> residual add; pre-RMSNorm -> SwiGLU MLP -> residual add. No attention or convolution layers anywhere in the stack.",
+    "attention": {
+      "type": "mlstm",
+      "heads": 8,
+      "kv_heads": 8,
+      "head_dim": 512,
+      "window": 0,
+      "notes": "There is no attention. Each of the 8 heads is an independent mLSTM cell with a matrix state C of shape dqk x dhv = 256 x 512, plus normalizer n (256) and max state m (1); no head sharing. Query/key dimension is dhv/2. Scalar input and forget gates per head, sigmoid output gate. Gate pre-activations soft-capped at 15, logits soft-capped at 30. All states kept in float32, 134.2 MB total for the 32 blocks."
+    },
+    "ffn": {
+      "type": "dense",
+      "hidden": 10944,
+      "experts": 0,
+      "active_experts": 0,
+      "shared_experts": 0,
+      "expert_hidden": 0,
+      "router": "none",
+      "notes": "SwiGLU with projection factor 2.667 of d = 4096, rounded up to a multiple of 64 (10944 per gate/up branch); bias-free linear layers."
+    },
+    "residual": "standard",
+    "other": "No positional embeddings: token order is carried only by the recurrent state. Document boundaries reset the memory by setting the forget gate to zero during training. A separately released long-context variant (xLSTM 7B LCTX) is trained with a 32768-token cool-down. Fused Triton kernels implement the recurrent generation step."
+  },
+  "arch_sources": {
+    "d": { "url": "https://arxiv.org/html/2503.13427v1", "loc": "Appendix A, Table 4" },
+    "vocab": { "url": "https://huggingface.co/NX-AI/xLSTM-7b/raw/main/config.json", "loc": "vocab_size (paper Table 4 lists 50257 for the GPT-NeoX tokenizer)" },
+    "ctx": { "url": "https://arxiv.org/html/2503.13427v1", "loc": "Sec. 1" },
+    "n_layers": { "url": "https://huggingface.co/NX-AI/xLSTM-7b/raw/main/config.json", "loc": "num_blocks" },
+    "norm": { "url": "https://arxiv.org/html/2503.13427v1", "loc": "Sec. 3.2 and Appendix A, Fig. 8 caption" },
+    "pos": { "url": "https://huggingface.co/NX-AI/xLSTM-7b/raw/main/config.json", "loc": "full config: no position-embedding parameters" },
+    "act": { "url": "https://arxiv.org/html/2503.13427v1", "loc": "Sec. 3.1" },
+    "tied_embeddings": { "url": "https://arxiv.org/html/2503.13427v1", "loc": "Appendix A" },
+    "mtp_modules": { "url": "https://huggingface.co/NX-AI/xLSTM-7b/raw/main/config.json", "loc": "full config: no multi-token-prediction heads" },
+    "layer_pattern": { "url": "https://arxiv.org/html/2503.13427v1", "loc": "Sec. 3.1, Eq. 12 and Appendix A" },
+    "attention": { "url": "https://arxiv.org/html/2503.13427v1", "loc": "Sec. 2 and Sec. 3.1; Table 3" },
+    "ffn": { "url": "https://huggingface.co/NX-AI/xLSTM-7b/raw/main/config.json", "loc": "ffn_proj_factor, ffn_round_up_to_multiple_of" },
+    "residual": { "url": "https://arxiv.org/html/2503.13427v1", "loc": "Sec. 3.1, Eq. 12" },
+    "other": { "url": "https://arxiv.org/html/2503.13427v1", "loc": "Sec. 2, Table 3, Appendix B" }
+  },
+  "novelty": [
+    {
+      "mechanism": "mLSTM cell with matrix (outer-product) memory",
+      "status": "adopted",
+      "earliest_known": "xLSTM: Extended Long Short-Term Memory (Beck et al., 2024) - https://arxiv.org/abs/2405.04517",
+      "evidence": {
+        "text": "The sequence-mixing layer is the matrix-memory mLSTM introduced in the 2024 xLSTM paper, kept in a parallel-training form.",
+        "quote": "Our new architecture fully relies on mLSTM cells with parallel training mode",
+        "url": "https://arxiv.org/html/2503.13427v1",
+        "loc": "Sec. 1"
+      }
+    },
+    {
+      "mechanism": "post-up-projection block (mLSTM in embedding dimension, FFN after each layer)",
+      "status": "made-mainstream-here",
+      "earliest_known": "xLSTM: Extended Long Short-Term Memory (Beck et al., 2024) already described pre- and post-up-projection blocks - https://arxiv.org/abs/2405.04517",
+      "evidence": {
+        "text": "The mLSTM is moved out of the wider up-projected space into the embedding dimension and an MLP is added after each mLSTM layer, which the paper reports as 2x to 4x higher training throughput than the earlier xLSTM block.",
+        "quote": "and place position-wise feed-forward MLP layers after each mLSTM layer",
+        "url": "https://arxiv.org/html/2503.13427v1",
+        "loc": "Sec. 3.1"
+      }
+    },
+    {
+      "mechanism": "soft-capping of input and forget gate pre-activations",
+      "status": "introduced-here",
+      "earliest_known": "No earlier use on mLSTM gates found; the paper credits Gemma 2 (2024, https://arxiv.org/abs/2408.00118) only for soft-capping the output logits",
+      "evidence": {
+        "text": "Gate pre-activations are passed through a*tanh(x/a) with a = 15, and logits through the same function with a = 30, to suppress outlier features and loss spikes.",
+        "quote": "To reduce potential large outlier features and related loss spikes, we apply soft-capping to the input and forget gate pre-activations",
+        "url": "https://arxiv.org/html/2503.13427v1",
+        "loc": "Sec. 3.2"
+      }
+    },
+    {
+      "mechanism": "negative input-gate bias initialization",
+      "status": "introduced-here",
+      "earliest_known": "No earlier source found; the 2024 xLSTM paper initialized forget-gate biases positively instead",
+      "evidence": {
+        "text": "Starting the input-gate bias at -10 is reported to remove early gradient-norm spikes and improve final performance.",
+        "quote": "Initializing the input gate at large negative values",
+        "url": "https://arxiv.org/html/2503.13427v1",
+        "loc": "Sec. 3.2"
+      }
+    }
+  ],
+  "adopted_by": [
+    {
+      "model": "xLSTM scaling-law suite (80M-7B)",
+      "mechanism": "xLSTM 7B block architecture and training recipe",
+      "url": "https://arxiv.org/html/2510.02228",
+      "quote": "built entirely on mLSTM cells with parallel training mode applied within the model"
+    },
+    {
+      "model": "SWAX (sliding-window attention + xLSTM hybrids, 1.4B and 7B)",
+      "mechanism": "mLSTM layers as the linear-RNN half of a hybrid",
+      "url": "https://arxiv.org/html/2509.24552",
+      "quote": "as this architecture has been scaled to models having up to 7B parameters"
+    }
+  ],
+  "summary": "A 7-billion-parameter pure recurrent LLM built from mLSTM matrix-memory blocks, trading attention for constant-memory, linear-time inference.",
+  "explanation": [
+    {
+      "text": "Sequence mixing is a recurrent mLSTM layer with a matrix cell state; the stack contains no attention layers.",
+      "quote": "Our new architecture fully relies on mLSTM cells with parallel training mode",
+      "url": "https://arxiv.org/html/2503.13427v1",
+      "loc": "Sec. 1"
+    },
+    {
+      "text": "Each head carries a 256 × 512 memory matrix, a normaliser vector and a scalar stabiliser. Their sizes stay fixed as the prompt grows.",
+      "quote": "The constant memory size and linear compute scaling with context length",
+      "url": "https://arxiv.org/html/2503.13427v1",
+      "loc": "Sec. 5.2"
+    },
+    {
+      "text": "Blocks use the post-up-projection layout: pre-norm mLSTM with a residual add, then a pre-norm SwiGLU MLP with a residual add.",
+      "quote": "and place position-wise feed-forward MLP layers after each mLSTM layer",
+      "url": "https://arxiv.org/html/2503.13427v1",
+      "loc": "Sec. 3.1"
+    },
+    {
+      "text": "Gate pre-activations are soft-capped at 15 and input-gate biases start at -10, which keeps 7B-scale pretraining stable.",
+      "quote": "Initializing the input gate at large negative values",
+      "url": "https://arxiv.org/html/2503.13427v1",
+      "loc": "Sec. 3.2"
+    },
+    {
+      "text": "Pretraining used 2.3T tokens at an 8192-token context on 128 H100 GPUs.",
+      "quote": "with context length 8192 using 128 H100 GPUs",
+      "url": "https://arxiv.org/html/2503.13427v1",
+      "loc": "Sec. 1"
+    }
+  ],
+  "strengths": [
+    {
+      "text": "Generation is about 50% faster than Mamba in the paper's single-GPU, batch-1 benchmark.",
+      "quote": "about 50% faster in text generation than Mamba",
+      "url": "https://arxiv.org/html/2503.13427v1",
+      "loc": "Sec. 5.2"
+    },
+    {
+      "text": "Prefill throughput stays high regardless of context length because compute scales linearly.",
+      "quote": "achieves the highest throughput (about 70% higher than Codestral Mamba) independent of the context length",
+      "url": "https://arxiv.org/html/2503.13427v1",
+      "loc": "Sec. 5.2"
+    },
+    {
+      "text": "Downstream scores are comparable to other 7B models while inference is cheaper.",
+      "quote": "achieves performance on downstream tasks comparable to other similar-sized LLMs",
+      "url": "https://arxiv.org/html/2503.13427v1",
+      "loc": "Abstract"
+    },
+    {
+      "text": "The long-context variant holds 20% average RULER accuracy at 131k tokens despite a 32k cool-down.",
+      "quote": "achieves 20% average accuracy at a context length 131k",
+      "url": "https://arxiv.org/html/2503.13427v1",
+      "loc": "Sec. 5.1"
+    }
+  ],
+  "weaknesses": [
+    {
+      "text": "Long-context recall stays below softmax attention: a 2025 study of sliding-window/xLSTM hybrids states that linear RNNs remain behind Transformers on recall.",
+      "origin": "later-work",
+      "quote": "However, the recall ability of linear RNNs remains inferior to that of Transformers",
+      "url": "https://arxiv.org/html/2509.24552",
+      "loc": "Sec. 1"
+    },
+    {
+      "text": "On Open LLM Leaderboard v2 the model sits mid-pack among 7B models, which the authors partly attribute to less training data than competitors used.",
+      "origin": "paper-limitations",
+      "quote": "ranks in the mid-range among 7B-scale models",
+      "url": "https://arxiv.org/html/2503.13427v1",
+      "loc": "Sec. 5.1"
+    },
+    {
+      "text": "The fixed-size recurrent state must hold the whole context, so long-context accuracy is capacity-limited compared with a growing KV cache.",
+      "origin": "paper-limitations",
+      "quote": "must store information from the entire sequence in a fixed-size memory with limited capacity",
+      "url": "https://arxiv.org/html/2503.13427v1",
+      "loc": "Sec. 5.1"
+    }
+  ],
+  "links": {
+    "paper": "https://arxiv.org/abs/2503.13427",
+    "config": "https://huggingface.co/NX-AI/xLSTM-7b/raw/main/config.json",
+    "code": "https://github.com/NX-AI/xlstm"
+  },
+  "unreachable": [
+    "https://huggingface.co/NX-AI/xLSTM-7b/raw/main/modeling_xlstm.py"
+  ],
+  "confidence_notes": "Vocab: config.json says 50304 (padded) while paper Table 4 says 50257 for the tokenizer; I used the released checkpoint value. FFN hidden 10944 is derived, not stated: config ffn_proj_factor 2.667 x 4096 = 10924, rounded up to a multiple of 64 by the xlstm code (GatedFeedForward uses 2 x that width for gate/up). 'pos: none' is inferred: the config has no positional-embedding entries and the 2024 xLSTM paper states it uses no positional encoding, but the 7B paper never says so explicitly. kv_heads = 8 reflects that each mLSTM head owns a separate state; there is no KV cache. Parameter count 6,865,424,896 from Table 4; my reconstruction from config dimensions lands within ~0.002% of it."
+}

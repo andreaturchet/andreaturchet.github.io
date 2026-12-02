@@ -1,0 +1,210 @@
+{
+  "id": "deepseek-v4",
+  "name": "DeepSeek-V4-Pro",
+  "org": "DeepSeek-AI",
+  "date": "2026-04-26",
+  "family": "moe",
+  "params": { "total": "1.6T", "active": "49B" },
+  "arch": {
+    "d": 7168,
+    "vocab": 129280,
+    "ctx": 1048576,
+    "n_layers": 61,
+    "norm": "rmsnorm (placement inherited from DeepSeek-V3; plus an extra per-head RMSNorm on queries and on the single compressed-KV head just before core attention)",
+    "pos": "partial-rope (RoPE applied to the last 64 of 512 head dimensions of queries and KV entries; core-attention outputs are rotated back by the negative position so they carry relative position)",
+    "act": "swiglu (silu gate; linear component clamped to [-10, 10] during training)",
+    "tied_embeddings": false,
+    "mtp_modules": 1,
+    "layer_pattern": "2 x HCA (compression 128), then 59 layers alternating CSA (compression 4) and HCA (compression 128) starting with CSA; MoE FFN in all 61 layers, hash routing in the first 3; 1 MTP module (the extra trailing compress-ratio entry of 0)",
+    "attention": {
+      "type": "other (compressed sparse attention: CSA and HCA)",
+      "heads": 128,
+      "kv_heads": 1,
+      "head_dim": 512,
+      "window": 128,
+      "notes": "CSA: every 4 KV entries are softmax-weighted into one compressed entry (overlapping blocks), a lightning indexer with 64 heads of dim 128 scores compressed blocks, top-1024 blocks per query are attended; HCA: 128 tokens per compressed entry, dense attention over all compressed entries. Both use shared-KV MQA (1 KV head), grouped output projection (16 groups to rank 1024), q LoRA rank 1536, per-head RMSNorm, learnable attention sinks, and an extra uncompressed 128-token sliding-window branch. Indexer runs in FP4; KV cache is BF16 on RoPE dims and FP8 elsewhere."
+    },
+    "ffn": {
+      "type": "moe",
+      "hidden": 3072,
+      "experts": 384,
+      "active_experts": 6,
+      "shared_experts": 1,
+      "expert_hidden": 3072,
+      "router": "hash (first 3 layers, by token ID); elsewhere sqrt(softplus) affinity scores with auxiliary-loss-free (noaux_tc) bias balancing, top-6 of 384",
+      "notes": "DeepSeekMoE fine-grained routed experts plus 1 shared expert in every layer; routed expert weights stored in FP4, expert outputs scaled by 2.5."
+    },
+    "residual": "mHC",
+    "other": "mHC widens the residual stream to 4 copies (hc_mult 4) and mixes them with a non-negative doubly-stochastic matrix produced by 20 Sinkhorn-Knopp iterations; input/output maps are sigmoid-bounded. Muon optimizer with hybrid Newton-Schulz for most weights. YaRN rope scaling (factor 16) extends 65536 to 1048576 positions. Pre-trained on 33T tokens."
+  },
+  "arch_sources": {
+    "d": { "url": "https://huggingface.co/deepseek-ai/DeepSeek-V4-Pro/raw/main/config.json", "loc": "hidden_size" },
+    "vocab": { "url": "https://huggingface.co/deepseek-ai/DeepSeek-V4-Pro/raw/main/config.json", "loc": "vocab_size" },
+    "ctx": { "url": "https://huggingface.co/deepseek-ai/DeepSeek-V4-Pro/raw/main/config.json", "loc": "max_position_embeddings" },
+    "n_layers": { "url": "https://huggingface.co/deepseek-ai/DeepSeek-V4-Pro/raw/main/config.json", "loc": "num_hidden_layers" },
+    "norm": { "url": "https://arxiv.org/html/2606.19348", "loc": "Sec. 2.3.3, Query and Key-Value Entry Normalization" },
+    "pos": { "url": "https://arxiv.org/html/2606.19348", "loc": "Sec. 2.3.3, Partial Rotary Positional Embedding" },
+    "act": { "url": "https://huggingface.co/deepseek-ai/DeepSeek-V4-Pro/raw/main/config.json", "loc": "hidden_act, swiglu_limit" },
+    "tied_embeddings": { "url": "https://huggingface.co/deepseek-ai/DeepSeek-V4-Pro/raw/main/config.json", "loc": "tie_word_embeddings" },
+    "mtp_modules": { "url": "https://huggingface.co/deepseek-ai/DeepSeek-V4-Pro/raw/main/config.json", "loc": "num_nextn_predict_layers" },
+    "layer_pattern": { "url": "https://huggingface.co/deepseek-ai/DeepSeek-V4-Pro/raw/main/config.json", "loc": "compress_ratios" },
+    "attention": { "url": "https://arxiv.org/html/2606.19348", "loc": "Sec. 2.3.1-2.3.4; config.json head_dim, index_topk, compress_ratios" },
+    "ffn": { "url": "https://arxiv.org/html/2606.19348", "loc": "Sec. 2.1; Sec. 4.2.1, DeepSeek-V4-Pro" },
+    "residual": { "url": "https://arxiv.org/html/2606.19348", "loc": "Sec. 2.2" },
+    "other": { "url": "https://arxiv.org/html/2606.19348", "loc": "Sec. 2.2, Sec. 2.4, Sec. 4.2.1, Sec. 4.2.2" }
+  },
+  "novelty": [
+    {
+      "mechanism": "mHC (manifold-constrained hyper-connections)",
+      "status": "adopted",
+      "earliest_known": "mHC: Manifold-Constrained Hyper-Connections, Xie et al., 2026 (arXiv:2512.24880); builds on Hyper-Connections, Zhu et al., ICLR 2025",
+      "evidence": {
+        "text": "The paper attributes mHC to a separate earlier paper by the same lab and applies it here to the residual stream at 1.6T scale; it does not claim mHC as new.",
+        "quote": "the core idea of mHC is to constrain the residual mapping onto a specific manifold, and thus enhance the stability of signal propagation across layers while preserving model expressivity",
+        "url": "https://arxiv.org/html/2606.19348",
+        "loc": "Sec. 2.2"
+      }
+    },
+    {
+      "mechanism": "Interleaved CSA + HCA compressed attention",
+      "status": "introduced-here",
+      "earliest_known": "DeepSeek-V4 (this paper) for the compression scheme and the CSA/HCA hybrid; its sparse-selection stage reuses DeepSeek Sparse Attention from DeepSeek-V3.2, 2025 (arXiv:2512.02556)",
+      "evidence": {
+        "text": "CSA and HCA are presented as this model's new designs: CSA adds block-wise KV compression before DSA selects top-k compressed blocks, HCA compresses more aggressively but attends densely, and the two are interleaved by layer.",
+        "quote": "a hybrid attention architecture that combines Compressed Sparse Attention (CSA) and Heavily Compressed Attention (HCA) to improve long-context efficiency",
+        "url": "https://arxiv.org/html/2606.19348",
+        "loc": "Abstract"
+      }
+    },
+    {
+      "mechanism": "Hash routing in the first MoE layers",
+      "status": "adopted",
+      "earliest_known": "Hash Layers For Large Sparse Models, Roller et al., NeurIPS 2021",
+      "evidence": {
+        "text": "The first three MoE layers replace learned routing with a hash of the input token ID, which the paper cites to Roller et al.; the change is that these layers are no longer dense FFNs as in DeepSeek-V3.",
+        "quote": "The Hash routing strategy determines the target experts of each token according to a predefined hash function with regard to the input token ID.",
+        "url": "https://arxiv.org/html/2606.19348",
+        "loc": "Sec. 2.1"
+      }
+    },
+    {
+      "mechanism": "DeepSeekMoE fine-grained routed plus shared experts",
+      "status": "adopted",
+      "earliest_known": "DeepSeekMoE: Towards Ultimate Expert Specialization in Mixture-of-Experts Language Models, Dai et al., 2024 (arXiv:2401.06066)",
+      "evidence": {
+        "text": "The FFN layout is inherited from DeepSeek-V3 and DeepSeekMoE; only the affinity function changes, from sigmoid to sqrt(softplus), with auxiliary-loss-free balancing retained.",
+        "quote": "DeepSeek-V4 series also adopt the DeepSeekMoE paradigm",
+        "url": "https://arxiv.org/html/2606.19348",
+        "loc": "Sec. 2.1"
+      }
+    },
+    {
+      "mechanism": "Multi-token prediction (MTP) modules",
+      "status": "adopted",
+      "earliest_known": "Better & Faster Large Language Models via Multi-token Prediction, Gloeckle et al., ICML 2024",
+      "evidence": {
+        "text": "One MTP module is used with the same configuration and objective as DeepSeek-V3, with no modification claimed.",
+        "quote": "we adopt the same strategy for DeepSeek-V4 series without modification.",
+        "url": "https://arxiv.org/html/2606.19348",
+        "loc": "Sec. 2.1, Multi-Token Prediction"
+      }
+    }
+  ],
+  "adopted_by": [
+    {
+      "model": "DeepSeek-V4.1-Flash",
+      "mechanism": "Compressed sparse attention (successor CSA2)",
+      "url": "https://arxiv.org/abs/2609.19969",
+      "quote": "DeepSeek-V4.1-Flash combines cross-layer KV cache reuse in Compressed Sparse Attention 2 (CSA2) with FP4 KV caching"
+    },
+    {
+      "model": "mhc-780m",
+      "mechanism": "mHC residual connections",
+      "url": "https://arxiv.org/abs/2603.14833",
+      "quote": "We present the first open-source mHC language model"
+    }
+  ],
+  "summary": "A 1.6T-parameter MoE with interleaved compressed sparse and heavily compressed attention plus manifold-constrained hyper-connections, built to make million-token contexts cheap.",
+  "explanation": [
+    {
+      "text": "Attention alternates CSA, which merges every 4 KV entries and then keeps the top 1024 compressed blocks per query, with HCA, which merges 128 tokens per entry and attends to all of them.",
+      "quote": "CSA compresses the KV caches along the sequence dimension and then performs DeepSeek Sparse Attention (DSA)",
+      "url": "https://arxiv.org/html/2606.19348",
+      "loc": "Sec. 1"
+    },
+    {
+      "text": "The residual stream carries 4 parallel copies whose mixing matrix is projected onto the doubly stochastic manifold by 20 Sinkhorn-Knopp iterations, bounding its spectral norm at 1.",
+      "quote": "the core idea of mHC is to constrain the residual mapping onto a specific manifold, and thus enhance the stability of signal propagation across layers while preserving model expressivity",
+      "url": "https://arxiv.org/html/2606.19348",
+      "loc": "Sec. 2.2"
+    },
+    {
+      "text": "Every one of the 61 layers has a MoE FFN with 384 routed and 1 shared expert, 6 routed experts active per token, and the first 3 layers route by token-ID hash.",
+      "quote": "We employ MoE layers in all Transformer blocks, but use the Hash routing strategy for the first 3 MoE layers.",
+      "url": "https://arxiv.org/html/2606.19348",
+      "loc": "Sec. 4.2.1, DeepSeek-V4-Pro"
+    },
+    {
+      "text": "Queries and compressed KV heads are RMS-normalised before core attention, RoPE covers only the last 64 dimensions, and each layer adds a 128-token sliding-window branch and learnable attention sinks.",
+      "quote": "we perform an additional RMSNorm operation on each head of the queries and the only head of the compressed KV entries, just before the core attention operation",
+      "url": "https://arxiv.org/html/2606.19348",
+      "loc": "Sec. 2.3.3, Query and Key-Value Entry Normalization"
+    },
+    {
+      "text": "At one million tokens the model needs 27% of DeepSeek-V3.2's per-token inference FLOPs and 10% of its KV cache.",
+      "quote": "In the one-million-token context setting, DeepSeek-V4-Pro requires only 27% of single-token inference FLOPs and 10% of KV cache compared with DeepSeek-V3.2.",
+      "url": "https://arxiv.org/html/2606.19348",
+      "loc": "Abstract"
+    }
+  ],
+  "strengths": [
+    {
+      "text": "Large efficiency gain at long context: 27% of the FLOPs and 10% of the KV cache of DeepSeek-V3.2 at 1M tokens, which is what makes the 1M window affordable.",
+      "quote": "In the one-million-token context setting, DeepSeek-V4-Pro requires only 27% of single-token inference FLOPs and 10% of KV cache compared with DeepSeek-V3.2.",
+      "url": "https://arxiv.org/html/2606.19348",
+      "loc": "Abstract"
+    },
+    {
+      "text": "Training stability was addressed directly: mHC bounds the residual mixing norm, and SwiGLU clamping removed the outlier-driven loss spikes at trillion-parameter scale.",
+      "quote": "effectively eliminates outliers and substantially aids in stabilizing the training process, without compromising performance",
+      "url": "https://arxiv.org/html/2606.19348",
+      "loc": "Sec. 4.2.3, SwiGLU Clamping"
+    },
+    {
+      "text": "The base model beats the previous DeepSeek foundation model across reasoning, coding, long-context and knowledge benchmarks.",
+      "quote": "DeepSeek-V4-Pro-Base further extends this advantage to set a new performance standard among DeepSeek foundation models",
+      "url": "https://arxiv.org/html/2606.19348",
+      "loc": "Sec. 1, Introduction"
+    }
+  ],
+  "weaknesses": [
+    {
+      "text": "The authors say the design is deliberately complex, keeping many separately validated components rather than a minimal architecture, and plan to simplify it later.",
+      "origin": "paper-limitations",
+      "quote": "To minimize risk, we retained many preliminarily validated components and tricks, which, while effective, made the architecture relatively complex.",
+      "url": "https://arxiv.org/html/2606.19348",
+      "loc": "Sec. 6, Conclusion, Limitations, and Future Directions"
+    },
+    {
+      "text": "Naive CSA implementations materialise a full FP32 indexer score tensor, which reaches 256 GB at 65,536 tokens with V4-Flash dimensions and exceeds single-GPU memory; a separate streaming top-k kernel was needed.",
+      "origin": "later-work",
+      "quote": "that intermediate is 256 GB at sequence length S=65,536, exceeding any single-GPU high-bandwidth-memory (HBM) budget",
+      "url": "https://arxiv.org/abs/2605.02568",
+      "loc": "Abstract"
+    },
+    {
+      "text": "The 20-iteration Sinkhorn projection used for mHC only approximates double stochasticity, and a follow-up paper reports the approximation gap can accumulate with depth and that efficient Sinkhorn needs specialised CUDA kernels.",
+      "origin": "later-work",
+      "quote": "finite SK iterations do not guarantee exact doubly stochasticity, leaving an approximation gap that can accumulate through network depth and undermine stability",
+      "url": "https://arxiv.org/abs/2601.05732",
+      "loc": "Abstract"
+    }
+  ],
+  "links": {
+    "paper": "https://arxiv.org/abs/2606.19348",
+    "config": "https://huggingface.co/deepseek-ai/DeepSeek-V4-Pro/raw/main/config.json",
+    "code": "https://huggingface.co/deepseek-ai/DeepSeek-V4-Pro/tree/main/inference"
+  },
+  "unreachable": [],
+  "confidence_notes": "config.json lists 62 compress_ratios for 61 layers; the trailing 0 is assumed to belong to the single MTP module, so layers 1-2 are HCA and layers 3-61 alternate CSA/HCA starting and ending with CSA. Normalisation placement is not stated explicitly; it is described as inheriting DeepSeek-V3 defaults. StreamIndex (arXiv:2605.02568) attributes CSA to both DeepSeek-V3.2 and V4, so where the compression component first appeared is less clear than the V4 paper implies; the DSA selection stage is definitely from V3.2. '1.6T' is the paper's rounded figure, not an exact parameter count. The two adopted_by entries are post-V4 papers reusing the mechanisms, not necessarily trained at the same scale."
+}

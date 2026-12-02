@@ -1,0 +1,242 @@
+{
+ "id": "inkling2-mini",
+ "name": "Inkling 2 Mini",
+ "org": "Thinking Machines Lab",
+ "date": "2026-11-20",
+ "family": "looped",
+ "params": {
+  "total": "26.4B",
+  "active": "3.4B"
+ },
+ "arch": {
+  "d": 2304,
+  "vocab": 201024,
+  "ctx": 1048576,
+  "n_layers": 24,
+  "norm": "rmsnorm (config rms_norm_eps 1e-06, value-norm without gamma); pre/post placement not stated in the sources used",
+  "pos": "learned-relative (learned relative position logits; config d_rel 16, rel_extent 1024, plus log-scaling with floor 8192 and alpha 0.1)",
+  "act": "swiglu",
+  "mtp_modules": 3,
+  "layer_pattern": "24 stored layers in four blocks of six: layers 0-5 once, layers 6-17 three times with shared weights (36 applications), layers 18-23 once; 48 layer applications per token. Every block has 5 sliding-window layers and 1 full-attention layer. MoE FFN in all layers.",
+  "attention": {
+   "type": "other (hybrid: 5 sliding-window layers + 1 full-attention layer per block)",
+   "heads": 24,
+   "kv_heads": 8,
+   "head_dim": 128,
+   "window": 1024,
+   "notes": "GQA with 24 query and 8 KV heads. Learned relative position logits, a learned attention sink and an output gate; full-attention layers use dynamic key and value convolutions. Config also sets qk_l2_clip_threshold 22.627 and rel_l2_clip_threshold 8.0, use_value_norm_no_gamma, and a 4-wide short convolution (sconv_kernel_size 4). Each loop pass keeps its own KV and short-convolution state."
+  },
+  "ffn": {
+   "type": "moe",
+   "experts": 128,
+   "active_experts": 8,
+   "shared_experts": 0,
+   "expert_hidden": 1152,
+   "router": "softmax (top-8 of 128, selected scores normalized and scaled by 8; gate bias enabled, gate/up softcaps 4.0 and 25.0)",
+   "notes": "No shared experts (n_shared_experts 0). Started training at sparsity 48 with 8 of 384 experts, then two-thirds of experts were pruned to the 128 most used per layer and healed on 1T distilled tokens. Expert weights are natively NVFP4, last 4 layers MXFP8."
+  },
+  "residual": "attention-residuals",
+  "other": "Looped core (config loop_config: core_start 6, core_end 18, num_passes 3, gate_rank 64). Every pass starts from the prelude (block 1) output; passes 2 and 3 also read the previous pass's 'message' through four rank-64 gates into the query, key, value and MoE inputs, with gates initialized to block the message so looping is introduced stably during training. Native multimodal: 23-layer vision transformer (hidden 1024, 16 heads) projects into the 2304-wide text space. 3-layer DSpark MTP head reads decoder visits 5, 23, 41 and the final state at index 48 (config mtp target_layer_ids [5, 23, 41, 48])."
+ },
+ "arch_sources": {
+  "d": {
+   "url": "https://huggingface.co/thinkingmachines/Inkling-2-Mini/raw/main/config.json",
+   "loc": "text_config.hidden_size"
+  },
+  "vocab": {
+   "url": "https://huggingface.co/thinkingmachines/Inkling-2-Mini/raw/main/config.json",
+   "loc": "text_config.vocab_size"
+  },
+  "ctx": {
+   "url": "https://huggingface.co/thinkingmachines/Inkling-2-Mini/raw/main/config.json",
+   "loc": "text_config.model_max_length"
+  },
+  "n_layers": {
+   "url": "https://huggingface.co/thinkingmachines/Inkling-2-Mini/raw/main/config.json",
+   "loc": "text_config.num_hidden_layers"
+  },
+  "norm": {
+   "url": "https://huggingface.co/thinkingmachines/Inkling-2-Mini/raw/main/config.json",
+   "loc": "text_config.rms_norm_eps, use_value_norm_no_gamma"
+  },
+  "pos": {
+   "url": "https://huggingface.co/blog/inkling2mini",
+   "loc": "What is new with Inkling 2 Mini; config.json text_config.d_rel, rel_extent, log_scaling_n_floor, log_scaling_alpha"
+  },
+  "act": {
+   "url": "https://huggingface.co/blog/inkling2mini",
+   "loc": "What is new with Inkling 2 Mini"
+  },
+  "mtp_modules": {
+   "url": "https://huggingface.co/blog/inkling2mini",
+   "loc": "Speculative decoding; config.json mtp_config.num_hidden_layers"
+  },
+  "layer_pattern": {
+   "url": "https://thinkingmachines.ai/news/inkling-2-mini/",
+   "loc": "Architecture and training / Looping design; config.json text_config.local_layer_ids"
+  },
+  "attention": {
+   "url": "https://huggingface.co/thinkingmachines/Inkling-2-Mini/raw/main/config.json",
+   "loc": "text_config.num_attention_heads, num_key_value_heads, head_dim, sliding_window_size, local_layer_ids; HF blog What is new with Inkling 2 Mini"
+  },
+  "ffn": {
+   "url": "https://huggingface.co/thinkingmachines/Inkling-2-Mini/raw/main/config.json",
+   "loc": "text_config.n_routed_experts, num_experts_per_tok, n_shared_experts, intermediate_size, route_scale, use_gate_bias; HF blog What is new with Inkling 2 Mini"
+  },
+  "residual": {
+   "url": "https://thinkingmachines.ai/news/inkling-2-mini/",
+   "loc": "Looping design"
+  },
+  "other": {
+   "url": "https://thinkingmachines.ai/news/inkling-2-mini/",
+   "loc": "Looping design, Pruning and healing; HF blog Speculative decoding; config.json loop_config"
+  }
+ },
+ "novelty": [
+  {
+   "mechanism": "Looped transformer (middle blocks repeated with shared weights)",
+   "status": "made-mainstream-here",
+   "earliest_known": "Universal Transformers, Dehghani et al., 2018 (arXiv:1807.03819, https://arxiv.org/abs/1807.03819); looped LMs were later scaled by Ouro, Zhu et al., 2025 (arXiv:2510.25741, https://arxiv.org/abs/2510.25741)",
+   "evidence": {
+    "text": "The post frames looping as prior art it builds on, citing Universal Transformers, and positions its own contribution as applying it in a released open-weights MoE rather than inventing the idea.",
+    "quote": "This design builds on prior work on looped transformers and is motivated by the intuition that the middle layers of the model carry more abstract reasoning",
+    "url": "https://thinkingmachines.ai/news/inkling-2-mini/",
+    "loc": "Looping design",
+    "ok": true
+   }
+  },
+  {
+   "mechanism": "Gated cross-pass message injected into query, key, value and MoE inputs",
+   "status": "introduced-here",
+   "earliest_known": "No earlier proposal found. Nearest prior looped LMs are Universal Transformers (2018, https://arxiv.org/abs/1807.03819) and Ouro (2025, https://arxiv.org/abs/2510.25741), which reuse layers but do not add a learned previous-pass message to per-layer inputs.",
+   "evidence": {
+    "text": "Each looped layer pulls a message from the previous pass with its own learned query, and small gates decide how much of the current input to drop and how much message to add, so each pass refines the previous one while still starting from the prelude output.",
+    "quote": "Each looped layer reads a message from the previous pass's outputs with its own learned query (one message for its query, key, value and MLP inputs).",
+    "url": "https://huggingface.co/blog/inkling2mini",
+    "loc": "What is new with Inkling 2 Mini",
+    "ok": true
+   }
+  },
+  {
+   "mechanism": "Attention residuals (learned per-layer mix of earlier block outputs)",
+   "status": "adopted",
+   "earliest_known": "Attention Residuals, Kimi Team (Guangyu Chen et al.), 2026 (arXiv:2603.15031, https://arxiv.org/abs/2603.15031)",
+   "evidence": {
+    "text": "The model replaces a single running residual sum with per-layer learned mixes of earlier block outputs, which the post says lets richer information pass between loop iterations; the post credits Kimi's Attention Residuals for the mechanism.",
+    "quote": "Instead of adding every layer’s output into one running sum, each layer reads the outputs of the earlier blocks and learns its own mix of them.",
+    "url": "https://thinkingmachines.ai/news/inkling-2-mini/",
+    "loc": "Looping design",
+    "ok": true
+   }
+  }
+ ],
+ "adopted_by": [],
+ "summary": "A 26.4B mixture-of-experts model whose 12 middle layers run three times with shared weights: 48 layer applications per token from 24 stored layers.",
+ "explanation": [
+  {
+   "text": "The checkpoint stores 24 decoder layers in four six-layer blocks and repeats only the two middle blocks, which gives 48 layer applications per token.",
+   "quote": "Inkling 2 Mini has 24 layers, divided into four blocks of six layers each. The two middle blocks run three times, while the first and last blocks each run once.",
+   "url": "https://thinkingmachines.ai/news/inkling-2-mini/",
+   "loc": "Looping design",
+   "ok": true
+  },
+  {
+   "text": "Every pass through the middle blocks starts from the output of the first block. The second and third passes also read the middle blocks' outputs from the previous pass, which the lab calls the message.",
+   "quote": "Every pass starts with the output of the prelude (the first block). The second and third passes through the middle blocks also read the middle blocks’ outputs from the previous pass, which we call the message.",
+   "url": "https://thinkingmachines.ai/news/inkling-2-mini/",
+   "loc": "Looping design",
+   "ok": true
+  },
+  {
+   "text": "Four rank-64 gates carry information between passes by mixing a message from the previous pass into the query, key, value and MoE inputs.",
+   "quote": "Four rank-64 gates mix separate messages into the query, key, value, and MoE inputs.",
+   "url": "https://huggingface.co/blog/inkling2mini",
+   "loc": "What is new with Inkling 2 Mini",
+   "ok": true
+  },
+  {
+   "text": "Attention residuals replace a single accumulated residual stream with per-layer learned mixes of earlier block outputs, which the post says improves information flow between loops.",
+   "quote": "Instead of adding every layer’s output into one running sum, each layer reads the outputs of the earlier blocks and learns its own mix of them.",
+   "url": "https://thinkingmachines.ai/news/inkling-2-mini/",
+   "loc": "Looping design",
+   "ok": true
+  },
+  {
+   "text": "Attention is hybrid within each block, with five 1,024-token sliding-window layers followed by one full-attention layer, and every layer is a sparse MoE over 8 of 128 SwiGLU experts.",
+   "quote": "Each six-layer block has five sliding-window layers and one full-attention layer. The local window holds up to 1,024 tokens.",
+   "url": "https://huggingface.co/blog/inkling2mini",
+   "loc": "What is new with Inkling 2 Mini",
+   "ok": true
+  },
+  {
+   "text": "Sharing weights saves stored layers, not work or cache: all 48 visits are executed and each keeps its own keys and values.",
+   "quote": "The model still executes all 48 visits, and each visit keeps its own KV and short-convolution state.",
+   "url": "https://huggingface.co/blog/inkling2mini",
+   "loc": "What is new with Inkling 2 Mini",
+   "ok": true
+  }
+ ],
+ "strengths": [
+  {
+   "text": "Looping the middle 12 layers was the better placement, beating looping the last 12 on nearly every evaluation.",
+   "quote": "In our experiments, looping the middle 12 layers resulted in larger gains in accuracy than looping the last 12 on 27 out of 28 different evaluations.",
+   "url": "https://thinkingmachines.ai/news/inkling-2-mini/",
+   "loc": "Looping design",
+   "ok": true
+  },
+  {
+   "text": "On the lab's scaling ladder the looped model cost more to train, but a non-looping model needed 140% more inference compute to reach the same loss on 512k-token agentic traces.",
+   "quote": "The non-looping model cost 7.5% less compute to train, but required 140% more inference compute to match the looped version’s loss on 512k-token agentic traces.",
+   "url": "https://thinkingmachines.ai/news/inkling-2-mini/",
+   "loc": "Looping design",
+   "ok": true
+  },
+  {
+   "text": "On the variable-loop research model, the task length solved without a written chain of thought rose from 16 seconds at one pass to 37 seconds at three.",
+   "quote": "The no-CoT time horizon of TML-d24-varloop-research rises from 16 seconds at one pass to 37 seconds at three.",
+   "url": "https://thinkingmachines.ai/news/inkling-2-mini/",
+   "loc": "No-CoT capabilities",
+   "ok": true
+  },
+  {
+   "text": "Native low-bit training keeps the released checkpoint small enough for consumer and single-device local inference.",
+   "quote": "The model is distributed as a single checkpoint of about 20GB, in mixed NVFP4 and MXFP8 precisions.",
+   "url": "https://huggingface.co/thinkingmachines/Inkling-2-Mini",
+   "loc": "Sec. 2 Getting Started, Required hardware",
+   "ok": true
+  }
+ ],
+ "weaknesses": [
+  {
+   "text": "Looping adds serial computation but not factual storage: knowledge stays a function of total parameter count, so extra passes do not improve closed-book factual QA.",
+   "origin": "paper-limitations",
+   "quote": "While looping improves the model’s reasoning, it doesn’t enable its weights to store more facts—knowledge is mostly a function of total parameter count.",
+   "url": "https://thinkingmachines.ai/news/inkling-2-mini/",
+   "loc": "Capabilities",
+   "ok": true
+  },
+  {
+   "text": "Because the middle layers run three times, real compute per token is higher than the 3.4B active-parameter figure implies; the card counts 5.4B effective active parameters.",
+   "origin": "paper-limitations",
+   "quote": "Because the middle layers run three times, compute per token is higher than the active-parameter count alone suggests.",
+   "url": "https://huggingface.co/thinkingmachines/Inkling-2-Mini",
+   "loc": "Sec. 7 Bias, risks and limitations",
+   "ok": true
+  },
+  {
+   "text": "The model can get stuck re-checking its own work in long reasoning loops, so the card recommends capping output tokens and agent turns.",
+   "origin": "paper-limitations",
+   "quote": "In internal testing the model sometimes became stuck in long reasoning loops, or repeatedly re-checked its own work without making progress, particularly when debugging code.",
+   "url": "https://huggingface.co/thinkingmachines/Inkling-2-Mini",
+   "loc": "Sec. 7 Bias, risks and limitations",
+   "ok": true
+  }
+ ],
+ "links": {
+  "paper": "",
+  "config": "https://huggingface.co/thinkingmachines/Inkling-2-Mini/raw/main/config.json",
+  "code": ""
+ },
+ "unreachable": [],
+ "confidence_notes": "No paper exists: the release is a blog post plus a model card, and links.paper is left empty. Normalization placement is not stated anywhere in the fetched sources, so only the norm type is recorded. The position field reads the blog's 'learned relative position logits' together with config d_rel/rel_extent/log_scaling, which is not RoPE; I describe it rather than picking the 'rope' label. Tied embeddings are not documented, so the field is omitted. Attention type is given as a described hybrid because the schema has no dedicated 'swa + full' value. Router behaviour (normalize selected scores, scale by 8) comes from the HF blog rather than the config, which only exposes route_scale. The 5 sliding-window / 1 full split per block is confirmed by config local_layer_ids (20 local layers, 4 full). adopted_by is empty because the release is four days old and I found no later model citing it. The 'introduced-here' status for the gated cross-pass message rests on the HF blog describing it as the model's own approach and on not finding an earlier paper, not on an explicit priority claim."
+}

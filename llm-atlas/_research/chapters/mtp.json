@@ -1,0 +1,179 @@
+{
+  "id": "mtp",
+  "title": "Predicting more than one token",
+  "plain_explanation": "A standard language model is trained to name the single next token after each position, so each position yields one training signal. Multi-token prediction asks for several tokens ahead at once: from the same hidden state, n output heads each predict token t+1, t+2, up to t+n. The shared trunk runs once, so training cost is roughly unchanged, and the loss is a sum of cross-entropies. The extra heads push the hidden state to encode where the text is going, not only the next local step. At inference there are two choices. You can discard the extra heads and decode exactly as before, paying nothing extra. Or you can let them draft several tokens, then have the main model verify the whole draft in one parallel forward pass and keep the longest correct prefix. That second use is self-speculative decoding: it trades extra arithmetic for fewer sequential model calls, and it preserves the output distribution when the verification sampling is done correctly.",
+  "steps": [
+    "A training sequence enters the shared transformer trunk, which produces one hidden vector per position.",
+    "From the hidden vector at position t, head 1 emits a distribution over token t+1, head 2 over token t+2, and so on up to n heads.",
+    "Each head's cross-entropy against the actual future token is summed into the multi-token loss; gradients flow back into the shared trunk.",
+    "The heads run one at a time during the backward pass, so only one vocabulary-sized logit matrix is alive in GPU memory at once.",
+    "At inference, the extra heads can be detached, leaving ordinary left-to-right decoding driven by head 1 alone.",
+    "Alternatively, heads 1 to n write n candidate tokens into a draft block ahead of the current position.",
+    "The main model scores the entire draft block in a single parallel forward pass, and a left-to-right acceptance test keeps the longest matching prefix plus one corrected token; the rest of the block is discarded and redrafted."
+  ],
+  "origin": [
+    {
+      "what": "Earliest of the works cited by Gloeckle et al. to train on several future tokens at every position: a future n-gram prediction objective for sequence-to-sequence pretraining, with n separate prediction streams at different offsets.",
+      "paper": "ProphetNet: Predicting Future N-gram for Sequence-to-Sequence Pre-training (2020)",
+      "url": "https://arxiv.org/abs/2001.04063",
+      "quote": "Instead of optimizing one-step-ahead prediction in the traditional sequence-to-sequence model, the ProphetNet is optimized by n-step ahead prediction",
+      "loc": "Abstract"
+    },
+    {
+      "what": "Introduced blockwise parallel decoding: the model emits several future tokens with extra output heads, then backs off to the longest prefix validated by the model itself. This is the inference-side ancestor of self-speculative decoding.",
+      "paper": "Blockwise Parallel Decoding for Deep Autoregressive Models (2018)",
+      "url": "https://arxiv.org/abs/1811.03115",
+      "quote": "To overcome this limitation, we propose a novel blockwise parallel decoding scheme in which we make predictions for multiple time steps in parallel then back off to the longest prefix validated by a scoring model.",
+      "loc": "Abstract"
+    }
+  ],
+  "milestones": [
+    {
+      "year": 2018,
+      "model_or_paper": "Stern, Shazeer & Uszkoreit, blockwise parallel decoding",
+      "what_changed": "Showed that extra output heads can propose several tokens at once and a single verification pass can accept a prefix, cutting the number of sequential decoding iterations.",
+      "url": "https://arxiv.org/abs/1811.03115",
+      "quote": "achieving iteration reductions of up to 2x over a baseline greedy decoder with no loss in quality, or up to 7x in exchange for a slight decrease in performance",
+      "loc": "Abstract"
+    },
+    {
+      "year": 2020,
+      "model_or_paper": "Qi et al., ProphetNet",
+      "what_changed": "Turned prediction of several future tokens into a pretraining objective, arguing it encourages planning and prevents overfitting to strong local correlations.",
+      "url": "https://arxiv.org/abs/2001.04063",
+      "quote": "the ProphetNet is optimized by n-step ahead prediction that predicts the next n tokens simultaneously based on previous context tokens at each time step.",
+      "loc": "Abstract"
+    },
+    {
+      "year": 2022,
+      "model_or_paper": "Leviathan, Kalman & Matias, speculative decoding",
+      "what_changed": "Made the draft-and-verify idea exact: a small approximation model proposes tokens and a rejection-sampling rule lets the large model verify them in parallel without changing the output distribution, and without retraining.",
+      "url": "https://arxiv.org/abs/2211.17192",
+      "quote": "In this work we introduce speculative decoding - an algorithm to sample from autoregressive models faster without any changes to the outputs, by computing several tokens in parallel.",
+      "loc": "Abstract"
+    },
+    {
+      "year": 2024,
+      "model_or_paper": "Gloeckle et al., multi-token prediction",
+      "what_changed": "Moved multi-token training from a small-scale trick to a scaled pretraining loss: n independent heads on a shared trunk, compute-matched against next-token baselines, with the extra heads reused for self-speculative decoding.",
+      "url": "https://arxiv.org/abs/2404.19737",
+      "quote": "at each position in the training corpus, we ask the model to predict the following n tokens using n independent output heads, operating on top of a shared model trunk.",
+      "loc": "Abstract"
+    },
+    {
+      "year": 2024,
+      "model_or_paper": "DeepSeek-V3, MTP modules",
+      "what_changed": "Shipped MTP in a 671B-parameter mixture-of-experts model, but changed the architecture: instead of parallel heads, D sequential modules each consume the previous depth's hidden state plus the embedding of the next token, keeping a full causal chain. At inference the modules are dropped or reused as a draft model.",
+      "url": "https://arxiv.org/html/2412.19437v2",
+      "quote": "we sequentially predict additional tokens and keep the complete causal chain at each prediction depth.",
+      "loc": "Section 2.2 Multi-Token Prediction"
+    }
+  ],
+  "measured_effects": [
+    {
+      "claim": "At 13B parameters, models trained with multi-token prediction solve more coding problems than compute-matched next-token models.",
+      "number": "+12% HumanEval, +17% MBPP (pass@1), 13B models",
+      "url": "https://arxiv.org/abs/2404.19737",
+      "quote": "solves 12 % more problems on HumanEval and 17 % more on MBPP than comparable next-token models",
+      "loc": "Abstract"
+    },
+    {
+      "claim": "With four heads, greedy self-speculative decoding on a 7B model gives roughly three times the decoding speed while accepting about 2.5 of every 3 drafted tokens on code.",
+      "number": "3.0x on code, 2.5 of 3 suggestions accepted, 2.7x on text; 6.4x for the 8-byte model",
+      "url": "https://arxiv.org/html/2404.19737",
+      "quote": "Pretraining with multi-token prediction allows the additional heads to be much more accurate than a simple finetuning of a next-token prediction model",
+      "loc": "Section 3.2 Faster inference"
+    },
+    {
+      "claim": "The speedup is not a small-batch artifact: it was measured at the largest batch size tested and reported as constant across batch sizes.",
+      "number": "batch size 42; 3.05x on code, 2.74x on Wikipedia, 2.67x on books with 4 heads",
+      "url": "https://arxiv.org/html/2404.19737",
+      "quote": "The speedup was evaluated at the maximal batch size of 42, but is constant across batch sizes",
+      "loc": "Table S2 caption, Appendix A"
+    },
+    {
+      "claim": "DeepSeek-V3 predicts two tokens per position and reports that the second token is accepted most of the time, giving a measured throughput gain.",
+      "number": "85% to 90% acceptance of the second token; 1.8x tokens per second",
+      "url": "https://arxiv.org/html/2412.19437v2",
+      "quote": "Based on our evaluation, the acceptance rate of the second token prediction ranges between 85% and 90% across various generation topics, demonstrating consistent reliability.",
+      "loc": "Section 5.4.3 Multi-Token Prediction Evaluation"
+    },
+    {
+      "claim": "In ablations at two model scales, adding a single-depth MTP module improved most benchmarks, including a large jump on HumanEval for the 228.7B-parameter MoE.",
+      "number": "HumanEval pass@1 44.5 to 53.7 (large MoE); 20.7 to 26.8 (small MoE); inference cost unchanged",
+      "url": "https://arxiv.org/html/2412.19437v2",
+      "quote": "The MTP strategy consistently enhances the model performance on most of the evaluation benchmarks.",
+      "loc": "Table 4 and Section 4.5.1"
+    },
+    {
+      "claim": "Speculative decoding, the draft-and-verify half of the story, accelerated an 11B T5 model by 2-3x with unchanged outputs.",
+      "number": "2X-3X on T5-XXL; up to 3.4X at temperature 0",
+      "url": "https://arxiv.org/abs/2211.17192",
+      "quote": "We demonstrate it on T5-XXL and show a 2X-3X acceleration compared to the standard T5X implementation, with identical outputs.",
+      "loc": "Abstract"
+    }
+  ],
+  "tradeoffs": [
+    {
+      "claim": "The benefit reverses at small model sizes: below roughly the tested scale, multi-token models are worse than next-token baselines.",
+      "url": "https://arxiv.org/html/2404.19737",
+      "quote": "Multi-token prediction models are worse than the baseline for small model sizes, but outperform the baseline at scale.",
+      "loc": "Figure 3 caption"
+    },
+    {
+      "claim": "On natural-language multiple-choice benchmarks, four-token prediction slightly hurts, and even two-token prediction only matches the baseline.",
+      "url": "https://arxiv.org/html/2404.19737",
+      "quote": "The 2 future token model has the same performance as the baseline and the 4 future token model regresses a bit.",
+      "loc": "Figure 5 caption, Section 3.7"
+    },
+    {
+      "claim": "The advantage shrinks when the same data is repeated for several epochs, so the loss is not a substitute for fresh tokens.",
+      "url": "https://arxiv.org/html/2404.19737",
+      "quote": "Multi-token training still maintains an edge on next-token prediction when trained on multiple epochs of the same data.",
+      "loc": "Section 3.5 Training for multiple epochs"
+    },
+    {
+      "claim": "The engineering cost is memory, not FLOPs: vocabulary-sized logit tensors for every head dominate GPU memory unless the heads are forwarded and backwarded one at a time.",
+      "url": "https://arxiv.org/html/2404.19737",
+      "quote": "logit vectors become the GPU memory usage bottleneck",
+      "loc": "Section 2, Memory-efficient implementation"
+    },
+    {
+      "claim": "Speculative decoding buys latency by spending more compute, so it does nothing when compute is the binding constraint.",
+      "url": "https://arxiv.org/html/2211.17192v2",
+      "quote": "One limitation of speculative execution in general, and of speculative decoding in particular, is that latency is improved through increased concurrency at the cost of an increased number of arithmetic operations.",
+      "loc": "Section 6 Discussion"
+    },
+    {
+      "claim": "The exact-output guarantee depends on the rejection-sampling rule; earlier multi-token decoders only supported greedy decoding and needed a specially trained model.",
+      "url": "https://arxiv.org/html/2211.17192v2",
+      "quote": "However, it only supports greedy decoding (temperature=0) and not the general stochastic setting, it requires additional training of a custom model",
+      "loc": "Section 5 Related work, on Blockwise Parallel Decoding"
+    },
+    {
+      "claim": "DeepSeek treats MTP as a training-time device: the modules are discarded or reused at inference, so the base model pays no extra inference cost.",
+      "url": "https://arxiv.org/html/2412.19437v2",
+      "quote": "Our MTP strategy mainly aims to improve the performance of the main model, so during inference, we can directly discard the MTP modules",
+      "loc": "Section 2.2 MTP in Inference"
+    },
+    {
+      "claim": "DeepSeek shares the embedding matrix and output head between the MTP modules and the main model, which is what keeps the extra depth cheap in parameters.",
+      "url": "https://arxiv.org/html/2412.19437v2",
+      "quote": "This arrangement enables the physical sharing of parameters and gradients, of the shared embedding and output head, between the MTP module and the main model.",
+      "loc": "Section 3.2.3 Shared Embedding and Output Head for Multi-Token Prediction"
+    }
+  ],
+  "formulas": [
+    "next-token loss: L_1 = - sum_t log P_theta(x_{t+1} | x_{t:1})",
+    "multi-token loss: L_n = - sum_t log P_theta(x_{t+n:t+1} | x_{t:1})",
+    "factorised per head: P_theta(x_{t+i} | x_{t:1}) = softmax(f_u(f_{h_i}(f_s(x_{t:1})))), for i = 1..n",
+    "DeepSeek MTP module input: h'^k_i = M_k [ RMSNorm(h^{k-1}_i) ; RMSNorm(Emb(t_{i+k})) ], with h^0_i the main model's hidden state",
+    "DeepSeek MTP objective: L_MTP = (lambda / D) * sum_{k=1..D} L_MTP^k, using lambda = 0.3 then 0.1, D = 1",
+    "peak training memory with n heads: O(n*V + d) naively, reduced to O(V + d) by sequential head forward/backward",
+    "speculative decoding expected tokens per target-model call: E[#tokens] = (1 - alpha^(gamma+1)) / (1 - alpha)",
+    "speculative decoding walltime speedup: (1 - alpha^(gamma+1)) / ((1 - alpha) * (gamma*c + 1)), where c is the draft model's cost as a fraction of the target model's",
+    "acceptance rate: alpha = E[min(p(x), q(x))] = 1 - E[D_LK(p, q)]"
+  ],
+  "unreachable": [],
+  "confidence_notes": "All three starting sources were fetched and read in this session, plus the two precursor papers. The 'first' claim is bounded by the literature these papers cite: ProphetNet (January 2020) is the earliest multi-future-token pretraining objective among Gloeckle et al.'s references, and Gloeckle et al. themselves describe multi-token prediction as previously studied by Qi et al. (2020). I did not survey pre-2020 work beyond that citation chain, so treat ProphetNet as earliest-known rather than provably first. Gloeckle et al.'s headline gains vary by setting: their Table 1 at 1T tokens shows four-token HumanEval at 31.6 versus 31.7 for the baseline, so the 12%/17% figures come from the separate 13B scaling experiment, not from every run. The 3.0x/2.7x figures are from prose in Section 3.2; Table S2 lists 3.05x/2.74x/2.67x for four heads at batch size 42. DeepSeek-V3 uses D = 1, so 'MTP' there means one extra predicted token and the 85-90% acceptance figure refers only to that second token. Quotes containing inline LaTeX or rendered symbols were avoided where possible; numbers that appear only inside tables or equations are reported in the 'number' field rather than quoted."
+}

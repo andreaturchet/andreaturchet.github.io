@@ -1,0 +1,266 @@
+{
+ "id": "transformer",
+ "name": "Transformer (big)",
+ "org": "Google Brain and Google Research",
+ "date": "2017-06-12",
+ "family": "encdec",
+ "params": {
+  "total": "213M",
+  "active": null
+ },
+ "arch": {
+  "d": 1024,
+  "vocab": 37000,
+  "n_layers": 6,
+  "norm": "layernorm, post-norm: applied to the sum of the sub-layer input and the sub-layer output",
+  "pos": "sinusoidal",
+  "act": "relu",
+  "tied_embeddings": true,
+  "mtp_modules": 0,
+  "layer_pattern": "6 encoder layers, each [multi-head self-attention -> add + LayerNorm -> position-wise FFN -> add + LayerNorm]; 6 decoder layers, each [masked multi-head self-attention -> add + LayerNorm -> cross-attention over encoder output -> add + LayerNorm -> position-wise FFN -> add + LayerNorm]; dense FFN in every layer",
+  "attention": {
+   "type": "mha",
+   "heads": 16,
+   "kv_heads": 16,
+   "head_dim": 64,
+   "window": 0,
+   "notes": "Scaled dot-product attention with scores divided by sqrt(d_k); projections to d_k = d_v = 64 per head, heads concatenated and projected by W_O. Encoder self-attention is unmasked; decoder self-attention is causally masked; a third, cross-attention sub-layer in each decoder layer takes queries from the decoder and keys/values from the encoder output. Table 3's big row leaves d_k and d_v blank, so they inherit the base values of 64."
+  },
+  "ffn": {
+   "type": "dense",
+   "hidden": 4096,
+   "experts": 0,
+   "active_experts": 0,
+   "shared_experts": 0,
+   "expert_hidden": 0,
+   "router": "",
+   "notes": "Two linear layers with ReLU between them, applied identically and independently to each position; separate parameters per layer."
+  },
+  "residual": "standard",
+  "other": "Encoder-decoder design. Decoder embeddings are offset by one position so that prediction at position i depends only on outputs before i. Input embedding, output embedding and pre-softmax linear layer share one weight matrix, and embedding weights are multiplied by sqrt(d_model). Big model uses dropout 0.3 on sub-layer outputs and on embedding-plus-position sums, label smoothing 0.1, and was trained for 300000 steps on 8 P100 GPUs."
+ },
+ "arch_sources": {
+  "params.total": {
+   "url": "https://arxiv.org/html/1706.03762v7",
+   "loc": "Table 3, big row (params x10^6 = 213)"
+  },
+  "arch.d": {
+   "url": "https://arxiv.org/html/1706.03762v7",
+   "loc": "Table 3, big row (d_model = 1024)"
+  },
+  "arch.vocab": {
+   "url": "https://arxiv.org/html/1706.03762v7",
+   "loc": "Sec. 5.1"
+  },
+  "arch.n_layers": {
+   "url": "https://arxiv.org/html/1706.03762v7",
+   "loc": "Table 3, big row (N = 6); Sec. 3.1"
+  },
+  "arch.norm": {
+   "url": "https://arxiv.org/html/1706.03762v7",
+   "loc": "Sec. 3.1"
+  },
+  "arch.pos": {
+   "url": "https://arxiv.org/html/1706.03762v7",
+   "loc": "Sec. 3.5"
+  },
+  "arch.act": {
+   "url": "https://arxiv.org/html/1706.03762v7",
+   "loc": "Sec. 3.3"
+  },
+  "arch.tied_embeddings": {
+   "url": "https://arxiv.org/html/1706.03762v7",
+   "loc": "Sec. 3.4"
+  },
+  "arch.mtp_modules": {
+   "url": "https://arxiv.org/html/1706.03762v7",
+   "loc": "Sec. 3.1 (no auxiliary prediction heads described)"
+  },
+  "arch.layer_pattern": {
+   "url": "https://arxiv.org/html/1706.03762v7",
+   "loc": "Sec. 3.1, Figure 1"
+  },
+  "arch.attention.heads": {
+   "url": "https://arxiv.org/html/1706.03762v7",
+   "loc": "Table 3, big row (h = 16)"
+  },
+  "arch.attention.head_dim": {
+   "url": "https://arxiv.org/html/1706.03762v7",
+   "loc": "Table 3 caption and big row (d_k/d_v unlisted, inherit base 64)"
+  },
+  "arch.attention.notes": {
+   "url": "https://arxiv.org/html/1706.03762v7",
+   "loc": "Sec. 3.2.1, Sec. 3.2.2, Sec. 3.2.3"
+  },
+  "arch.ffn.hidden": {
+   "url": "https://arxiv.org/html/1706.03762v7",
+   "loc": "Table 3, big row (d_ff = 4096)"
+  },
+  "arch.ffn.notes": {
+   "url": "https://arxiv.org/html/1706.03762v7",
+   "loc": "Sec. 3.3"
+  },
+  "arch.residual": {
+   "url": "https://arxiv.org/html/1706.03762v7",
+   "loc": "Sec. 3.1"
+  },
+  "arch.other": {
+   "url": "https://arxiv.org/html/1706.03762v7",
+   "loc": "Sec. 3.1, Sec. 3.4, Sec. 5.4, Table 3"
+  }
+ },
+ "novelty": [
+  {
+   "mechanism": "attention-only sequence transduction (no recurrence, no convolution)",
+   "status": "introduced-here",
+   "earliest_known": "Attention Is All You Need, 2017, https://arxiv.org/abs/1706.03762",
+   "evidence": {
+    "text": "The authors state that the Transformer is the first transduction model whose input and output representations are computed entirely by self-attention, without sequence-aligned RNNs or convolutions.",
+    "quote": "the Transformer is the first transduction model relying entirely on self-attention to compute representations of its input and output without using sequence-aligned RNNs or convolution",
+    "url": "https://arxiv.org/html/1706.03762v7",
+    "loc": "Sec. 2",
+    "ok": true
+   }
+  },
+  {
+   "mechanism": "multi-head attention",
+   "status": "introduced-here",
+   "earliest_known": "Attention Is All You Need, 2017, https://arxiv.org/abs/1706.03762",
+   "evidence": {
+    "text": "An author footnote credits Noam Shazeer with proposing multi-head attention for this paper; the paper presents it as a new mechanism that projects queries, keys and values h times in parallel.",
+    "quote": "Noam proposed scaled dot-product attention, multi-head attention and the parameter-free position representation and became the other person involved in nearly every detail.",
+    "url": "https://arxiv.org/html/1706.03762v7",
+    "loc": "Title page footnote",
+    "ok": true
+   }
+  },
+  {
+   "mechanism": "fixed sinusoidal positional encoding",
+   "status": "introduced-here",
+   "earliest_known": "Attention Is All You Need, 2017, https://arxiv.org/abs/1706.03762",
+   "evidence": {
+    "text": "The paper introduces sine and cosine position encodings of geometrically spaced wavelengths, chosen so the model can attend by relative position and possibly extrapolate to longer sequences than seen in training.",
+    "quote": "We chose this function because we hypothesized it would allow the model to easily learn to attend by relative positions",
+    "url": "https://arxiv.org/html/1706.03762v7",
+    "loc": "Sec. 3.5",
+    "ok": true
+   }
+  },
+  {
+   "mechanism": "self-attention (intra-attention)",
+   "status": "adopted",
+   "earliest_known": "Long Short-Term Memory-Networks for Machine Reading, 2016, https://arxiv.org/abs/1601.06733",
+   "evidence": {
+    "text": "The paper defines self-attention and cites earlier uses in reading comprehension, summarization, entailment and sentence representation learning, so the mechanism itself predates this work.",
+    "quote": "Self-attention, sometimes called intra-attention is an attention mechanism relating different positions of a single sequence in order to compute a representation of the sequence.",
+    "url": "https://arxiv.org/html/1706.03762v7",
+    "loc": "Sec. 2",
+    "ok": true
+   }
+  }
+ ],
+ "adopted_by": [
+  {
+   "model": "BERT",
+   "mechanism": "Transformer encoder stack (multi-head self-attention plus position-wise FFN, repeated in layers)",
+   "url": "https://arxiv.org/html/1810.04805v2",
+   "quote": "Because the use of Transformers has become common and our implementation is almost identical to the original",
+   "ok": true
+  },
+  {
+   "model": "Vision Transformer (ViT)",
+   "mechanism": "plain Transformer encoder applied to non-text token sequences",
+   "url": "https://arxiv.org/abs/2010.11929",
+   "quote": "a pure transformer applied directly to sequences of image patches can perform very well on image classification tasks",
+   "ok": true
+  }
+ ],
+ "summary": "Original encoder-decoder Transformer: stacked multi-head self-attention and feed-forward layers with sinusoidal positions, trained on translation; the template for nearly all later LLMs.",
+ "explanation": [
+  {
+   "text": "The model is an encoder-decoder stack in which attention and position-wise feed-forward layers replace recurrence and convolution entirely.",
+   "quote": "The Transformer follows this overall architecture using stacked self-attention and point-wise, fully connected layers for both the encoder and decoder",
+   "url": "https://arxiv.org/html/1706.03762v7",
+   "loc": "Sec. 3",
+   "ok": true
+  },
+  {
+   "text": "Each decoder layer adds a cross-attention sub-layer whose queries come from the decoder and whose keys and values come from the encoder output.",
+   "quote": "the queries come from the previous decoder layer, and the memory keys and values come from the output of the encoder",
+   "url": "https://arxiv.org/html/1706.03762v7",
+   "loc": "Sec. 3.2.3",
+   "ok": true
+  },
+  {
+   "text": "Attention is split into parallel heads so that different representation subspaces and positions can be attended to at once.",
+   "quote": "Multi-head attention allows the model to jointly attend to information from different representation subspaces at different positions.",
+   "url": "https://arxiv.org/html/1706.03762v7",
+   "loc": "Sec. 3.2.2",
+   "ok": true
+  },
+  {
+   "text": "Every layer contains a position-wise feed-forward network of two linear maps separated by a ReLU.",
+   "quote": "This consists of two linear transformations with a ReLU activation in between.",
+   "url": "https://arxiv.org/html/1706.03762v7",
+   "loc": "Sec. 3.3",
+   "ok": true
+  },
+  {
+   "text": "Order information enters only through fixed sine and cosine encodings added to the token embeddings.",
+   "quote": "we use sine and cosine functions of different frequencies",
+   "url": "https://arxiv.org/html/1706.03762v7",
+   "loc": "Sec. 3.5",
+   "ok": true
+  }
+ ],
+ "strengths": [
+  {
+   "text": "Removing recurrence lets training parallelise across positions, cutting translation training time to hours on eight GPUs while still reaching state of the art.",
+   "quote": "The Transformer allows for significantly more parallelization and can reach a new state of the art in translation quality after being trained for as little as twelve hours on eight P100 GPUs.",
+   "url": "https://arxiv.org/html/1706.03762v7",
+   "loc": "Sec. 1",
+   "ok": true
+  },
+  {
+   "text": "Any two positions are connected by a constant number of sequential operations, giving a short path for long-range dependencies.",
+   "quote": "a self-attention layer connects all positions with a constant number of sequentially executed operations",
+   "url": "https://arxiv.org/html/1706.03762v7",
+   "loc": "Sec. 4",
+   "ok": true
+  },
+  {
+   "text": "Individual attention heads learn distinct behaviours that appear tied to syntax and semantics, which the authors present as a side benefit.",
+   "quote": "Not only do individual attention heads clearly learn to perform different tasks, many appear to exhibit behavior related to the syntactic and semantic structure of the sentences.",
+   "url": "https://arxiv.org/html/1706.03762v7",
+   "loc": "Sec. 4",
+   "ok": true
+  }
+ ],
+ "weaknesses": [
+  {
+   "origin": "later-work",
+   "text": "Self-attention costs grow quadratically with sequence length, so the architecture cannot handle long inputs without a modified attention pattern.",
+   "quote": "Transformer-based models are unable to process long sequences due to their self-attention operation, which scales quadratically with the sequence length.",
+   "url": "https://arxiv.org/abs/2004.05150",
+   "loc": "Abstract",
+   "ok": true
+  },
+  {
+   "origin": "later-work",
+   "text": "The original post-LN placement makes training unstable at large learning rates and in practice requires a warm-up schedule, which slows optimisation.",
+   "quote": "To train a Transformer however, one usually needs a carefully designed learning rate warm-up stage, which is shown to be crucial to the final performance but will slow down the optimization and bring more hyper-parameter tunings.",
+   "url": "https://arxiv.org/abs/2002.04745",
+   "loc": "Abstract",
+   "ok": true
+  }
+ ],
+ "links": {
+  "paper": "https://arxiv.org/abs/1706.03762",
+  "config": "",
+  "code": "https://github.com/tensorflow/tensor2tensor"
+ },
+ "unreachable": [
+  "https://api.semanticscholar.org/graph/v1/paper/search?query=multi-head%20attention&fields=title,year,externalIds,abstract&limit=20&year=1990-2017"
+ ],
+ "confidence_notes": "All architecture numbers are the 'big' configuration on the bottom line of Table 3 (N=6, d_model=1024, d_ff=4096, h=16, P_drop=0.3, 213M parameters). Table 3 leaves d_k and d_v blank for the big row; per the caption, unlisted values match the base model, so head_dim is 64 (also 1024/16). 'vocab' is 37000, the shared BPE vocabulary of the English-German training data in Sec. 5.1; the English-French run used 32000 word-piece tokens instead, and the parsing experiments used 16000/32000, so the exact vocabulary depends on the task. 'n_layers' is 6 because the paper counts the 6 encoder and 6 decoder layers as separate 6-layer stacks, not a single 12-layer stack. The paper defines no fixed context window, so 'ctx' is omitted rather than guessed. BERT's 110M/340M figures in its Sec. 5.2 refer to full models, and BERT describes the encoder side only. Multi-head attention and sinusoidal encodings are marked introduced-here on the strength of the paper's own footnote and description; I could not run a Semantic Scholar search (rate limited) to look for earlier proposals of multi-head attention, so that judgement rests on the paper's claims plus the related-work section it cites."
+}

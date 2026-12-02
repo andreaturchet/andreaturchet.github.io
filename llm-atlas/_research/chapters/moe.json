@@ -1,0 +1,229 @@
+{
+  "id": "moe",
+  "title": "Mixture of experts",
+  "plain_explanation": "A mixture-of-experts layer replaces one dense feed-forward network with many parallel feed-forward networks, called experts, plus a small router. For each token, the router computes one score per expert, and only the top k scores are kept; k is often 1, 2 or 8. The token is sent to those k experts, their outputs are multiplied by the router weights, and the weighted results are added. Experts that were not selected do nothing for that token, so computation per token stays close to a dense model with k/N of the feed-forward width, while the model can store far more parameters. The total parameter count therefore grows with the number of experts, but the active parameter count, the part touched by one token, grows only with k. Because the router is trained by gradient descent, it tends to pick a few experts repeatedly; training usually adds a load-balancing loss, a per-expert bias, or a fixed expert capacity to spread tokens evenly.",
+  "steps": [
+    "A token vector arrives at the MoE sub-layer, which sits where the dense feed-forward block would be.",
+    "The router, a single linear layer, produces one logit per expert.",
+    "A softmax turns the logits into gate scores; during training, tunable Gaussian noise can be added to the logits first.",
+    "Only the top k gate scores survive; all other gates are set to zero and their experts are never run.",
+    "The token is copied into the input buffers of the k chosen experts, crossing devices when experts are spread over GPUs or TPUs; if a selected expert's buffer is already full, the token is dropped and only its residual path survives.",
+    "Each selected expert computes its feed-forward output for its share of the tokens; experts run independently and in parallel.",
+    "Each expert output is multiplied by its gate score, the k weighted outputs are summed, and the sum is added back through the residual connection."
+  ],
+  "origin": [
+    {
+      "what": "Mixture of experts as a whole-model architecture: a gating network weights the outputs of several expert networks, an idea later described as being introduced by Jacobs et al. (1991) and Jordan & Jacobs (1994).",
+      "paper": "Mixture-of-experts literature (Jacobs et al., 1991; Jordan & Jacobs, 1994), as cited in Shazeer et al. (2017)",
+      "url": "https://arxiv.org/abs/1701.06538",
+      "quote": "Since its introduction more than two decades ago (Jacobs et al., 1991; Jordan & Jacobs, 1994), the mixture-of-experts approach has been the subject of much research.",
+      "loc": "Section 1.3, Related work on Mixtures of Experts"
+    },
+    {
+      "what": "Sparsely-gated MoE layer inside a deep network: thousands of expert feed-forward networks, a trainable noisy top-k gate, and only a handful of experts evaluated per example, making capacity grow without a proportional compute cost.",
+      "paper": "Outrageously Large Neural Networks: The Sparsely-Gated Mixture-of-Experts Layer (2017)",
+      "url": "https://arxiv.org/abs/1701.06538",
+      "quote": "We introduce a Sparsely-Gated Mixture-of-Experts layer (MoE), consisting of up to thousands of feed-forward sub-networks.",
+      "loc": "Abstract"
+    }
+  ],
+  "milestones": [
+    {
+      "year": 2017,
+      "model_or_paper": "Shazeer et al., sparsely-gated MoE",
+      "what_changed": "Showed that a sparse top-k gate over many experts works at scale: a 137B-parameter MoE inserted between LSTM layers beat dense baselines on language modeling and translation at lower compute.",
+      "url": "https://arxiv.org/abs/1701.06538",
+      "quote": "We present model architectures in which a MoE with up to 137 billion parameters is applied convolutionally between stacked LSTM layers.",
+      "loc": "Abstract"
+    },
+    {
+      "year": 2020,
+      "model_or_paper": "GShard (Lepikhin et al.)",
+      "what_changed": "Moved MoE into the Transformer, replacing every other feed-forward layer, with top-2 gating, per-expert capacity, and an auxiliary load-balancing loss; scaled multilingual translation to over 600B parameters on 2048 TPU v3 chips.",
+      "url": "https://arxiv.org/abs/2006.16668",
+      "quote": "GShard enabled us to scale up multilingual neural machine translation Transformer model with Sparsely-Gated Mixture-of-Experts beyond 600 billion parameters using automatic sharding.",
+      "loc": "Abstract"
+    },
+    {
+      "year": 2021,
+      "model_or_paper": "Switch Transformer (Fedus, Zoph, Shazeer)",
+      "what_changed": "Simplified routing to top-1, halving expert batch size and routing cost, added selective float32 casting for stability, and reached 1.6T parameters with up to 7x faster pre-training than T5 at equal FLOPs.",
+      "url": "https://arxiv.org/abs/2101.03961",
+      "quote": "we instead use a simplified strategy where we route to only a single expert",
+      "loc": "Section 2.1, Switch Routing"
+    },
+    {
+      "year": 2024,
+      "model_or_paper": "Mixtral 8x7B (Mistral AI)",
+      "what_changed": "Brought sparse MoE to a widely used open-weights model: 8 experts per layer, top-2 routing, 47B total but 13B active parameters, matching or beating Llama 2 70B.",
+      "url": "https://arxiv.org/abs/2401.04088",
+      "quote": "Mixtral has the same architecture as Mistral 7B, with the difference that each layer is composed of 8 feedforward blocks (i.e. experts).",
+      "loc": "Abstract"
+    },
+    {
+      "year": 2024,
+      "model_or_paper": "DeepSeekMoE (Dai et al.)",
+      "what_changed": "Split each expert into smaller experts and activated more of them at constant compute, and added always-on shared experts, pushing toward finer-grained specialization.",
+      "url": "https://arxiv.org/abs/2401.06066",
+      "quote": "we segment each expert FFN into smaller experts by reducing the FFN intermediate hidden dimension",
+      "loc": "Section 3.1, Fine-Grained Expert Segmentation"
+    },
+    {
+      "year": 2024,
+      "model_or_paper": "Loss-Free Balancing (Wang et al.)",
+      "what_changed": "Replaced the auxiliary load-balancing loss with a per-expert bias added to routing scores before top-k selection, updated from recent load, removing interference gradients.",
+      "url": "https://arxiv.org/abs/2408.15664",
+      "quote": "before the top-K routing decision, Loss-Free Balancing will first apply an expert-wise bias to the routing scores of each expert",
+      "loc": "Abstract"
+    },
+    {
+      "year": 2024,
+      "model_or_paper": "DeepSeek-V3",
+      "what_changed": "Combined fine-grained experts, shared experts and auxiliary-loss-free balancing at frontier scale: 256 routed experts plus 1 shared expert per layer, 671B total and 37B active parameters.",
+      "url": "https://arxiv.org/abs/2412.19437",
+      "quote": "Each MoE layer consists of 1 shared expert and 256 routed experts",
+      "loc": "Section 4.2, Hyper-Parameters"
+    }
+  ],
+  "measured_effects": [
+    {
+      "claim": "At a fixed compute budget on the 1B-word language-modeling benchmark, adding experts while keeping active compute constant lowered test perplexity.",
+      "number": "24% lower test perplexity for the 4096-expert model versus a computationally matched baseline",
+      "url": "https://arxiv.org/abs/1701.06538",
+      "quote": "the largest of the models (4096 experts) achieved an impressive 24% lower perplexity on the test set",
+      "loc": "Section 5.1, Low Computation, Varied Capacity"
+    },
+    {
+      "claim": "On a 100B-word corpus, perplexity kept improving with expert count up to a point, then degraded at the largest count.",
+      "number": "39% lower test perplexity at 65536 experts; degradation at 131072 experts",
+      "url": "https://arxiv.org/abs/1701.06538",
+      "quote": "dropping 39% lower than the computationally matched baseline, but degrades at 131072 experts, possibly a result of too much sparsity",
+      "loc": "Section 5.2, Results"
+    },
+    {
+      "claim": "Scaling the MoE Transformer from 37.5B to 600B parameters (16x) raised training compute far less than proportionally.",
+      "number": "16x parameters for 3.6x compute (6 to 22 TPU v3 core-years)",
+      "url": "https://arxiv.org/abs/2006.16668",
+      "quote": "Increasing the model size from 37.5B to 600B (16x), results in computation cost increase from 6 to 22 years (3.6x).",
+      "loc": "Figure 1 caption"
+    },
+    {
+      "claim": "Adding experts per layer improved average BLEU across 100 languages, with clear diminishing returns.",
+      "number": "+3.3 average BLEU from 128 to 512 experts; +1.3 from 512 to 2048",
+      "url": "https://arxiv.org/abs/2006.16668",
+      "quote": "we notice a large jump in model quality, +3.3 average BLEU score across 100 languages",
+      "loc": "Section 4.3"
+    },
+    {
+      "claim": "Switch Transformer, with top-1 routing, reached the same quality as T5 at equal FLOPs per token in less training time.",
+      "number": "up to 7x pre-training speedup at the same computational resources",
+      "url": "https://arxiv.org/abs/2101.03961",
+      "quote": "We design models based off T5-Base and T5-Large (Raffel et al., 2019) to obtain up to 7x increases in pre-training speed with the same computational resources.",
+      "loc": "Abstract"
+    },
+    {
+      "claim": "Mixtral decouples total from active parameters: each token touches only two of eight experts per layer.",
+      "number": "47B total parameters, 13B active parameters per token",
+      "url": "https://arxiv.org/abs/2401.04088",
+      "quote": "each token has access to 47B parameters, but only uses 13B active parameters during inference",
+      "loc": "Abstract"
+    },
+    {
+      "claim": "Fine-grained experts plus shared experts let a smaller MoE match a larger conventional MoE.",
+      "number": "DeepSeekMoE 2B matches GShard 2.9B, which has 1.5x the expert parameters and computation",
+      "url": "https://arxiv.org/abs/2401.06066",
+      "quote": "DeepSeekMoE 2B achieves comparable performance with GShard 2.9B, which has 1.5 expert parameters and computation.",
+      "loc": "Abstract"
+    },
+    {
+      "claim": "At 16B scale, DeepSeekMoE reached the quality of a dense 7B model trained on the same 2T tokens with much less compute.",
+      "number": "16.4B total and 2.8B activated parameters; about 40% of the dense model's computations",
+      "url": "https://arxiv.org/abs/2401.06066",
+      "quote": "DeepSeekMoE 16B has approximately 16.4B total parameters, with the number of activated parameters around 2.8B.",
+      "loc": "Section 5, Scaling up to DeepSeekMoE 16B"
+    },
+    {
+      "claim": "Removing the auxiliary balancing loss and using a per-expert bias improved both validation perplexity and load balance.",
+      "number": "1B: 9.56 to 9.50 perplexity; 3B: 7.97 to 7.92; MaxVio 0.72 to 0.04 and 0.52 to 0.04",
+      "url": "https://arxiv.org/abs/2408.15664",
+      "quote": "Loss-Free Balancing achieves lower perplexity and better load balance on both 1B and 3B models.",
+      "loc": "Table 2"
+    },
+    {
+      "claim": "DeepSeek-V3 applies the fine-grained plus shared-expert recipe at frontier scale, with a small fraction of parameters active per token.",
+      "number": "671B total parameters, 37B activated per token",
+      "url": "https://arxiv.org/abs/2412.19437",
+      "quote": "671B total parameters with 37B activated for each token",
+      "loc": "Abstract"
+    }
+  ],
+  "tradeoffs": [
+    {
+      "claim": "The router tends to concentrate on a few experts, and the imbalance compounds during training unless counteracted.",
+      "url": "https://arxiv.org/abs/1701.06538",
+      "quote": "This imbalance is self-reinforcing, as the favored experts are trained more rapidly and thus are selected even more by the gating network.",
+      "loc": "Section 4, Balancing Expert Utilization"
+    },
+    {
+      "claim": "Fixing per-expert capacity bounds compute, but tokens sent to a full expert are dropped from the layer.",
+      "url": "https://arxiv.org/abs/2101.03961",
+      "quote": "If too many tokens are routed to an expert (referred to later as dropped tokens), computation is skipped and the token representation is passed directly to the next layer through the residual connection.",
+      "loc": "Section 2.2, Distributed Switch Implementation"
+    },
+    {
+      "claim": "A larger capacity factor reduces dropping but pays for it in wasted slots.",
+      "url": "https://arxiv.org/abs/2101.03961",
+      "quote": "Increasing the expert capacity is not without drawbacks, however, since high values will result in wasted computation and memory.",
+      "loc": "Section 2.2"
+    },
+    {
+      "claim": "The standard auxiliary load-balancing loss perturbs the main objective with gradients that are not about predicting the next token.",
+      "url": "https://arxiv.org/abs/2408.15664",
+      "quote": "a large auxiliary loss will introduce non-negligible interference gradients into training and thus impair the model performance",
+      "loc": "Abstract"
+    },
+    {
+      "claim": "The alternative Expert Choice routing balances load but lets routing depend on future tokens, which breaks the causal constraint.",
+      "url": "https://arxiv.org/abs/2408.15664",
+      "quote": "This will result in the leakage of information about future tokens, thus destroying the generalization of the model.",
+      "loc": "Section 5.2"
+    },
+    {
+      "claim": "Routing is a communication problem: tokens and expert outputs must cross the interconnect, whose bandwidth is small relative to compute.",
+      "url": "https://arxiv.org/abs/1701.06538",
+      "quote": "A cluster of GPUs may have computational power thousands of times greater than the aggregate inter-device network bandwidth.",
+      "loc": "Section 1.1, Conditional Computation"
+    },
+    {
+      "claim": "Experts in Mixtral did not specialize by topic, which weakens the intuition that each expert is a domain specialist.",
+      "url": "https://arxiv.org/abs/2401.04088",
+      "quote": "Surprisingly, we do not observe obvious patterns in the assignment of experts based on the topic.",
+      "loc": "Section 5, Routing analysis"
+    },
+    {
+      "claim": "Consecutive tokens often pick the same expert, so expert-parallel execution can overload particular devices.",
+      "url": "https://arxiv.org/abs/2401.04088",
+      "quote": "cases with high locality are more likely to cause over-subscription of certain experts when doing Expert Parallelism",
+      "loc": "Section 5, Routing analysis"
+    },
+    {
+      "claim": "Sparse routing makes training less stable than a dense Transformer, especially in low precision.",
+      "url": "https://arxiv.org/abs/2101.03961",
+      "quote": "Sparse expert models may introduce training difficulties over a vanilla Transformer.",
+      "loc": "Section 2.4, Improved Training and Fine-Tuning Techniques"
+    }
+  ],
+  "formulas": [
+    "layer output: y = sum_{i in TopK(x)} G(x)_i * E_i(x), with G(x)_i = 0 for experts outside the top-k set",
+    "router scores: s = softmax(x * W_r), giving one gate value per expert",
+    "noisy top-k gating: H(x)_i = (x * W_g)_i + Normal(0, 1) * softplus((x * W_noise)_i); G(x) = softmax(KeepTopK(H(x), k))",
+    "expert capacity = (tokens per batch / number of experts) * capacity_factor",
+    "Switch auxiliary loss: loss_aux = alpha * N * sum_{i=1..N} f_i * P_i, where f_i = fraction of tokens routed to expert i, P_i = mean router probability for expert i, N = number of experts",
+    "Shazeer importance loss: loss_importance = w_importance * (std(Importance) / mean(Importance))^2, with Importance_i = batchwise sum of gate values for expert i",
+    "loss-free balancing: biased score s'_i = s_i + b_i used only for top-k selection; b_i is decreased when expert i is overloaded and increased when it is underloaded",
+    "active parameters ≈ total parameters * (k / N) for routed experts, plus the parameters of always-on shared experts",
+    "compute per token ≈ k * (cost of one expert FFN), independent of the total number of experts N"
+  ],
+  "unreachable": [],
+  "confidence_notes": "All seven arXiv HTML pages were fetched successfully in this session (six requested sources plus DeepSeek-V3, 2412.19437) and every quote was substring-checked against text extracted from those pages. The LaTeX-derived HTML had its math symbols stripped, so the formulas are restatements from the papers' prose and standard definitions, not character-exact transcriptions. The 1991/1994 mixture-of-experts papers were not fetched; their priority is asserted only through Shazeer et al.'s related-work sentence. All performance numbers are as reported by the authors, not independently reproduced. Mixtral's '8x7B' name is misleading: the paper gives 47B total (not 56B) and 13B active parameters. GShard's 37.5B baseline figure comes from its Figure 1 caption; the +3.3 BLEU figure is an average over 100 languages from Section 4.3."
+}

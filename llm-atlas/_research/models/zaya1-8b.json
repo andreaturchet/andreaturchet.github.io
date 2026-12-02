@@ -1,0 +1,81 @@
+{
+ "id": "zaya1-8b",
+ "summary": "A convolution compresses the input to attention. A separate router carries information across depth to choose one of 16 experts.",
+ "links": {
+  "paper": "https://arxiv.org/html/2605.05365",
+  "config": "https://huggingface.co/Zyphra/ZAYA1-8B/blob/main/config.json",
+  "implementation": "https://github.com/huggingface/transformers/blob/main/src/transformers/models/zaya/modeling_zaya.py"
+ },
+ "explanation": [
+  {
+   "text": "Compressed Convolutional Attention mixes nearby inputs before computing attention in a smaller space.",
+   "quote": "sequence mixing in a compressed latent space using a lightweight convolutional downprojector",
+   "url": "https://arxiv.org/html/2605.05365",
+   "loc": "§ II-A · Architecture"
+  },
+  {
+   "text": "The router blends the previous routing representation with the current one. The resulting scores select a single expert.",
+   "quote": "previous layer’s routing representation using Exponential Depth Averaging",
+   "url": "https://arxiv.org/html/2605.05365",
+   "loc": "§ II-A · Architecture"
+  },
+  {
+   "text": "Attention runs in a grouped-query form called CCGQA: 8 query heads share 2 key-value heads, which further reduces decoding cost through KV-cache compression.",
+   "quote": "This further reduces decoding cost through additional KV-cache compression. We call the combined method CCGQA. For ZAYA1-8B, we use CCGQA with 2 KV heads for 8 query heads",
+   "url": "https://arxiv.org/html/2605.05365",
+   "loc": "Appendix C · Compressed Convolutional Attention"
+  },
+  {
+   "text": "Half of the value heads take the previous token's projection instead of the current one, a one-token delay.",
+   "quote": "A time delay of one token is applied to half of the value heads.",
+   "url": "https://arxiv.org/html/2605.05365",
+   "loc": "Appendix C · Compressed Convolutional Attention"
+  },
+  {
+   "text": "Learned gating coefficients and biases, separate for the residual stream and for each layer's output, let the model down-weight parts of the residual stream and control how much earlier information it keeps.",
+   "quote": "Different gating coefficients and biases are applied to the residual stream and to the layer outputs. Residual scaling lets the model downweight parts of the residual stream and control how much prior residual information is retained.",
+   "url": "https://arxiv.org/html/2605.05365",
+   "loc": "§ II-A-3 · ZAYA1 Residual Scaling"
+  }
+ ],
+ "strengths": [
+  {
+   "text": "Sparse routing keeps the active footprint at 760M parameters per token.",
+   "quote": "ZAYA1-8B is a small mixture of experts language model with 760M active parameters and 8.4B total parameters trained end-to-end by Zyphra.",
+   "url": "https://huggingface.co/Zyphra/ZAYA1-8B",
+   "loc": "Model card"
+  },
+  {
+   "text": "Zyphra reports that CCA lowers training and prefill compute and shrinks the KV cache for long-context decoding.",
+   "quote": "This reduces compute requirements for training and prefill and reduces KV-cache size for long-context decoding.",
+   "url": "https://arxiv.org/html/2605.05365",
+   "loc": "§ II-A-1 · Compressed Convolutional Attention"
+  },
+  {
+   "text": "Compared with linear routers, Zyphra reports improved router-load entropy convergence in a 1.8B ablation and fewer balancing failures in its training runs.",
+   "quote": "This yields an improved router-load entropy convergence in the reported 1.8B ablation and reduced balancing failures in our training runs compared to linear routers.",
+   "url": "https://arxiv.org/html/2605.05365",
+   "loc": "§ II-A-2 · ZAYA1 Router"
+  }
+ ],
+ "weaknesses": [
+  {
+   "text": "Zyphra reports weaker multi-turn tool use on BFCL-v4 than models specifically trained for those interactions.",
+   "quote": "trails models whose post-training emphasizes multi-turn tool use",
+   "url": "https://arxiv.org/html/2605.05365",
+   "loc": "§ VII · Discussion"
+  },
+  {
+   "text": "On knowledge-heavy benchmarks such as MMLU-Pro and GPQA-Diamond, Zyphra reports that the model does not fully close the gap to substantially larger models.",
+   "quote": "On knowledge-heavy and broad factual evaluations such as MMLU-Pro and GPQA-D, ZAYA1-8B remains strong for its active-parameter scale but does not fully close the gap to substantially larger models.",
+   "url": "https://arxiv.org/html/2605.05365",
+   "loc": "§ VII-G · Open Questions and Limitations"
+  },
+  {
+   "text": "With top-1 routing, a small numerical perturbation can switch a token's expert and change its computation path abruptly, where a dense model would see only a small logit change.",
+   "quote": "In a dense model, a small numeric perturbation usually causes a small logit perturbation. In a top-1 MoE, the same perturbation can flip a token’s expert assignment, producing a discontinuous change in the computation path.",
+   "url": "https://arxiv.org/html/2605.05365",
+   "loc": "§ VII-C · MoE Logit Mismatch and Router Replay"
+  }
+ ]
+}

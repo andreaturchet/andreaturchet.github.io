@@ -1,0 +1,78 @@
+{
+ "id": "llama4-maverick",
+ "summary": "Dense and expert feed-forwards alternate. Every fourth block opens global attention without rotary positions.",
+ "links": {
+  "paper": "https://ai.meta.com/blog/llama-4-multimodal-intelligence/",
+  "config": "https://huggingface.co/RedHatAI/Llama-4-Maverick-17B-128E-Instruct-FP8/blob/main/config.json",
+  "implementation": "https://github.com/huggingface/transformers/blob/main/src/transformers/models/llama4/modeling_llama4.py"
+ },
+ "explanation": [
+  {
+   "text": "Maverick alternates 24 dense feed-forwards with 24 expert layers.",
+   "quote": "We use alternating dense and mixture-of-experts (MoE) layers for inference efficiency.",
+   "url": "https://ai.meta.com/blog/llama-4-multimodal-intelligence/",
+   "loc": "Pre-training",
+   "ok": true
+  },
+  {
+   "text": "Three RoPE attention blocks use fixed chunks. The fourth reads the full causal prefix without a positional embedding.",
+   "quote": "A key innovation in the Llama 4 architecture is the use of interleaved attention layers without positional embeddings",
+   "url": "https://ai.meta.com/blog/llama-4-multimodal-intelligence/",
+   "loc": "Post-training · iRoPE paragraph",
+   "ok": true
+  },
+  {
+   "text": "Each expert layer sends every token to the shared expert and to one of the 128 routed experts.",
+   "quote": "MoE layers use 128 routed experts and a shared expert. Each token is sent to the shared expert and also to one of the 128 routed experts.",
+   "url": "https://ai.meta.com/blog/llama-4-multimodal-intelligence/",
+   "loc": "Pre-training",
+   "ok": true
+  },
+  {
+   "text": "Through early fusion, text tokens and vision tokens enter one shared model backbone.",
+   "quote": "Llama 4 models are designed with native multimodality, incorporating early fusion to seamlessly integrate text and vision tokens into a unified model backbone.",
+   "url": "https://ai.meta.com/blog/llama-4-multimodal-intelligence/",
+   "loc": "Pre-training",
+   "ok": true
+  },
+  {
+   "text": "At inference, Meta scales the attention temperature to improve length generalization.",
+   "quote": "Additionally, we employ inference time temperature scaling of attention to enhance length generalization.",
+   "url": "https://ai.meta.com/blog/llama-4-multimodal-intelligence/",
+   "loc": "Post-training · iRoPE paragraph",
+   "ok": true
+  }
+ ],
+ "strengths": [
+  {
+   "text": "Only 17B of the 400B parameters are active per token, which Meta says lowers serving cost and latency.",
+   "quote": "only a subset of the total parameters are activated while serving these models. This improves inference efficiency by lowering model serving costs and latency",
+   "url": "https://ai.meta.com/blog/llama-4-multimodal-intelligence/",
+   "loc": "Pre-training",
+   "ok": true
+  },
+  {
+   "text": "Three of every four attention layers work within 8,192-token chunks; the Transformers configuration notes that a smaller chunk enforces more local attention and lowers memory.",
+   "quote": "Chunk size for the attention computation. Smaller value enforces more local attention and lowers memory.",
+   "url": "https://github.com/huggingface/transformers/blob/main/src/transformers/models/llama4/configuration_llama4.py",
+   "loc": "configuration_llama4.py · Llama4TextConfig · attention_chunk_size",
+   "ok": true
+  }
+ ],
+ "weaknesses": [
+  {
+   "text": "All 400B parameters must stay in memory, although only 17B are active for each token.",
+   "quote": "As a result, while all parameters are stored in memory, only a subset of the total parameters are activated while serving these models.",
+   "url": "https://ai.meta.com/blog/llama-4-multimodal-intelligence/",
+   "loc": "Pre-training",
+   "ok": true
+  },
+  {
+   "text": "Meta has tested image understanding with up to 5 input images; beyond that, developers are responsible for mitigating the risks of their deployments.",
+   "quote": "Llama 4 has been tested for image understanding up to 5 input images. If leveraging additional image understanding capabilities beyond this, Developers are responsible for ensuring that their deployments are mitigated for risks",
+   "url": "https://huggingface.co/meta-llama/Llama-4-Maverick-17B-128E-Instruct",
+   "loc": "Model card · Intended Use · Note 2",
+   "ok": true
+  }
+ ]
+}

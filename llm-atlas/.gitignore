@@ -1,0 +1,5 @@
+_research/cache/
+_research/logs/
+_research/__pycache__/
+_research/models/n3s_config.json
+.DS_Store

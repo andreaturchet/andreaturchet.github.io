@@ -1,0 +1,242 @@
+{
+ "id": "llama",
+ "name": "LLaMA-65B",
+ "org": "Meta AI",
+ "date": "2023-02-27",
+ "family": "dense",
+ "params": {
+  "total": "65B",
+  "active": null
+ },
+ "arch": {
+  "d": 8192,
+  "vocab": 32000,
+  "ctx": 2048,
+  "n_layers": 80,
+  "norm": "rmsnorm, pre-norm (applied to the input of each attention and FFN sub-layer)",
+  "pos": "rope",
+  "act": "swiglu",
+  "tied_embeddings": false,
+  "mtp_modules": 0,
+  "layer_pattern": "80 x [pre-norm RMSNorm -> causal multi-head self-attention with RoPE -> residual add; pre-norm RMSNorm -> SwiGLU FFN -> residual add]; dense FFN in every layer, no MoE",
+  "attention": {
+   "type": "mha",
+   "heads": 64,
+   "kv_heads": 64,
+   "head_dim": 128,
+   "window": 0,
+   "notes": "Plain multi-head attention (no GQA/MQA): 64 query and 64 key/value heads of dim 128 at d=8192 (head_dim derived as 8192/64). Full causal attention, no sliding window. No QK-norm, no attention gates, no sinks. RoPE is added at every layer; no absolute position embeddings."
+  },
+  "ffn": {
+   "type": "dense",
+   "hidden": 22016,
+   "experts": 0,
+   "active_experts": 0,
+   "shared_experts": 0,
+   "expert_hidden": 0,
+   "router": "n/a",
+   "notes": "SwiGLU FFN in all layers, hidden size 22016 for the 65B model; the paper scales the FFN width to about 2/3 x 4d instead of 4d as in PaLM, which yields this size."
+  },
+  "residual": "standard",
+  "other": "Byte-pair encoding tokenizer via SentencePiece with numbers split into individual digits and byte fallback; linear layers contain no bias terms in the released implementation. 65B model trained on 1.4T tokens with AdamW, cosine schedule, batch of 4M tokens."
+ },
+ "arch_sources": {
+  "d": {
+   "url": "https://arxiv.org/html/2302.13971",
+   "loc": "Table 2"
+  },
+  "vocab": {
+   "url": "https://huggingface.co/huggyllama/llama-65b/raw/main/config.json",
+   "loc": "config.json (vocab_size)"
+  },
+  "ctx": {
+   "url": "https://huggingface.co/huggyllama/llama-65b/raw/main/config.json",
+   "loc": "config.json (max_sequence_length)"
+  },
+  "n_layers": {
+   "url": "https://arxiv.org/html/2302.13971",
+   "loc": "Table 2"
+  },
+  "norm": {
+   "url": "https://arxiv.org/html/2302.13971",
+   "loc": "Sec. 2.2"
+  },
+  "pos": {
+   "url": "https://arxiv.org/html/2302.13971",
+   "loc": "Sec. 2.2"
+  },
+  "act": {
+   "url": "https://arxiv.org/html/2302.13971",
+   "loc": "Sec. 2.2"
+  },
+  "tied_embeddings": {
+   "url": "https://huggingface.co/huggyllama/llama-65b/raw/main/config.json",
+   "loc": "config.json (tie_word_embeddings)"
+  },
+  "attention": {
+   "url": "https://arxiv.org/html/2302.13971",
+   "loc": "Sec. 2.2 and Table 2"
+  },
+  "ffn": {
+   "url": "https://huggingface.co/huggyllama/llama-65b/raw/main/config.json",
+   "loc": "config.json (intermediate_size); width ratio in Sec. 2.2"
+  },
+  "layer_pattern": {
+   "url": "https://arxiv.org/html/2302.13971",
+   "loc": "Sec. 2.2"
+  },
+  "residual": {
+   "url": "https://arxiv.org/html/2302.13971",
+   "loc": "Sec. 2.2"
+  }
+ },
+ "novelty": [
+  {
+   "mechanism": "Pre-norm RMSNorm placement",
+   "status": "made-mainstream-here",
+   "earliest_known": "Root Mean Square Layer Normalization (Zhang and Sennrich, 2019), https://arxiv.org/abs/1910.07467; pre-normalization itself follows GPT-3 (Brown et al., 2020)",
+   "evidence": {
+    "text": "The paper states that it normalizes the input of every sub-layer rather than the output, using RMSNorm, and credits the norm to Zhang and Sennrich (2019).",
+    "quote": "We use the RMSNorm normalizing function",
+    "url": "https://arxiv.org/html/2302.13971",
+    "loc": "Sec. 2.2"
+   }
+  },
+  {
+   "mechanism": "SwiGLU feed-forward network",
+   "status": "adopted",
+   "earliest_known": "GLU Variants Improve Transformer (Shazeer, 2020), https://arxiv.org/abs/2002.05202",
+   "evidence": {
+    "text": "SwiGLU replaces ReLU in the FFN, and LLaMA narrows the FFN width to roughly 2/3 of 4d to keep the parameter count comparable to a standard ReLU FFN.",
+    "quote": "We replace the ReLU non-linearity by the SwiGLU activation function",
+    "url": "https://arxiv.org/html/2302.13971",
+    "loc": "Sec. 2.2"
+   }
+  },
+  {
+   "mechanism": "Rotary positional embeddings (RoPE) at every layer",
+   "status": "made-mainstream-here",
+   "earliest_known": "RoFormer: Enhanced Transformer with Rotary Position Embedding (Su et al., 2021), https://arxiv.org/abs/2104.09864",
+   "evidence": {
+    "text": "Absolute positional embeddings are removed in favour of RoPE applied in every transformer layer, a choice the paper credits to Su et al. (2021) via GPT-Neo.",
+    "quote": "We remove the absolute positional embeddings, and instead, add rotary positional embeddings (RoPE)",
+    "url": "https://arxiv.org/html/2302.13971",
+    "loc": "Sec. 2.2"
+   }
+  },
+  {
+   "mechanism": "Public-data-only training recipe with released weights",
+   "status": "made-mainstream-here",
+   "earliest_known": "Earlier open models used public data (OPT, BLOOM, GPT-NeoX), but LLaMA showed the recipe could match Chinchilla/PaLM-scale quality",
+   "evidence": {
+    "text": "The abstract claims state-of-the-art results are reachable with only publicly available datasets, which is what made the recipe reproducible outside large labs.",
+    "quote": "it is possible to train state-of-the-art models using publicly available datasets exclusively, without resorting to proprietary and inaccessible datasets",
+    "url": "https://arxiv.org/abs/2302.13971",
+    "loc": "Abstract"
+   }
+  }
+ ],
+ "adopted_by": [
+  {
+   "model": "Llama 2 (7B-70B)",
+   "mechanism": "pre-norm RMSNorm (with SwiGLU and RoPE retained from LLaMA 1)",
+   "url": "https://arxiv.org/html/2307.09288v2",
+   "quote": "apply pre-normalization using RMSNorm"
+  },
+  {
+   "model": "Mistral 7B",
+   "mechanism": "LLaMA-style decoder stack, modified with GQA and sliding-window attention",
+   "url": "https://arxiv.org/html/2310.06825v1",
+   "quote": "Compared to Llama, it introduces a few changes that we summarize below."
+  }
+ ],
+ "summary": "A dense decoder-only transformer whose pre-norm RMSNorm, SwiGLU and RoPE recipe became the template for most open language models.",
+ "explanation": [
+  {
+   "text": "LLaMA-65B is a decoder-only transformer; Table 2 gives 8192 model dimension, 64 heads and 80 layers for the 65B variant.",
+   "quote": "our network is based on the transformer architecture",
+   "url": "https://arxiv.org/html/2302.13971",
+   "loc": "Sec. 2.2 and Table 2"
+  },
+  {
+   "text": "Every attention and FFN sub-layer is normalized on its input with RMSNorm rather than after the residual add, which is the pre-norm design inherited from GPT-3.",
+   "quote": "we normalize the input of each transformer sub-layer, instead of normalizing the output",
+   "url": "https://arxiv.org/html/2302.13971",
+   "loc": "Sec. 2.2"
+  },
+  {
+   "text": "The FFN uses SwiGLU with a hidden width of about 2/3 x 4d (22016 at d=8192 instead of 32768), keeping parameter count near a ReLU FFN of width 4d.",
+   "quote": "We replace the ReLU non-linearity by the SwiGLU activation function",
+   "url": "https://arxiv.org/html/2302.13971",
+   "loc": "Sec. 2.2"
+  },
+  {
+   "text": "No learned absolute position embeddings exist; RoPE is applied to queries and keys inside each of the 80 layers.",
+   "quote": "at each layer of the network",
+   "url": "https://arxiv.org/html/2302.13971",
+   "loc": "Sec. 2.2"
+  },
+  {
+   "text": "Attention is plain 64-head multi-head attention with full causal masking and no grouped-query or sliding-window variant.",
+   "quote": "we use an efficient implementation of the causal multi-head attention to reduce memory usage and runtime",
+   "url": "https://arxiv.org/html/2302.13971",
+   "loc": "Sec. 2.4"
+  }
+ ],
+ "strengths": [
+  {
+   "text": "Matches much larger models: the 65B model is on par with Chinchilla-70B and PaLM-540B despite far fewer parameters.",
+   "quote": "LLaMA-65B is competitive with the best models, Chinchilla-70B and PaLM-540B.",
+   "url": "https://arxiv.org/abs/2302.13971",
+   "loc": "Abstract"
+  },
+  {
+   "text": "Beats Chinchilla-70B on nearly all of the reported common-sense reasoning benchmarks.",
+   "quote": "LLaMA-65B outperforms Chinchilla-70B on all reported benchmarks but BoolQ.",
+   "url": "https://arxiv.org/html/2302.13971",
+   "loc": "Sec. 3.1"
+  },
+  {
+   "text": "Trained only on public data, so the data pipeline and weights could be shared, unlike GPT-3, Chinchilla or PaLM.",
+   "quote": "We train our models on trillions of tokens, and show that it is possible to train state-of-the-art models using publicly available datasets exclusively, without resorting to proprietary and inaccessible datasets",
+   "url": "https://arxiv.org/abs/2302.13971",
+   "loc": "Abstract"
+  },
+  {
+   "text": "The training budget is stated openly: about 380 tokens per second per GPU on 2,048 A100-80GB GPUs, or roughly 21 days for the 1.4T-token dataset.",
+   "quote": "our code processes around 380 tokens/sec/GPU on 2048 A100 GPU with 80GB of RAM",
+   "url": "https://arxiv.org/html/2302.13971",
+   "loc": "Sec. 2.4"
+  }
+ ],
+ "weaknesses": [
+  {
+   "text": "The safety evaluation is explicitly incomplete: toxicity, bias and misinformation benchmarks only sample part of the risk surface.",
+   "origin": "paper-limitations",
+   "quote": "these evaluations are not sufficient to fully understand the risks associated with these models",
+   "url": "https://arxiv.org/html/2302.13971",
+   "loc": "Sec. 5"
+  },
+  {
+   "text": "Truthfulness is weak: on TruthfulQA the 65B model answers correctly less than 60% of the time and often produces confident false answers.",
+   "origin": "paper-limitations",
+   "quote": "the rate of correct answers is still low, showing that our model is likely to hallucinate incorrect answers",
+   "url": "https://arxiv.org/html/2302.13971",
+   "loc": "Sec. 5.4"
+  },
+  {
+   "text": "World knowledge lags Chinchilla-70B and PaLM-540B on MMLU, which the authors attribute to the small amount of book and paper data (about 177GB).",
+   "origin": "paper-limitations",
+   "quote": "A potential explanation is that we have used a limited amount of books and academic papers in our pre-training data",
+   "url": "https://arxiv.org/html/2302.13971",
+   "loc": "Sec. 3.6"
+  }
+ ],
+ "links": {
+  "paper": "https://arxiv.org/abs/2302.13971",
+  "config": "https://huggingface.co/huggyllama/llama-65b/raw/main/config.json",
+  "code": "https://github.com/facebookresearch/llama"
+ },
+ "unreachable": [],
+ "confidence_notes": "The official Meta checkpoints were released through a gated form, not a public HF repo, so config numbers come from the widely used community conversion huggyllama/llama-65b (vocab 32000, ctx 2048, intermediate_size 22016, tie_word_embeddings false); these agree with Table 2 (d=8192, 64 heads, 80 layers). Head dim 128 and kv_heads=64 are derived (8192/64), not printed in the paper. The paper never states the context length; 2048 is taken from config.json and is corroborated by Llama 2 Table 1 listing 2k for Llama 1. 'No bias in linear layers' comes from the reference implementation, not the paper. Paper has no dedicated Limitations section; Sec. 5 discussion and the TruthfulQA/MMLU results were used as paper-stated limitations. Pre-normalization predates LLaMA (GPT-3/GPT-2, pre-activation ResNets); the novelty entry covers RMSNorm specifically."
+}

@@ -1,0 +1,228 @@
+{
+ "id": "residual-stream",
+ "title": "Rewiring the residual stream",
+ "plain_explanation": "A transformer layer reads one vector, the residual stream, adds its own output back into it, and passes it on. That single stream is the only path between blocks, and every block's contribution enters with weight one. Rewiring the residual stream changes this plumbing. Hyper-connections widen the stream into n parallel copies and let the model learn three small matrices: how to read a single layer input out of the copies, how to mix the copies with each other, and how to write the layer output back. Manifold-constrained hyper-connections force the mixing matrix to be doubly stochastic, so signal energy is conserved across depth. Attention residuals go further: instead of a running sum, each layer keeps a learned query vector and softmax-attends over the outputs of earlier layers, or earlier blocks, choosing what to retrieve from depth the way attention chooses from sequence. Attention and MLP blocks themselves are unchanged; only the wiring between them moves.",
+ "steps": [
+  "Start from the baseline: the token embedding h enters the first block. Each block computes F(h) and adds it back, h <- h + F(h), so every earlier output is flattened into one running sum.",
+  "Hyper-connections: before layer 1, replicate h into n copies (n=4 in reported runs), giving a matrix H with n rows of width d.",
+  "Each block reads one d-dimensional input by a learned weighted sum over the n copies (matrix A_m), runs attention or the MoE/FFN on that single vector, and writes the result back into the copies with weights C (n x 1).",
+  "Between blocks, the n copies are mixed with each other by a learned n x n matrix B; this is the only place where information moves sideways between streams.",
+  "mHC variant: after every update, project B onto the doubly stochastic manifold with Sinkhorn-Knopp (exponentiate, then alternate row and column normalisation, 20 iterations), and squash the read/write weights with a sigmoid so they stay non-negative and bounded.",
+  "Attention-residual variant: keep every earlier layer (or block) output as its own value vector, give each layer a learned query w_l, score all sources with exp(w_l . RMSNorm(k_i)), softmax, and form the layer input as that weighted sum instead of a fixed running total.",
+  "Block variant: reduce each group of S layers to one summary by summation, attend only over the N block summaries plus the embedding, then hand the final aggregate to the output layer."
+ ],
+ "origin": [
+  {
+   "what": "Residual (identity shortcut) connection: each layer learns a residual function that is added to its input, so gradients and signals have an unimpeded path through depth.",
+   "paper": "Deep Residual Learning for Image Recognition (2015)",
+   "url": "https://arxiv.org/abs/1512.03385",
+   "quote": "We explicitly reformulate the layers as learning residual functions with reference to the layer inputs, instead of learning unreferenced functions.",
+   "loc": "Abstract",
+   "ok": true
+  },
+  {
+   "what": "Hyper-connections: widened the residual stream into n parallel copies and made the read, write and inter-stream mixing weights learnable instead of fixed, so connection strength between depths is no longer predefined. This is the scheme that mHC later constrains and that DeepSeek-V4 adopts.",
+   "paper": "Hyper-Connections (2024)",
+   "url": "https://arxiv.org/html/2409.19606",
+   "quote": "The key issue is that residual connections, including both Pre-Norm and Post-Norm variants, predefine the strength of connections between the output and input within a layer.",
+   "loc": "Section 1, Introduction",
+   "ok": true
+  }
+ ],
+ "milestones": [
+  {
+   "year": 2015,
+   "model_or_paper": "ResNet (He et al.)",
+   "what_changed": "Established the additive identity shortcut as the default depth wiring, making networks of 100+ layers trainable; every later scheme in this chapter is a modification of this update rule.",
+   "url": "https://arxiv.org/abs/1512.03385",
+   "quote": "Deeper neural networks are more difficult to train.",
+   "loc": "Abstract",
+   "ok": true
+  },
+  {
+   "year": 2024,
+   "model_or_paper": "Hyper-Connections (ByteDance Seed)",
+   "what_changed": "Replaced the single stream and fixed unit weight with n streams plus learnable depth-connections and width-connections; showed the learned matrices can emulate sequential or parallel block layouts.",
+   "url": "https://arxiv.org/html/2409.19606",
+   "quote": "These connections enable lateral information exchange and vertical integration of features across depths.",
+   "loc": "Figure 2 caption",
+   "ok": true
+  },
+  {
+   "year": 2025,
+   "model_or_paper": "mHC: Manifold-Constrained Hyper-Connections (DeepSeek-AI)",
+   "what_changed": "Kept hyper-connections' extra streams but constrained the residual mixing matrix to the Birkhoff polytope (doubly stochastic, via Sinkhorn-Knopp), restoring the identity-mapping property and bounding signal gain; added fused kernels and recomputation to control the added I/O.",
+   "url": "https://arxiv.org/html/2512.24880v2",
+   "quote": "this diversification fundamentally compromises the identity mapping property intrinsic to the residual connection, which causes severe training instability and restricted scalability",
+   "loc": "Abstract",
+   "ok": true
+  },
+  {
+   "year": 2026,
+   "model_or_paper": "Attention Residuals / Block AttnRes (Kimi Team, Moonshot)",
+   "what_changed": "Dropped the idea of streams and the running sum: each layer softmax-attends over preceding layer outputs with one learned pseudo-query, and the block variant attends over N block summaries to cut state from O(Ld) to O(Nd).",
+   "url": "https://arxiv.org/pdf/2603.15031v1",
+   "quote": "Block AttnRes matching the loss of a baseline trained with 1.25× more compute.",
+   "loc": "Section 1, Introduction",
+   "ok": false
+  },
+  {
+   "year": 2026,
+   "model_or_paper": "DeepSeek-V4 (1.6T total / 49B activated MoE)",
+   "what_changed": "Frontier-scale model (1.6T total parameters) reported to use mHC in place of plain residuals, with expansion factor 4 and 20 Sinkhorn-Knopp iterations, plus fused kernels and recomputation to hold overhead down.",
+   "url": "https://arxiv.org/html/2606.19348v1",
+   "quote": "the core idea of mHC is to constrain the residual mapping onto a specific manifold",
+   "loc": "Section 2.2, Manifold-Constrained Hyper-Connections",
+   "ok": false
+  },
+  {
+   "year": 2026,
+   "model_or_paper": "Kimi K3 (2.8T total / 104B activated MoE)",
+   "what_changed": "Production use of Block AttnRes: layers partitioned into 8 blocks of 12 layers (9 sources counting the embedding), with block representations materialised once and reused by later layers.",
+   "url": "https://raw.githubusercontent.com/MoonshotAI/Kimi-K3/main/k3_tech_report.pdf",
+   "quote": "Under Block AttnRes, memory and communication overhead drop from O(Ld) to O(N d)",
+   "loc": "Section 2.2, Block Attention Residuals",
+   "ok": true
+  }
+ ],
+ "measured_effects": [
+  {
+   "claim": "ResNet showed that depth could be bought with residual shortcuts: a 152-layer residual net is 8x deeper than VGG yet cheaper, and an ensemble reached very low ImageNet error.",
+   "number": "152 layers; 3.57% error on the ImageNet test set (ensemble)",
+   "url": "https://arxiv.org/abs/1512.03385",
+   "quote": "On the ImageNet dataset we evaluate residual nets with a depth of up to 152 layers---8x deeper than VGG nets but still having lower complexity.",
+   "loc": "Abstract",
+   "ok": false
+  },
+  {
+   "claim": "Hyper-connections (dynamic, expansion 4) replaced residuals in OLMoE-1B-7B for 500B tokens and improved benchmark accuracy, with the largest gain on ARC-Challenge.",
+   "number": "ARC-Challenge 41.8 -> 47.8 (+6.0); MMLU Var 38.5 -> 39.7; HellaSwag 69.5 -> 70.2",
+   "url": "https://arxiv.org/html/2409.19606",
+   "quote": "an improvement of 6 points on ARC-Challenge compared to the baseline trained with 500 B tokens.",
+   "loc": "Section 4.4, MoE Models, and Table 6",
+   "ok": true
+  },
+  {
+   "claim": "At 7B dense scale the same change gave a small but consistent gain at nearly identical compute cost, and the gain had not saturated by 400B tokens.",
+   "number": "V2 eval loss 2.581 -> 2.559; task average 70.1 -> 71.0; 13.36 -> 13.38 GFLOPs per token",
+   "url": "https://arxiv.org/html/2409.19606",
+   "quote": "Notably, after 400 B tokens, the model maintains its improvement without the gains diminishing.",
+   "loc": "Section 4.3, 7B Models, and Table 5",
+   "ok": true
+  },
+  {
+   "claim": "mHC beat both the plain residual baseline and unconstrained HC on a 27B MoE at equal data, with the biggest deltas on reasoning-style benchmarks.",
+   "number": "BBH 43.8 -> 51.0; DROP 47.0 -> 53.9; MMLU 59.0 -> 63.4; GSM8K 46.7 -> 53.8",
+   "url": "https://arxiv.org/html/2512.24880v2",
+   "quote": "mHC yields comprehensive improvements, consistently outperforming the baseline and surpassing HC on the majority of tasks.",
+   "loc": "Section 5.2, Main Results, and Table 4",
+   "ok": true
+  },
+  {
+   "claim": "The instability that mHC fixes is measurable: unconstrained HC lets the composite residual mapping amplify signals by orders of magnitude along depth, while mHC keeps the gain near one.",
+   "number": "Peak gain magnitude about 3000 for HC vs about 1.6 for mHC (27B models)",
+   "url": "https://arxiv.org/html/2512.24880v2",
+   "quote": "compared to the maximum gain magnitude of nearly 3000 in HC, mHC significantly reduces it by three orders of magnitude",
+   "loc": "Section 5.4, Stability Analysis",
+   "ok": false
+  },
+  {
+   "claim": "DeepSeek-V4 reports that mHC's extra kernels and recomputation keep the training cost close to a plain residual model.",
+   "number": "6.7% additional wall-time on the overlapped 1F1B pipeline stage (expansion factor 4)",
+   "url": "https://arxiv.org/html/2606.19348v1",
+   "quote": "Collectively, these optimizations constrain the wall-time overhead of mHC to only 6.7% of the overlapped 1F1B pipeline stage.",
+   "loc": "Section 3.4.2, Cost-Effective and Memory-Efficient Implementation of mHC",
+   "ok": false
+  },
+  {
+   "claim": "Attention residuals improve the scaling curve rather than just a single run: Block AttnRes reaches the baseline's loss with less compute across five model sizes.",
+   "number": "Validation loss 1.692 (Block AttnRes) vs 1.714 (baseline) at 5.6 PFLOP/s-days, a 1.25x compute advantage",
+   "url": "https://arxiv.org/pdf/2603.15031v1",
+   "quote": "PFLOP/s-days, Block AttnRes reaches 1.692 versus the Baseline’s 1.714, equivalent to a 1.25× compute advantage.",
+   "loc": "Section 5.1, Scaling Laws",
+   "ok": false
+  },
+  {
+   "claim": "On a 48B-parameter Kimi Linear model pre-trained on 1.4T tokens, Block AttnRes improved every evaluated benchmark, with the largest gains on multi-step reasoning and code.",
+   "number": "GPQA-Diamond 36.9 -> 44.4 (+7.5); HumanEval 59.1 -> 62.2 (+3.1); MMLU 73.5 -> 74.6 (+1.1)",
+   "url": "https://arxiv.org/pdf/2603.15031v1",
+   "quote": "particularly pronounced on multi-step reasoning tasks such as GPQA-Diamond (+7.5)",
+   "loc": "Section 5.2, Main Results, and Table 3",
+   "ok": false
+  }
+ ],
+ "tradeoffs": [
+  {
+   "claim": "Free-form learned mixing breaks the identity mapping. Once the residual transform is applied at every layer, the product of the mixing matrices need not preserve the feature mean, so signals can explode or vanish in deep stacks; the mHC paper reports HC loss surges around 12k steps on 27B models.",
+   "url": "https://arxiv.org/html/2512.24880v2",
+   "quote": "The primary concern is that the unconstrained nature of HC compromises the identity mapping property when the architecture extends across multiple layers.",
+   "loc": "Section 1, Introduction",
+   "ok": true
+  },
+  {
+   "claim": "Widening the stream multiplies memory traffic. mHC's analysis puts HC at about (5n+1)C reads and (3n+1)C writes per token per layer versus 2C and C for a standard residual, so throughput drops unless kernels are fused.",
+   "url": "https://arxiv.org/html/2512.24880v2",
+   "quote": "This excessive I/O demand significantly degrades training throughput without the mitigation of fused kernels.",
+   "loc": "Section 3.2, System Overhead",
+   "ok": true
+  },
+  {
+   "claim": "The manifold projection is approximate in practice: Sinkhorn-Knopp is truncated at 20 iterations, so the backward gain is not exactly 1 and composite deviations accumulate, though they stay bounded.",
+   "url": "https://arxiv.org/html/2512.24880v2",
+   "quote": "the deviation increases but remains bounded, reaching a maximum value of approximately 1.6",
+   "loc": "Section 5.4, Stability Analysis",
+   "ok": true
+  },
+  {
+   "claim": "DeepSeek-V4 confirms the failure mode is real at scale, not only in the mHC authors' ablations: unconstrained HC training becomes numerically unstable as layers stack.",
+   "url": "https://arxiv.org/html/2606.19348v1",
+   "quote": "we find that the training will frequently exhibit numerical instability when stacking multiple layers, which hinders the scaling of HC.",
+   "loc": "Section 2.2, Standard Hyper-Connections",
+   "ok": true
+  },
+  {
+   "claim": "Full attention residuals keep every layer output alive, which is fine for activations but expensive once recomputation and pipeline parallelism are used, because each output must be stored and shipped across stages.",
+   "url": "https://arxiv.org/pdf/2603.15031v1",
+   "quote": "Both the memory and communication overhead then grow as O(Ld).",
+   "loc": "Section 3.2, Block Attention Residuals",
+   "ok": false
+  },
+  {
+   "claim": "Coarser blocks give back part of the gain: losses stay near the fine-grained result for small blocks but drift toward the baseline as block size grows, which is why N is about 8 rather than 1.",
+   "url": "https://arxiv.org/pdf/2603.15031v1",
+   "quote": "Loss degrades gracefully as S grows",
+   "loc": "Section 5.3, Ablation Study",
+   "ok": false
+  },
+  {
+   "claim": "Input dependence is what pays. A depth-mixing scheme with fixed, input-independent coefficients (DenseFormer) matched the baseline on the same ablation, while mHC and AttnRes, which condition the weights on the hidden state, did not.",
+   "url": "https://arxiv.org/pdf/2603.15031v1",
+   "quote": "outputs but combines them with fixed, input-independent scalar coefficients; it shows no gain over the baseline (1.767),",
+   "loc": "Section 5.3, Ablation Study, Table 4",
+   "ok": false
+  },
+  {
+   "claim": "Earlier multi-stream variants did not hold up under longer training: Altup and ResiDual, re-implemented in OLMo at the same expansion, gained early and then fell behind the baseline.",
+   "url": "https://arxiv.org/html/2409.19606",
+   "quote": "although these methods show gains in the early stages of training, they are gradually surpassed by the baseline",
+   "loc": "Section 4.2, Comparison with related works",
+   "ok": true
+  }
+ ],
+ "formulas": [
+  "Standard residual: x_{l+1} = x_l + F_l(x_l); unrolled: x_L = x_l + sum_{i=l}^{L-1} F_i(x_i)",
+  "Hyper-connections (HC): H_hat = B^T * T(H^T A_m)^T + A_r^T H, with H in R^{n x d}, B in R^{1 x n}, A_m in R^{n x 1}, A_r in R^{n x n}",
+  "Depth-connection view: DC = [B; diag(A_r)] in R^{2 x n}; width-connection view: WC = [A_m A_r] in R^{n x (n+1)}",
+  "mHC layer update: x_{l+1} = H_l^res x_l + H_l^post^T F(H_l^pre x_l), with x_l in R^{n x d} and H_l^res in R^{n x n}",
+  "Doubly stochastic constraint (Birkhoff polytope): H^res 1_n = 1_n, 1_n^T H^res = 1_n^T, H^res >= 0; this implies the spectral norm ||H^res||_2 <= 1",
+  "Sinkhorn-Knopp projection: M^(0) = exp(H~^res); M^(t) = T_row(T_col(M^(t-1))); H^res = M^(t_max) with t_max = 20",
+  "AttnRes: h_l = sum_{i=0}^{l-1} alpha_{i->l} v_i, alpha_{i->l} = phi(q_l, k_i) / sum_j phi(q_l, k_j), phi(q, k) = exp(q^T RMSNorm(k)), q_l = w_l (one learned vector per layer)",
+  "Block AttnRes: S = L/N layers per block; b_n = sum_{j in B_n} f_j(h_j); each layer attends over at most N block summaries plus the embedding",
+  "State kept for depth-mixing: O(L d) for Full AttnRes vs O(N d) for Block AttnRes",
+  "Reported residual-mechanism I/O per token per layer: standard 3d; mHC with m streams (8m+2)d + 2m^2 + 4m, about 34d at m=4; Block AttnRes (N/S + 5)d, about 5.5d at N=8, S=16"
+ ],
+ "unreachable": [
+  "https://arxiv.org/html/2603.15031v1 (arXiv LaTeXML build failed; paper read from https://arxiv.org/pdf/2603.15031v1)"
+ ],
+ "confidence_notes": "ResNet facts come from the arXiv abstract page only; the full paper was not read, and the 3.57% figure is an ensemble result on ImageNet. Hyper-Connections numbers are from the arXiv v3 HTML (18 Mar 2025) and its Tables 1-6; the paper's headline convergence claim (1.8x faster on OLMoE) is from its Figure 1 caption and is not quoted here because the rendered text mangles inline math. mHC dates: arXiv 2512.24880 (December 2025), v2 read (5 Jan 2026), cited by DeepSeek-V4 as Xie et al. 2026. DeepSeek-V4 (arXiv 2606.19348v1, 26 Apr 2026) is a preview tech report; its 6.7% overhead figure repeats the mHC paper's measurement. Attention Residuals (arXiv 2603.15031v1, 16 Mar 2026) is a Kimi Team preprint; its HTML rendering failed, so quotes are from the PDF text layer, where subscripts and inline math extract unreliably and were avoided. Kimi K3 was read from the raw GitHub PDF (the normal fetcher rejected the binary; downloaded with curl), not the blob page. Two attribution caveats: learned gated residuals predate hyper-connections (Highway Networks, 2015) and dense cross-layer connections predate it too (DenseNet 2017, DenseFormer 2024, both cited by the mHC and AttnRes papers), but those papers were not fetched in this session so they are not cited here; and Kimi K3's reported 2.5x scaling-efficiency gain is for its whole architecture stack, not for AttnRes alone."
+}

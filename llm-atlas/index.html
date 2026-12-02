@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="en" data-mode="3d">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Atlas of LLM Architectures</title>
+<meta name="description" content="An interactive atlas of large language model architectures, from the 2017 Transformer to December 2026: 3D and 2D views of every model, twelve mechanisms explained, strengths and weaknesses with sources.">
+<meta property="og:title" content="Atlas of LLM Architectures">
+<meta property="og:description" content="How language models are built: 44 architectures and 12 mechanisms, in 3D and 2D, with sources.">
+<meta property="og:image" content="img/hero-slabs.webp">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='6' y='22' width='20' height='4' rx='1' fill='%234361ee'/%3E%3Crect x='6' y='16' width='20' height='4' rx='1' fill='%231f9d72'/%3E%3Crect x='6' y='10' width='20' height='4' rx='1' fill='%234361ee'/%3E%3Crect x='6' y='4' width='20' height='4' rx='1' fill='%23ff5a36'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="css/atlas.css?v=20261202f">
+<script>
+  // Start in 2D on small screens or with reduced motion, unless the visitor chose otherwise before.
+  (function () {
+    var auto = (matchMedia('(prefers-reduced-motion: reduce)').matches || matchMedia('(max-width: 760px)').matches) ? '2d' : '3d', saved = null;
+    try { saved = localStorage.getItem('atlas-mode'); } catch (e) {}
+    document.documentElement.dataset.mode = (saved === '2d' || saved === '3d') ? saved : auto;
+  })();
+</script>
+<script type="importmap">
+{ "imports": {
+  "./js/data.js": "./js/data.js?v=20261202f",
+  "./js/ui/common.js": "./js/ui/common.js?v=20261202f",
+  "./js/ui/story.js": "./js/ui/story.js?v=20261202f",
+  "./js/ui/gallery.js": "./js/ui/gallery.js?v=20261202f",
+  "./js/ui/detail.js": "./js/ui/detail.js?v=20261202f",
+  "./js/ui/compare.js": "./js/ui/compare.js?v=20261202f",
+  "./js/ui/lineage.js": "./js/ui/lineage.js?v=20261202f",
+  "./js/two/kit.js": "./js/two/kit.js?v=20261202f",
+  "./js/two/panels.js": "./js/two/panels.js?v=20261202f",
+  "./js/two/diagram.js": "./js/two/diagram.js?v=20261202f",
+  "./js/two/figures.js": "./js/two/figures.js?v=20261202f",
+  "./js/two/masks.js": "./js/two/masks.js?v=20261202f",
+  "./js/two/strip.js": "./js/two/strip.js?v=20261202f",
+  "./js/three/kit3.js": "./js/three/kit3.js?v=20261202f",
+  "./js/three/stage.js": "./js/three/stage.js?v=20261202f",
+  "./js/three/tower.js": "./js/three/tower.js?v=20261202f",
+  "./js/three/anatomy.js": "./js/three/anatomy.js?v=20261202f",
+  "./js/three/field.js": "./js/three/field.js?v=20261202f",
+  "./js/three/scenes.js": "./js/three/scenes.js?v=20261202f",
+  "./js/three/paths.js": "./js/three/paths.js?v=20261202f",
+  "./js/three/info.js": "./js/three/info.js?v=20261202f",
+  "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+} }
+</script>
+</head>
+<body>
+<header class="nav">
+  <a class="brand" href="#top">Atlas of LLM Architectures</a>
+  <nav aria-label="Sections"><a href="#story">Mechanisms</a><a href="#/models">Models</a><a href="#compare">Compare</a><a href="#sources">Sources</a></nav>
+  <div class="mode" role="group" aria-label="View mode"><button data-mode="2d" title="Flat diagrams">2D</button><button data-mode="3d" title="Interactive 3D">3D</button></div>
+</header>
+
+<main id="top">
+  <section class="hero">
+    <div class="hero-bg"></div>
+    <div class="hero-inner">
+      <div class="hero-text">
+        <h1>How language models are built</h1>
+        <p class="lede">An atlas of <span id="n-models">44</span> documented architectures. Follow a token through a model, see what it remembers, and work out why two designs can give very different answers to the same engineering problem.</p>
+      </div>
+      <div class="collage" aria-hidden="true">
+        <div class="repeat"><span>Atlas of LLM Architectures</span><span>Atlas of LLM Architectures</span><span>Atlas of LLM Architectures</span></div>
+        <img class="c1" src="img/hero-tower.webp" alt="" width="1600" height="900">
+        <img class="c2" src="img/hero-cables.webp" alt="" width="1600" height="900">
+        <img class="c3" src="img/hero-slabs.webp" alt="" width="1600" height="900">
+        <img class="c4" src="img/hero-boards.webp" alt="" width="1600" height="900">
+      </div>
+    </div>
+  </section>
+
+  <section class="intro">
+    <nav class="toc" aria-label="Mechanism index"><h2>Mechanism index</h2><ol id="toc"></ol></nav>
+    <div class="prose">
+      <h2>Start with one prediction</h2>
+      <p>Suppose a model reads “The cat sat on the”. To suggest what comes next, it first breaks the text into <b>tokens</b>, which may be whole words, word fragments or punctuation. An <b>embedding</b> turns each token into a list of numbers. Each layer updates those numbers. The output head then gives each possible next token a score.</p>
+      <p>As you read, keep two questions in mind. <b>Which earlier tokens can influence this one?</b> And <b>what must the model keep in memory for the next prediction?</b> Start with self-attention for the baseline. Then compare a sliding window, a handful of selected keys and a fixed-size state.</p>
+      <p>Each chapter has a figure and a question to try before opening the reasoning. The model sheets give the architecture, reported results and sources. The animations use illustrative tokens and routing choices. They show how information can move through a model.</p>
+      <h2>How to read the pictures</h2>
+      <div class="legend">
+        <span><i style="background:var(--attn)"></i>Full causal attention: reads the current and earlier tokens</span>
+        <span><i style="background:var(--win)"></i>Sliding window: reads only recent tokens</span>
+        <span><i style="background:var(--latent)"></i>Latent or compressed attention</span>
+        <span><i style="background:var(--sparse)"></i>Sparse attention: reads a selection</span>
+        <span><i style="background:var(--linear)"></i>Fixed state: linear attention, SSMs</span>
+        <span><i style="background:var(--cache)"></i>KV cache per token (blue bars for window layers)</span>
+        <span><i style="background:var(--expert)"></i>MoE feed-forward block or selected expert</span>
+        <span><i style="background:#ddd6c6"></i>Dense feed-forward</span>
+      </div>
+      <p class="note">Inspired by Sebastian Raschka's <a href="https://sebastianraschka.com/llm-architecture-gallery/" target="_blank" rel="noopener">LLM Architecture Gallery</a> and his articles, which are cited as secondary sources. All figures here are drawn from the data by this site; none of his images are reused.</p>
+    </div>
+  </section>
+
+  <section class="map-sec" aria-labelledby="limits-h">
+    <div class="map-wrap">
+      <h2 id="limits-h">What the mechanisms are for</h2>
+      <p>The 2017 Transformer has four limits that matter at today’s scale. Each of the twelve mechanisms in this atlas works on one or two of them.</p>
+      <dl class="limits">
+        <div>
+          <dt>Attention cost</dt>
+          <dd><p>Every token is compared with every earlier one, so doubling the prompt quadruples the attention work. Some designs limit how far a query looks; others fold the past into a state of fixed size.</p><p class="see">Chapters: <a href="#/chapter/self-attention">self-attention</a>, <a href="#/chapter/sliding-window">the sliding window</a>, <a href="#/chapter/linear-hybrid">state-space models and linear hybrids</a> and <a href="#/chapter/sparse-attention">sparse attention</a>.</p></dd>
+        </div>
+        <div>
+          <dt>Cache size</dt>
+          <dd><p>With full attention, each new token reads the keys and values for earlier positions. As the prompt grows, moving that data from memory can limit decoding speed. Sharing or compressing it across heads, positions and layers makes it smaller.</p><p class="see">Chapters: <a href="#/chapter/kv-sharing">shared keys and values</a>, <a href="#/chapter/mla">latent attention</a> and <a href="#/chapter/compressed-memory">compressed memory and the encoder-decoder</a>.</p></dd>
+        </div>
+        <div>
+          <dt>Weights versus work</dt>
+          <dd><p>In a dense layer every weight is used on every token, so a larger model is a slower one. Routing, reusing layers and drafting several tokens at once separate what a model stores from what it computes.</p><p class="see">Chapters: <a href="#/chapter/moe">mixture of experts</a>, <a href="#/chapter/mtp">multi-token prediction</a> and <a href="#/chapter/looped">looped depth</a>.</p></dd>
+        </div>
+        <div>
+          <dt>Order and signal flow</dt>
+          <dd><p>Attention by itself ignores word order, and a standard stack adds every block’s update to one shared vector with a fixed weight. Position signals supply the order; newer residual designs change how that vector is carried through depth.</p><p class="see">Chapters: <a href="#/chapter/position">position signals</a> and <a href="#/chapter/residual-stream">the residual stream</a>.</p></dd>
+        </div>
+      </dl>
+      <details class="map-compare">
+        <summary>Compare the twelve mechanisms in one table</summary>
+        <div class="map-table-scroll">
+          <table class="map-table">
+            <thead><tr><th scope="col">Mechanism</th><th scope="col">What changes</th><th scope="col">Work per decoded token</th><th scope="col">Memory as the context grows</th><th scope="col">Trade-off</th></tr></thead>
+            <tbody>
+              <tr><th scope="row"><a href="#/chapter/self-attention">1. Self-attention (MHA)</a></th><td>Every head queries all past positions</td><td>O(n)</td><td>O(n · H)</td><td>Can read any earlier position. Prefill work grows quadratically.</td></tr>
+              <tr><th scope="row"><a href="#/chapter/position">2. RoPE, partial RoPE, NoPE</a></th><td>Encodes token order by rotation, or leaves it to other layers</td><td>O(1) extra</td><td>Unchanged</td><td>Relative angles generalise well; unseen distances still need rescaling</td></tr>
+              <tr><th scope="row"><a href="#/chapter/kv-sharing">3. GQA and MQA</a></th><td>Several query heads share one K/V head</td><td>O(n), less to read</td><td>O(n · G), with G below H</td><td>Smaller cache at close to MHA quality; a single KV head (MQA) costs some quality</td></tr>
+              <tr><th scope="row"><a href="#/chapter/mla">4. Latent attention (MLA)</a></th><td>Caches one shared low-rank latent and a small rotary key</td><td>O(n) in latent space</td><td>O(n · d_c)</td><td>Smaller cache than GQA; QK-Norm cannot be applied</td></tr>
+              <tr><th scope="row"><a href="#/chapter/sliding-window">5. Sliding window</a></th><td>Reads only the most recent w tokens</td><td>O(w)</td><td>Capped at O(w)</td><td>One layer reads w positions. Earlier information can travel farther across successive layers.</td></tr>
+              <tr><th scope="row"><a href="#/chapter/moe">6. Mixture of experts</a></th><td>A router runs k of E feed-forward experts</td><td>k experts</td><td>Expert weights are fixed as context grows</td><td>Each token uses k experts. All E sets of weights must be available, and routing can be uneven.</td></tr>
+              <tr><th scope="row"><a href="#/chapter/linear-hybrid">7. State-space and linear hybrids</a></th><td>Folds history into a state of fixed size</td><td>O(1) on linear layers</td><td>O(1) on linear layers</td><td>Linear-time prefill; a fixed state cannot copy arbitrary distant text</td></tr>
+              <tr><th scope="row"><a href="#/chapter/mtp">8. Multi-token prediction</a></th><td>Extra modules draft the tokens after the next one</td><td>Drafting work plus one trunk pass per candidate block</td><td>Extra module weights are fixed as context grows</td><td>Faster when drafts match; wasted work when they do not</td></tr>
+              <tr><th scope="row"><a href="#/chapter/sparse-attention">9. Sparse attention</a></th><td>An indexer selects the top k past tokens for each query</td><td>O(n) index, O(k) attention</td><td>Still O(n) stored</td><td>Less attention work and fewer reads, not less storage</td></tr>
+              <tr><th scope="row"><a href="#/chapter/residual-stream">10. mHC and attention residuals</a></th><td>Several parallel streams, or attention across depth</td><td>Small mixing overhead</td><td>Wider stream to carry</td><td>More flexible flow across depth; unconstrained mixing destabilises training</td></tr>
+              <tr><th scope="row"><a href="#/chapter/looped">11. Looped depth</a></th><td>Runs the same L layers P times</td><td>P × L layer evaluations</td><td>One set of weights, up to P caches</td><td>Saves weight memory, not computation</td></tr>
+              <tr><th scope="row"><a href="#/chapter/compressed-memory">12. Compressed memory, encoder-decoder</a></th><td>Older tokens compressed in blocks, or encoded once for the decoder</td><td>O(n / r) plus a local window</td><td>Smaller by block and layer sharing</td><td>Large prefill and cache savings; compressed blocks lose per-token detail</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </details>
+    </div>
+  </section>
+
+  <section id="story" class="story">
+    <div class="sec-head"><div><h2>The mechanisms</h2><p>Twelve chapters, one for each mechanism. Each explains its mechanism in plain words, with a figure, a short piece of code and a question to try.</p></div></div>
+    <div class="grid ch-cards"></div>
+  </section>
+
+  <section id="gallery" class="gallery">
+    <div class="sec-head">
+      <div><h2 tabindex="-1">The models</h2><p>The latest arrivals. Every card is drawn from the model's own numbers; open one for the full figure, the facts and the sources.</p></div>
+      <a class="sec-more" href="#/models"><span class="more-t">All 44 models</span><span class="arrow" aria-hidden="true">→</span></a>
+    </div>
+    <div class="grid teaser-grid"></div>
+  </section>
+
+  <section id="compare" class="compare">
+    <div class="sec-head"><div><h2>Compare two models</h2><p>Stack height shows the number of drawn blocks on a shared scale. Each coloured row is one block. The table explains grouped layers and highlights differences.</p></div></div>
+    <div class="cmp-pick"></div>
+    <div class="cmp-stage"></div>
+    <table class="diff"></table>
+  </section>
+
+  <section id="sources" class="sources">
+    <div class="sec-head"><div><h2>Sources</h2><p><span class="src-count"></span> papers, technical reports and official documents. Model sheets link to the reports and configuration files used for their architecture and measurements.</p></div></div>
+    <ul class="src-cols"></ul>
+  </section>
+
+  <section id="chapter-view" class="chapter-view" aria-label="Mechanism chapter"></section>
+  <section id="models-view" class="models-view" aria-label="All models"></section>
+</main>
+<footer class="foot">
+  Atlas of LLM Architectures · by <a href="../index.html">Andrea Turchet</a> · data as of December 1, 2026. Chapter illustrations generated for this site. Corrections welcome.
+</footer>
+
+<div id="mode-status" class="sr" role="status"></div>
+<div id="sheet" class="sheet" hidden></div>
+<div id="tip" class="tip" role="tooltip" aria-hidden="true"></div>
+<script type="module" src="js/main.js?v=20261202f"></script>
+</body>
+</html>

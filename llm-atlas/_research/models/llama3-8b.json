@@ -1,0 +1,175 @@
+{
+  "id": "llama3-8b",
+  "name": "Llama 3 8B",
+  "org": "Meta (Meta AI)",
+  "date": "2024-04-18",
+  "family": "dense",
+  "params": { "total": "8B", "active": null },
+  "arch": {
+    "d": 4096,
+    "vocab": 128000,
+    "ctx": 8192,
+    "n_layers": 32,
+    "norm": "rmsnorm, pre-norm (RMSNorm before attention and before FFN)",
+    "pos": "rope",
+    "act": "swiglu",
+    "tied_embeddings": false,
+    "mtp_modules": 0,
+    "layer_pattern": "32 identical blocks of [pre-norm GQA self-attention + pre-norm SwiGLU FFN], dense FFN in every layer, no MoE",
+    "attention": {
+      "type": "gqa",
+      "heads": 32,
+      "kv_heads": 8,
+      "head_dim": 128,
+      "window": 0,
+      "notes": "RoPE applied to queries and keys; all projections bias-free; no QK-norm; document-level mask blocks attention across documents in a packed sequence; no sliding window"
+    },
+    "ffn": {
+      "type": "dense",
+      "hidden": 14336,
+      "experts": 0,
+      "active_experts": 0,
+      "shared_experts": 0,
+      "expert_hidden": 0,
+      "router": "",
+      "notes": "SwiGLU with three bias-free projections (w1, w3 gated, w2 output)"
+    },
+    "residual": "standard",
+    "other": "Vocabulary is 100,000 tiktoken merges plus 28,000 added non-English tokens; RoPE base frequency raised to 500,000. The 8K context is the release-time limit; 128K came only with Llama 3.1."
+  },
+  "arch_sources": {
+    "params": { "url": "https://arxiv.org/html/2407.21783v3", "loc": "Table 1" },
+    "d": { "url": "https://arxiv.org/html/2407.21783v3", "loc": "Table 3 (Model Dimension)" },
+    "vocab": { "url": "https://arxiv.org/html/2407.21783v3", "loc": "Table 3 (Vocabulary Size)" },
+    "ctx": { "url": "https://huggingface.co/meta-llama/Meta-Llama-3-8B", "loc": "Model Details table (Context length = 8k)" },
+    "n_layers": { "url": "https://arxiv.org/html/2407.21783v3", "loc": "Table 3 (Layers)" },
+    "norm": { "url": "https://raw.githubusercontent.com/meta-llama/llama3/main/llama/model.py", "loc": "TransformerBlock: attention_norm and ffn_norm applied to sublayer inputs" },
+    "pos": { "url": "https://arxiv.org/html/2407.21783v3", "loc": "Table 3 (Positional Embeddings: RoPE, theta=500,000)" },
+    "act": { "url": "https://arxiv.org/html/2407.21783v3", "loc": "Table 3 (Activation Function: SwiGLU)" },
+    "tied_embeddings": { "url": "https://huggingface.co/NousResearch/Meta-Llama-3-8B/raw/main/config.json", "loc": "config.json (unofficial mirror of the gated Meta repo): tie_word_embeddings = false" },
+    "attention": { "url": "https://arxiv.org/html/2407.21783v3", "loc": "Table 3 (Attention Heads, Key/Value Heads) and Sec. 3.2" },
+    "head_dim": { "url": "https://raw.githubusercontent.com/meta-llama/llama3/main/llama/model.py", "loc": "Attention.__init__: head_dim = args.dim // args.n_heads" },
+    "ffn": { "url": "https://arxiv.org/html/2407.21783v3", "loc": "Table 3 (FFN Dimension)" }
+  },
+  "novelty": [
+    {
+      "mechanism": "Grouped-query attention (8 KV heads at every model size)",
+      "status": "adopted",
+      "earliest_known": "GQA: Training Generalized Multi-Query Transformer Models from Multi-Head Checkpoints (Ainslie et al., 2023), https://arxiv.org/abs/2305.13245",
+      "evidence": {
+        "text": "Llama 3 cites Ainslie et al. (2023) for GQA and applies it at all three sizes; the paper credits the mechanism to prior work rather than claiming it.",
+        "quote": "We use grouped query attention",
+        "url": "https://arxiv.org/html/2407.21783v3",
+        "loc": "Sec. 3.2"
+      }
+    },
+    {
+      "mechanism": "128,000-token vocabulary (tiktoken merges plus 28,000 non-English tokens)",
+      "status": "made-mainstream-here",
+      "earliest_known": "tiktoken BPE vocabulary from OpenAI (cl100k family, 2022-2023), https://github.com/openai/tiktoken",
+      "evidence": {
+        "text": "The paper presents the 128K vocabulary as a Llama 3 change over Llama 2's tokenizer, built by adding 28K non-English tokens to a 100K tiktoken base; large vocabularies themselves predate the model.",
+        "quote": "We use a vocabulary with 128K tokens.",
+        "url": "https://arxiv.org/html/2407.21783v3",
+        "loc": "Sec. 3.2"
+      }
+    },
+    {
+      "mechanism": "RoPE base frequency theta = 500,000",
+      "status": "adopted",
+      "earliest_known": "Effective Long-Context Scaling of Foundation Models (Xiong et al., 2023), https://arxiv.org/abs/2309.16039",
+      "evidence": {
+        "text": "The paper explicitly attributes the 500,000 base frequency to Xiong et al. (2023), which found it effective up to 32,768 tokens.",
+        "quote": "We increase the RoPE base frequency hyperparameter to 500,000.",
+        "url": "https://arxiv.org/html/2407.21783v3",
+        "loc": "Sec. 3.2"
+      }
+    }
+  ],
+  "adopted_by": [
+    {
+      "model": "OLMo 2 (7B, 13B)",
+      "mechanism": "RoPE base frequency 500,000",
+      "url": "https://arxiv.org/abs/2501.00656",
+      "quote": "This approach increases the resolution of positional encoding, matching Grattafiori et al. (2024)."
+    }
+  ],
+  "summary": "Meta's 8B dense decoder-only baseline: 32 GQA layers, 128,000-token vocabulary, RoPE theta 500,000, trained on about 15T tokens.",
+  "explanation": [
+    {
+      "text": "It is a standard decoder-only Transformer with the Llama block layout and no architectural departures such as MoE.",
+      "quote": "Llama 3 uses a standard, dense Transformer architecture",
+      "url": "https://arxiv.org/html/2407.21783v3",
+      "loc": "Sec. 3.2"
+    },
+    {
+      "text": "Each of the 32 layers has 32 query heads but only 8 key/value heads, which shrinks the KV cache at decode time.",
+      "quote": "with 8 key-value heads to improve inference speed and to reduce the size of key-value caches during decoding",
+      "url": "https://arxiv.org/html/2407.21783v3",
+      "loc": "Sec. 3.2"
+    },
+    {
+      "text": "The feed-forward block is a gated SwiGLU with a hidden width of 14,336, implemented as silu(w1(x)) * w3(x) projected by w2.",
+      "quote": "return self.w2(F.silu(self.w1(x)) * self.w3(x))",
+      "url": "https://raw.githubusercontent.com/meta-llama/llama3/main/llama/model.py",
+      "loc": "FeedForward.forward"
+    },
+    {
+      "text": "Positions come from RoPE with a raised base frequency, paired with a 128K-entry embedding table.",
+      "quote": "We increase the RoPE base frequency hyperparameter to 500,000.",
+      "url": "https://arxiv.org/html/2407.21783v3",
+      "loc": "Sec. 3.2"
+    },
+    {
+      "text": "Pre-training packs sequences but masks attention across document boundaries, which mattered for later long-context training.",
+      "quote": "We use an attention mask that prevents self-attention between different documents within the same sequence.",
+      "url": "https://arxiv.org/html/2407.21783v3",
+      "loc": "Sec. 3.2"
+    }
+  ],
+  "strengths": [
+    {
+      "text": "GQA with 8 KV heads cuts key-value cache size and decoding cost relative to full multi-head attention.",
+      "quote": "with 8 key-value heads to improve inference speed and to reduce the size of key-value caches during decoding",
+      "url": "https://arxiv.org/html/2407.21783v3",
+      "loc": "Sec. 3.2"
+    },
+    {
+      "text": "The new tokenizer packs more text per token than Llama 2's, so the same compute covers more data.",
+      "quote": "improves compression rates on a sample of English data",
+      "url": "https://arxiv.org/html/2407.21783v3",
+      "loc": "Sec. 3.2"
+    },
+    {
+      "text": "It was trained on roughly 15T tokens, far more than Llama 2's 1.8T, which the paper credits alongside data quality for its gains.",
+      "quote": "We pre-train Llama 3 on a corpus of about 15T multilingual tokens",
+      "url": "https://arxiv.org/html/2407.21783v3",
+      "loc": "Sec. 1"
+    }
+  ],
+  "weaknesses": [
+    {
+      "text": "Although pre-trained on multilingual data, the 8B and 70B were released for English use, with other languages out of intended scope.",
+      "origin": "paper-limitations",
+      "quote": "The Llama 3 8B and 70B were pre-trained on multilingual data but were intended for use in English at the time.",
+      "url": "https://arxiv.org/html/2407.21783v3",
+      "loc": "Table 1, footnote 1"
+    },
+    {
+      "text": "Safety testing cannot be exhaustive; the paper warns the model can still produce harmful content, especially outside English and under adversarial prompting.",
+      "origin": "paper-limitations",
+      "quote": "Llama 3 may still generate harmful content due to training on various datasets, particularly for languages beyond English and when prompt engineered by skilled adversarial red teamers.",
+      "url": "https://arxiv.org/html/2407.21783v3",
+      "loc": "Sec. 5.4.8"
+    }
+  ],
+  "links": {
+    "paper": "https://arxiv.org/abs/2407.21783",
+    "config": "https://huggingface.co/meta-llama/Meta-Llama-3-8B/blob/main/config.json",
+    "code": "https://github.com/meta-llama/llama3"
+  },
+  "unreachable": [
+    "https://huggingface.co/meta-llama/Meta-Llama-3-8B/raw/main/config.json (HTTP 401, gated repo)"
+  ],
+  "confidence_notes": "The official HF config.json is gated, so architecture numbers come from Table 3 of the paper; head_dim is 4096/32=128 and is stated explicitly in Meta's released model.py. tied_embeddings was taken from an ungated mirror of the same config (NousResearch/Meta-Llama-3-8B), which also shows the embedding matrix padded to 128,256 rows; the paper's stated vocabulary size of 128,000 is used here. Context 8,192 is the April 2024 Llama 3 limit from the model card; the 128K window belongs to Llama 3.1, which the paper covers. Date is the model-card release date (April 18, 2024); the paper is dated July 23, 2024."
+}
