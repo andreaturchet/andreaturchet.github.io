@@ -12,10 +12,10 @@
   <meta property="og:image" content="https://andreaturchet.github.io/literature-atlas/img/review-preview.webp">
   <meta property="og:image:alt" content="The Literature Atlas review matrix and method-family chart">
   <link rel="icon" href="../assets/images/img/favicon-red.ico">
-  <link rel="stylesheet" href="atlas.css?v=5">
-  <script defer src="corpus.js?v=60441ae02b46"></script>
-  <script defer src="graph.js?v=4"></script>
-  <script defer src="atlas.js?v=8"></script>
+  <link rel="stylesheet" href="atlas.css?v=8">
+  <script defer src="corpus.js?v=88de4c652dbd"></script>
+  <script defer src="graph.js?v=7"></script>
+  <script defer src="atlas.js?v=11"></script>
 </head>
 <body>
   <a class="skip" href="#matrix">Skip to the review matrix</a>
@@ -76,6 +76,18 @@
             <span>Study year</span>
             <select id="year"><option value="">All years</option></select>
           </label>
+          <label class="problem">
+            <span>Problem class</span>
+            <select id="problem"><option value="">All classes</option></select>
+          </label>
+          <label class="restriction">
+            <span>Process restriction</span>
+            <select id="restriction"><option value="">All</option></select>
+          </label>
+          <label class="measure">
+            <span>Performance measure</span>
+            <select id="measure"><option value="">All</option></select>
+          </label>
           <button type="button" class="quiet" id="reset" disabled>Clear filters</button>
         </div>
 
@@ -133,10 +145,24 @@
               <h2 id="graph-title">Knowledge graph</h2>
               <p>Follow test environments and named benchmarks to the studies that used them.</p>
             </div>
-            <label class="sort">
-              <span>Test environment</span>
-              <select id="graph-origin"></select>
-            </label>
+            <div class="graph-selects">
+              <label class="sort">
+                <span>Test environment</span>
+                <select id="graph-origin"></select>
+              </label>
+              <label class="sort">
+                <span>Problem class</span>
+                <select id="graph-problem"><option value="">All classes</option></select>
+              </label>
+              <label class="sort">
+                <span>Process restriction</span>
+                <select id="graph-restriction"><option value="">All</option></select>
+              </label>
+              <label class="sort">
+                <span>Performance measure</span>
+                <select id="graph-measure"><option value="">All</option></select>
+              </label>
+            </div>
           </header>
 
           <div class="graph-controls">
@@ -171,7 +197,7 @@
               </nav>
             </div>
           </div>
-          <p class="note graph-note">The graph explores the full corpus independently of the filters above. Select a family or benchmark to filter the graph, or open the matching studies in Papers. Named benchmarks are matched from recorded settings; a study can connect to several benchmarks.</p>
+          <p class="note graph-note">The graph explores the full corpus independently of the filters above. Select a family or benchmark to filter the graph, or open the matching studies in Papers. Named benchmarks are matched from recorded settings; a study can connect to several benchmarks. The problem class, the process restriction and the performance measure narrow the graph to one kind of scheduling problem.</p>
         </section>
       </div>
     </section>
@@ -194,6 +220,12 @@
             <dd>Models of a particular factory that use its data or configuration.</dd>
             <dt>Unclear</dt>
             <dd>At least one test environment still needs an E1–E3 classification. The available details may be insufficient, or the environment may fall under a pending boundary rule.</dd>
+            <dt>Problem class</dt>
+            <dd>The machine environment of the scheduling problem, such as a flexible job shop or parallel machines. Two language models assigned the classes from the review’s notes on each study. A third model and the full texts settled the studies where the two differed. No person has validated the classes yet.</dd>
+            <dt>Process restrictions</dt>
+            <dd>Properties that limit how jobs can be processed, such as batching, setup times, re-entrant flow or machine breakdowns. A study shows a restriction when two language models both found it in the review’s notes on that study. The list can be incomplete, and no person has validated it yet.</dd>
+            <dt>Performance measures</dt>
+            <dd>The quantities on which a study reports its results, such as makespan, tardiness or flow time. A study shows a measure when two language models both found it in the review’s notes on that study. No person has validated the list yet.</dd>
           </dl>
           <p>Hand-designed methods (M1) appear as baselines where applicable and fall outside the review’s search scope. A study can link to several reports. The paper list counts each study once. Years give the first publication date, which can precede the journal issue.</p>
           <p class="note">Review matrix snapshot, 23 November 2026. <span id="data-version"></span></p>

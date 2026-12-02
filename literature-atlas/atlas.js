@@ -26,11 +26,122 @@
     { id: "other", label: "Other", full: "Other method families", color: "#a16c17" },
   ];
 
+  // Problem classes come from a model-assisted coding of the review records; the methodology section says how.
+  const problemClasses = [
+    { id: "JS-F", label: "Flexible job shop", group: "Job shop" },
+    { id: "JS-C", label: "Job shop, one machine per operation", group: "Job shop" },
+    { id: "JS-X", label: "Complex job shop, fab model", group: "Job shop" },
+    { id: "FS-H", label: "Hybrid flow shop", group: "Flow shop" },
+    { id: "FS-P", label: "Flow shop, one machine per stage", group: "Flow shop" },
+    { id: "PM-R", label: "Unrelated parallel machines", group: "Parallel machines" },
+    { id: "PM-I", label: "Identical parallel machines", group: "Parallel machines" },
+    { id: "PM-U", label: "Parallel machines, type not stated", group: "Parallel machines" },
+    { id: "SM", label: "Single machine" },
+    { id: "AL", label: "Assembly or production line" },
+    { id: "MH", label: "Material handling" },
+    { id: "OS", label: "Open shop" },
+    { id: "PS", label: "Project scheduling" },
+    { id: "PP", label: "Process plant" },
+    { id: "CT", label: "Computing tasks" },
+    { id: "OT", label: "Other defined system" },
+  ];
+  const noProblemClass = { id: "none", label: "Not determined" };
+  const problemGroups = ["Job shop", "Flow shop", "Parallel machines"];
+  const problemById = new Map(problemClasses.map((item) => [item.id, item]));
+  const problemOptions = [
+    ...problemGroups.map((group) => ({ value: `group:${group}`, label: `Any ${group.toLowerCase()}`, group })),
+    ...problemClasses.map(({ id, label, group = "" }) => ({ value: id, label, group })),
+    { value: noProblemClass.id, label: noProblemClass.label, group: "" },
+  ];
+  const problemOptionByValue = new Map(problemOptions.map((option) => [option.value, option]));
+
+  function problemLabel(study) {
+    return (problemById.get(study.problem?.class) || noProblemClass).label;
+  }
+
+  function matchesProblem(study, value) {
+    if (!value) return true;
+    const item = problemById.get(study.problem?.class);
+    if (value.startsWith("group:")) return item?.group === value.slice(6);
+    return (item?.id || noProblemClass.id) === value;
+  }
+
+  function fillProblemSelect(select) {
+    const option = ({ value, label }) => new Option(label, value);
+    for (const group of problemGroups) {
+      const node = document.createElement("optgroup");
+      node.label = group;
+      node.append(...problemOptions.filter((item) => item.group === group).map(option));
+      select.append(node);
+    }
+    select.append(...problemOptions.filter((item) => !item.group).map(option));
+  }
+
+  // Process restrictions follow the same model-assisted coding; a label is kept when two models agree on it.
+  const restrictions = [
+    { id: "batching", label: "Batching" },
+    { id: "setups", label: "Setup times" },
+    { id: "re_entrant", label: "Re-entrant flow" },
+    { id: "time_constraints", label: "Time constraints" },
+    { id: "transport", label: "Transport" },
+    { id: "limited_buffers", label: "Limited buffers" },
+    { id: "breakdowns", label: "Breakdowns or maintenance" },
+  ];
+  const noRestriction = { id: "none", label: "None recorded" };
+  const restrictionOptions = [...restrictions, noRestriction].map(({ id, label }) => ({ value: id, label }));
+  const restrictionById = new Map(restrictionOptions.map((option) => [option.value, option]));
+
+  function restrictionLabels(study) {
+    return (study.restrictions || []).map((id) => restrictionById.get(id)?.label).filter(Boolean);
+  }
+
+  function matchesRestriction(study, value) {
+    if (!value) return true;
+    const listed = study.restrictions || [];
+    return value === noRestriction.id ? !listed.length : listed.includes(value);
+  }
+
+  function fillRestrictionSelect(select) {
+    select.append(...restrictionOptions.map(({ value, label }) => new Option(label, value)));
+  }
+
+  // Performance measures on which a study reports results, from the same model-assisted coding.
+  const measures = [
+    { id: "makespan", label: "Makespan" },
+    { id: "due_date", label: "Tardiness and due dates" },
+    { id: "flow_time", label: "Flow or cycle time" },
+    { id: "throughput", label: "Throughput" },
+    { id: "utilization", label: "Utilization" },
+    { id: "wip", label: "Work in process" },
+    { id: "energy", label: "Energy or emissions" },
+    { id: "cost", label: "Cost or profit" },
+  ];
+  const noMeasure = { id: "none", label: "None recorded" };
+  const measureOptions = [...measures, noMeasure].map(({ id, label }) => ({ value: id, label }));
+  const measureById = new Map(measureOptions.map((option) => [option.value, option]));
+
+  function measureLabels(study) {
+    return (study.measures || []).map((id) => measureById.get(id)?.label).filter(Boolean);
+  }
+
+  function matchesMeasure(study, value) {
+    if (!value) return true;
+    const listed = study.measures || [];
+    return value === noMeasure.id ? !listed.length : listed.includes(value);
+  }
+
+  function fillMeasureSelect(select) {
+    select.append(...measureOptions.map(({ value, label }) => new Option(label, value)));
+  }
+
   const studyCount = new Intl.NumberFormat("en");
   const collator = new Intl.Collator("en", { sensitivity: "base" });
   const pageSize = 24;
   const search = get("search");
   const yearSelect = get("year");
+  const problemSelect = get("problem");
+  const restrictionSelect = get("restriction");
+  const measureSelect = get("measure");
   const sortSelect = get("sort");
   const dialog = get("study-detail");
   const previous = get("previous");
@@ -117,6 +228,9 @@
   const state = {
     query: params.get("q") || "",
     year: years.includes(params.get("year")) ? params.get("year") : "",
+    problem: problemOptionByValue.has(params.get("problem")) ? params.get("problem") : "",
+    restriction: restrictionById.has(params.get("restriction")) ? params.get("restriction") : "",
+    measure: measureById.has(params.get("measure")) ? params.get("measure") : "",
     row: rowById.has(params.get("row")) ? params.get("row") : "",
     origin,
     setting,
@@ -385,6 +499,12 @@
       ["Method family", familyById.get(study.family).full],
       ["Matrix row", metaLine([study.row, rowById.get(study.row).label])],
       ["Test environments", study.origins.map((id) => originById.get(id).label).join(", ")],
+      ["Problem class", problemById.has(study.problem?.class)
+        ? metaLine([problemLabel(study), "assigned by language models"]) : noProblemClass.label],
+      ["Process restrictions", restrictionLabels(study).length
+        ? metaLine([restrictionLabels(study).join(", "), "assigned by language models"]) : noRestriction.label],
+      ["Performance measures", measureLabels(study).length
+        ? metaLine([measureLabels(study).join(", "), "assigned by language models"]) : noMeasure.label],
     ];
     get("detail-facts").replaceChildren(...facts.flatMap(([label, value]) => [
       element("dt", label),
@@ -441,6 +561,9 @@
     const terms = queryTerms(state.query);
     const base = studies.filter((study) =>
       (!state.year || String(study.year) === state.year) &&
+      matchesProblem(study, state.problem) &&
+      matchesRestriction(study, state.restriction) &&
+      matchesMeasure(study, state.measure) &&
       (!state.setting || matchesSetting(study, state.origin, state.setting)) &&
       terms.every((term) => matchesTerm(study, term)),
     );
@@ -454,6 +577,9 @@
     const scope = [
       query && query !== state.setting && `Search “${query}”`,
       state.year && `Year ${state.year}`,
+      state.problem && `Problem class ${problemOptionByValue.get(state.problem).label}`,
+      state.restriction && `Restriction ${restrictionById.get(state.restriction).label}`,
+      state.measure && `Measure ${measureById.get(state.measure).label}`,
       state.setting && `Setting ${state.setting}`,
     ].filter(Boolean);
     const matrixFilters = [
@@ -489,6 +615,9 @@
     const filters = {
       q: state.query.trim(),
       year: state.year,
+      problem: state.problem,
+      restriction: state.restriction,
+      measure: state.measure,
       row: state.row,
       origin: state.origin,
       setting: state.setting,
@@ -527,9 +656,14 @@
   }
 
   function clearFilters() {
-    Object.assign(state, { query: "", year: "", row: "", origin: "", family: "", setting: "" });
+    Object.assign(state, {
+      query: "", year: "", problem: "", restriction: "", measure: "", row: "", origin: "", family: "", setting: "",
+    });
     search.value = "";
     yearSelect.value = "";
+    problemSelect.value = "";
+    restrictionSelect.value = "";
+    measureSelect.value = "";
     updateFilters();
     search.focus();
   }
@@ -564,6 +698,24 @@
     state.query = search.value;
     updateFilters(true);
   });
+  fillProblemSelect(problemSelect);
+  problemSelect.value = state.problem;
+  problemSelect.addEventListener("change", () => {
+    state.problem = problemSelect.value;
+    updateFilters();
+  });
+  fillMeasureSelect(measureSelect);
+  measureSelect.value = state.measure;
+  measureSelect.addEventListener("change", () => {
+    state.measure = measureSelect.value;
+    updateFilters();
+  });
+  fillRestrictionSelect(restrictionSelect);
+  restrictionSelect.value = state.restriction;
+  restrictionSelect.addEventListener("change", () => {
+    state.restriction = restrictionSelect.value;
+    updateFilters();
+  });
   yearSelect.addEventListener("change", () => {
     state.year = yearSelect.value;
     updateFilters();
@@ -577,10 +729,15 @@
   previous.addEventListener("click", () => changePage(-1));
   next.addEventListener("click", () => changePage(1));
 
-  function applyGraphFilter({ origin = "", family = "", setting = "", query = "" }) {
-    Object.assign(state, { query, year: "", row: "", origin, family, setting });
+  function applyGraphFilter({
+    origin = "", family = "", setting = "", query = "", problem = "", restriction = "", measure = "",
+  }) {
+    Object.assign(state, { query, year: "", problem, restriction, measure, row: "", origin, family, setting });
     search.value = state.query;
     yearSelect.value = "";
+    problemSelect.value = problem;
+    restrictionSelect.value = restriction;
+    measureSelect.value = measure;
     updateFilters();
     papersTitle.focus({ preventScroll: true });
     get("papers").scrollIntoView();
@@ -590,9 +747,15 @@
   get("data-version").textContent = `Data export ${corpus.version}.`;
   render();
   get("explorer").hidden = false;
-  graph?.create({ studies, origins, families, studyLabel, openStudy, applyGraphFilter });
+  graph?.create({
+    studies, origins, families, studyLabel, openStudy, applyGraphFilter,
+    problemOptions, matchesProblem, problemLabel, fillProblemSelect,
+    restrictionOptions, matchesRestriction, fillRestrictionSelect,
+    measureOptions, matchesMeasure, fillMeasureSelect,
+  });
 
   const deepLink = studies.find((study) => study.id === params.get("study"));
   if (deepLink) openStudy(deepLink);
-  else if (params.has("page") || params.has("study") || params.has("setting")) syncUrl();
+  else if (["q", "year", "problem", "restriction", "measure", "row", "origin", "setting", "family", "sort", "page",
+    "study"].some((key) => params.has(key))) syncUrl();
 })();

@@ -105,7 +105,21 @@ h1, h2, h3, p { margin: 0; }
 .corpus-total { font-size: .9rem; font-variant-numeric: tabular-nums; white-space: nowrap; padding-bottom: .1rem; }
 .filters { margin: 1.4rem 0 1.35rem; padding-block: .85rem; display: flex; align-items: flex-end; gap: .75rem 1.25rem; border-block: 1px solid var(--line); }
 .filters label, .sort { display: grid; gap: .3rem; font-size: .875rem; font-weight: 550; }
-.search { flex: 1; min-width: 0; }
+.filters { flex-wrap: wrap; }
+.search { flex: 1 1 14rem; min-width: 12rem; }
+.problem, .restriction, .measure { flex: 0 1 12rem; max-width: 17rem; }
+.problem select, .restriction select, .measure select, .graph-selects select { width: 100%; }
+.knowledge-graph .section-head { flex-wrap: wrap; }
+.graph-selects { display: flex; flex: 1 1 100%; flex-wrap: wrap; align-items: flex-end; gap: .75rem 1.25rem; min-width: 0; }
+.graph-selects label { flex: 0 1 12.5rem; min-width: 0; }
+@media (max-width: 940px) {
+  .knowledge-graph .section-head { flex-wrap: wrap; }
+  .graph-selects { justify-content: flex-start; }
+}
+@media (max-width: 640px) {
+  .graph-selects { flex-wrap: wrap; }
+  .graph-selects label { flex-basis: 100%; max-width: 17rem; }
+}
 input, select { min-height: 2.65rem; background: #fff; border: 1px solid var(--control-line); border-radius: 10px; padding: .42rem .65rem; font-size: 1rem; font-weight: 400; }
 input { width: 100%; }
 input::placeholder { color: var(--muted); }

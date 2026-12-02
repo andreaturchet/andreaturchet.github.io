@@ -125,9 +125,17 @@
     }
   }
 
-  function createKnowledgeGraph({ studies, origins, families, studyLabel, openStudy, applyGraphFilter }) {
+  function createKnowledgeGraph({
+    studies, origins, families, studyLabel, openStudy, applyGraphFilter,
+    problemOptions, matchesProblem, problemLabel, fillProblemSelect,
+    restrictionOptions, matchesRestriction, fillRestrictionSelect,
+    measureOptions, matchesMeasure, fillMeasureSelect,
+  }) {
     const graph = get("knowledge-graph");
     const selector = get("graph-origin");
+    const problemSelector = get("graph-problem");
+    const restrictionSelector = get("graph-restriction");
+    const measureSelector = get("graph-measure");
     const stage = get("graph-stage");
     const canvas = get("graph-canvas");
     const counts = get("graph-count");
@@ -159,7 +167,24 @@
     const params = new URLSearchParams(location.search);
     const requestedOrigin = params.get("g_origin");
     const initialOrigin = originById.has(requestedOrigin) ? requestedOrigin : defaultOrigin;
-    const initialItems = byOrigin.get(initialOrigin);
+    fillProblemSelect(problemSelector);
+    const hasProblem = (origin, problem) => byOrigin.get(origin).some(({ study }) => matchesProblem(study, problem));
+    const requestedProblem = params.get("g_problem") || "";
+    const initialProblem = problemOptions.some(({ value }) => value === requestedProblem)
+      && hasProblem(initialOrigin, requestedProblem) ? requestedProblem : "";
+    fillRestrictionSelect(restrictionSelector);
+    const hasRestriction = (origin, restriction) =>
+      byOrigin.get(origin).some(({ study }) => matchesRestriction(study, restriction));
+    const requestedRestriction = params.get("g_restriction") || "";
+    const initialRestriction = restrictionOptions.some(({ value }) => value === requestedRestriction)
+      && hasRestriction(initialOrigin, requestedRestriction) ? requestedRestriction : "";
+    fillMeasureSelect(measureSelector);
+    const hasMeasure = (origin, measure) => byOrigin.get(origin).some(({ study }) => matchesMeasure(study, measure));
+    const requestedMeasure = params.get("g_measure") || "";
+    const initialMeasure = measureOptions.some(({ value }) => value === requestedMeasure)
+      && hasMeasure(initialOrigin, requestedMeasure) ? requestedMeasure : "";
+    const initialItems = byOrigin.get(initialOrigin).filter(({ study }) => matchesProblem(study, initialProblem)
+      && matchesRestriction(study, initialRestriction) && matchesMeasure(study, initialMeasure));
     const requestedFamily = params.get("g_family") || "";
     const initialFamily = initialItems.some(({ study }) => study.family === requestedFamily) ? requestedFamily : "";
     const initialFamilyItems = initialItems.filter(({ study }) => !initialFamily || study.family === initialFamily);
@@ -169,17 +194,26 @@
     const requestedPage = Number(params.get("g_page"));
     const state = {
       origin: initialOrigin,
+      problem: initialProblem,
+      restriction: initialRestriction,
+      measure: initialMeasure,
       family: initialFamily,
       benchmark: initialBenchmark,
       page: Number.isSafeInteger(requestedPage) && requestedPage > 0 ? requestedPage : 1,
     };
     selector.value = state.origin;
+    problemSelector.value = state.problem;
+    restrictionSelector.value = state.restriction;
+    measureSelector.value = state.measure;
 
     function syncGraphUrl() {
       if (location.protocol === "file:") return;
       const url = new URL(location.href);
       const entries = {
         g_origin: state.origin === defaultOrigin ? "" : state.origin,
+        g_problem: state.problem,
+        g_restriction: state.restriction,
+        g_measure: state.measure,
         g_family: state.family,
         g_benchmark: state.benchmark,
         g_page: state.page > 1 ? String(state.page) : "",
@@ -214,7 +248,19 @@
     }
 
     function render() {
-      const items = byOrigin.get(state.origin);
+      const items = byOrigin.get(state.origin).filter(({ study }) => matchesProblem(study, state.problem)
+        && matchesRestriction(study, state.restriction) && matchesMeasure(study, state.measure));
+      for (const option of measureSelector.options) {
+        option.disabled = Boolean(option.value) && option.value !== state.measure
+          && !hasMeasure(state.origin, option.value);
+      }
+      for (const option of restrictionSelector.options) {
+        option.disabled = Boolean(option.value) && option.value !== state.restriction
+          && !hasRestriction(state.origin, option.value);
+      }
+      for (const option of problemSelector.options) {
+        option.disabled = Boolean(option.value) && option.value !== state.problem && !hasProblem(state.origin, option.value);
+      }
       const familyMatches = items.filter(({ study }) => !state.family || study.family === state.family);
       const benchmarkMatches = items.filter(({ names }) => !state.benchmark || names.includes(state.benchmark));
       const matches = benchmarkMatches.filter(({ study }) => !state.family || study.family === state.family);
@@ -236,7 +282,8 @@
       const last = Math.min(start + pageSize, matches.length);
       const range = pageCount > 1 ? ` · Showing ${number.format(start + 1)}–${number.format(last)}` : "";
       counts.textContent = `${studyLabel(matches.length)}${range}`;
-      reset.disabled = state.origin === defaultOrigin && !state.family && !state.benchmark && state.page === 1;
+      reset.disabled = state.origin === defaultOrigin && !state.problem && !state.restriction && !state.measure
+        && !state.family && !state.benchmark && state.page === 1;
       previous.disabled = state.page === 1;
       next.disabled = state.page === pageCount;
       get("graph-pages").hidden = pageCount === 1;
@@ -296,10 +343,11 @@
         const button = graphButton(`graph-study-${study.id}`, "graph-study", "",
           (trigger) => openStudy(study, trigger));
         button.setAttribute("aria-haspopup", "dialog");
-        button.setAttribute("aria-label", `${study.title}. ${family.label}. ${study.row}. ${names.join(", ")}`);
+        button.setAttribute("aria-label",
+          `${study.title}. ${family.label}. ${study.row}. ${problemLabel(study)}. ${names.join(", ")}`);
         button.append(
           node("span", "graph-study-title", study.title),
-          node("span", "graph-study-meta", `${study.id} · ${study.year} · ${study.row}`),
+          node("span", "graph-study-meta", `${study.id} · ${study.year} · ${study.row} · ${problemLabel(study)}`),
         );
         addNode(studyList, button);
         for (const name of visibleNames) {
@@ -316,20 +364,51 @@
     }
 
     selector.addEventListener("change", () => {
-      Object.assign(state, { origin: selector.value, family: "", benchmark: "", page: 1 });
+      const problem = hasProblem(selector.value, state.problem) ? state.problem : "";
+      const restriction = hasRestriction(selector.value, state.restriction) ? state.restriction : "";
+      const measure = hasMeasure(selector.value, state.measure) ? state.measure : "";
+      Object.assign(state, {
+        origin: selector.value, problem, restriction, measure, family: "", benchmark: "", page: 1,
+      });
+      problemSelector.value = problem;
+      restrictionSelector.value = restriction;
+      measureSelector.value = measure;
+      render();
+      syncGraphUrl();
+    });
+    measureSelector.addEventListener("change", () => {
+      Object.assign(state, { measure: measureSelector.value, family: "", benchmark: "", page: 1 });
+      render();
+      syncGraphUrl();
+    });
+    restrictionSelector.addEventListener("change", () => {
+      Object.assign(state, { restriction: restrictionSelector.value, family: "", benchmark: "", page: 1 });
+      render();
+      syncGraphUrl();
+    });
+    problemSelector.addEventListener("change", () => {
+      Object.assign(state, { problem: problemSelector.value, family: "", benchmark: "", page: 1 });
       render();
       syncGraphUrl();
     });
     reset.addEventListener("click", () => {
-      Object.assign(state, { origin: defaultOrigin, family: "", benchmark: "", page: 1 });
+      Object.assign(state, {
+        origin: defaultOrigin, problem: "", restriction: "", measure: "", family: "", benchmark: "", page: 1,
+      });
       selector.value = defaultOrigin;
+      problemSelector.value = "";
+      restrictionSelector.value = "";
+      measureSelector.value = "";
       render();
       syncGraphUrl();
       selector.focus();
     });
     openPapers?.addEventListener("click", () => {
       const query = state.benchmark && !genericBuckets.has(state.benchmark) ? state.benchmark : "";
-      applyGraphFilter?.({ origin: state.origin, family: state.family, setting: state.benchmark, query });
+      applyGraphFilter?.({
+        origin: state.origin, family: state.family, setting: state.benchmark, query, problem: state.problem,
+        restriction: state.restriction, measure: state.measure,
+      });
     });
     for (const [control, fallback, delta] of [[previous, next, -1], [next, previous, 1]]) {
       control.addEventListener("click", () => {
@@ -343,7 +422,7 @@
     }
     graph.hidden = false;
     render();
-    if (["g_origin", "g_family", "g_benchmark", "g_page"].some((key) => params.has(key))) {
+    if (["g_origin", "g_problem", "g_restriction", "g_measure", "g_family", "g_benchmark", "g_page"].some((key) => params.has(key))) {
       syncGraphUrl();
     }
     new ResizeObserver(scheduleDraw).observe(stage);
