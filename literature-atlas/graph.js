@@ -11,14 +11,14 @@
   const number = new Intl.NumberFormat("en");
 
   const edgeColorByFamily = new Map([
-    ["RL", "#2f50d8"],
-    ["GP/GEP/HH/ES", "#127150"],
-    ["LLM", "#6f42d6"],
-    ["other", "#8c5c10"],
+    ["RL", "#4361ee"],
+    ["GP/GEP/HH/ES", "#1b8a64"],
+    ["LLM", "#8a5cf6"],
+    ["other", "#a16c17"],
   ]);
-  const originEdgeColor = "#526e60";
-  const selectedEdgeColor = "#245641";
-  const edgeAlpha = { active: .94, default: .58, muted: .21 };
+  const originEdgeColor = "#7c88a6";
+  const selectedEdgeColor = "#2f55e4";
+  const edgeAlpha = { active: .9, default: .52, muted: .15 };
 
   function benchmarkNames(study, origin) {
     const tagged = study.benchmarks?.[origin];
@@ -49,11 +49,19 @@
     list.append(item);
   }
 
-  function filterButton(id, label, count, selected, studyLabel, action) {
+  function filterButton(id, label, count, selected, studyLabel, action, dotColor = "") {
     const button = graphButton(id, "graph-filter", "", action);
     button.setAttribute("aria-label", `${label}, ${studyLabel(count)}`);
     button.setAttribute("aria-pressed", selected);
-    button.append(node("span", "", label), node("span", "graph-number", number.format(count)));
+    const labelWrap = node("span", "graph-filter-label");
+    if (dotColor) {
+      const dot = node("i", "graph-dot");
+      dot.style.backgroundColor = dotColor;
+      dot.setAttribute("aria-hidden", "true");
+      labelWrap.append(dot);
+    }
+    labelWrap.append(document.createTextNode(label));
+    button.append(labelWrap, node("span", "graph-number", number.format(count)));
     return button;
   }
 
@@ -140,6 +148,8 @@
     const stage = get("graph-stage");
     const canvas = get("graph-canvas");
     const counts = get("graph-count");
+    const chips = get("graph-chips");
+    const emptyState = get("graph-empty");
     const familyList = get("graph-families");
     const benchmarkList = get("graph-benchmarks");
     const benchmarkHeading = get("graph-benchmark-heading");
@@ -158,6 +168,9 @@
       .sort((a, b) => b.study.year - a.study.year || a.study.title.localeCompare(b.study.title, "en"))]));
     const familyById = new Map(families.map((family) => [family.id, family]));
     const originById = new Map(origins.map((origin) => [origin.id, origin]));
+    const problemLabelByValue = new Map(problemOptions.map((option) => [option.value, option.label]));
+    const restrictionLabelByValue = new Map(restrictionOptions.map((option) => [option.value, option.label]));
+    const measureLabelByValue = new Map(measureOptions.map((option) => [option.value, option.label]));
     for (const { id, label } of origins) {
       const option = document.createElement("option");
       option.value = id;
@@ -285,10 +298,49 @@
       counts.textContent = `${studyLabel(matches.length)}${range}`;
       reset.disabled = state.origin === defaultOrigin && !state.problem && !state.restriction && !state.measure
         && !state.family && !state.benchmark && state.page === 1;
+      if (openPapers) openPapers.disabled = matches.length === 0;
+      if (emptyState) emptyState.hidden = matches.length > 0;
       previous.disabled = state.page === 1;
       next.disabled = state.page === pageCount;
       get("graph-pages").hidden = pageCount === 1;
       pageStatus.textContent = `Page ${state.page} of ${pageCount}`;
+
+      if (chips) {
+        const activeChips = [];
+        if (state.problem) {
+          const label = problemLabelByValue.get(state.problem) || state.problem;
+          activeChips.push({ label, remove: () => { state.problem = ""; problemSelector.value = ""; } });
+        }
+        if (state.restriction) {
+          const label = restrictionLabelByValue.get(state.restriction) || state.restriction;
+          activeChips.push({ label, remove: () => { state.restriction = ""; restrictionSelector.value = ""; } });
+        }
+        if (state.measure) {
+          const label = measureLabelByValue.get(state.measure) || state.measure;
+          activeChips.push({ label, remove: () => { state.measure = ""; measureSelector.value = ""; } });
+        }
+        if (state.family) {
+          const label = familyById.get(state.family)?.label || state.family;
+          activeChips.push({ label, remove: () => { state.family = ""; } });
+        }
+        if (state.benchmark) {
+          activeChips.push({ label: state.benchmark, remove: () => { state.benchmark = ""; } });
+        }
+        chips.replaceChildren(...activeChips.map(({ label, remove }) => {
+          const button = node("button", "graph-chip");
+          button.type = "button";
+          button.setAttribute("aria-label", `Remove ${label} filter`);
+          button.append(document.createTextNode(label), node("span", "graph-chip-x", "×"));
+          button.addEventListener("click", () => {
+            remove();
+            state.page = 1;
+            render();
+            syncGraphUrl();
+          });
+          return button;
+        }));
+        chips.hidden = !activeChips.length;
+      }
 
       const isFactory = state.origin === "E3";
       benchmarkHeading.textContent = isFactory ? "Factory settings" : "Benchmarks and settings";
@@ -304,9 +356,10 @@
 
       const origin = originById.get(state.origin);
       const originLabel = state.origin === "unresolved" ? "Unclear test environment" : origin.label;
-      const originSummary = matches.length === items.length
-        ? studyLabel(items.length)
-        : `${number.format(matches.length)} of ${studyLabel(items.length)}`;
+      const totalInOrigin = byOrigin.get(state.origin).length;
+      const originSummary = matches.length === totalInOrigin
+        ? studyLabel(totalInOrigin)
+        : `${number.format(matches.length)} of ${studyLabel(totalInOrigin)}`;
       const originNode = node("div", "graph-node graph-origin-node", originLabel);
       if (state.origin !== "unresolved") originNode.prepend(node("span", "graph-origin-code", state.origin));
       originNode.append(node("span", "graph-origin-count", originSummary));
@@ -318,11 +371,12 @@
         const count = familyCounts.get(id);
         const key = id.startsWith("GP/") ? "GP" : id;
         const selected = id === state.family;
+        const familyColor = edgeColorByFamily.get(id) || color;
         const button = filterButton(`graph-family-${key}`, label, count, selected, studyLabel,
-          (trigger) => toggleFacet("family", id, trigger));
+          (trigger) => toggleFacet("family", id, trigger), familyColor);
         addNode(familyList, button);
         const emphasis = state.family ? (selected ? "active" : "muted") : (state.benchmark ? "active" : "default");
-        edges.push({ from: button, to: originNode, count, color: edgeColorByFamily.get(id) || color, emphasis });
+        edges.push({ from: button, to: originNode, count, color: familyColor, emphasis });
       }
 
       const benchmarkNodes = new Map();

@@ -145,30 +145,34 @@
               <h2 id="graph-title">Knowledge graph</h2>
               <p>Follow test environments and named benchmarks to the studies that used them.</p>
             </div>
-            <div class="graph-selects">
-              <label class="sort">
-                <span>Test environment</span>
-                <select id="graph-origin"></select>
-              </label>
-              <label class="sort">
-                <span>Problem class</span>
-                <select id="graph-problem"><option value="">All classes</option></select>
-              </label>
-              <label class="sort">
-                <span>Process restriction</span>
-                <select id="graph-restriction"><option value="">All</option></select>
-              </label>
-              <label class="sort">
-                <span>Performance measure</span>
-                <select id="graph-measure"><option value="">All</option></select>
-              </label>
-            </div>
           </header>
 
+          <div class="graph-selects">
+            <label class="sort">
+              <span>Test environment</span>
+              <select id="graph-origin"></select>
+            </label>
+            <label class="sort">
+              <span>Problem class</span>
+              <select id="graph-problem"><option value="">All classes</option></select>
+            </label>
+            <label class="sort">
+              <span>Process restriction</span>
+              <select id="graph-restriction"><option value="">All</option></select>
+            </label>
+            <label class="sort">
+              <span>Performance measure</span>
+              <select id="graph-measure"><option value="">All</option></select>
+            </label>
+          </div>
+
           <div class="graph-controls">
-            <p id="graph-count" role="status"></p>
+            <div class="graph-controls-left">
+              <p id="graph-count" role="status"></p>
+              <div class="graph-chips" id="graph-chips" aria-label="Active graph filters" hidden></div>
+            </div>
             <div class="graph-actions">
-              <button type="button" class="quiet" id="graph-open-papers">Open in Papers</button>
+              <button type="button" class="button" id="graph-open-papers">Open in Papers</button>
               <button type="button" class="quiet" id="graph-reset" disabled>Reset graph</button>
             </div>
           </div>
@@ -189,6 +193,7 @@
             </div>
             <div class="graph-column" id="graph-studies-col">
               <h3 id="graph-study-heading" tabindex="-1">Studies</h3>
+              <p class="empty graph-empty" id="graph-empty" hidden>No studies match these filters. Adjust a filter or reset the graph.</p>
               <ul id="graph-studies" class="graph-nodes"></ul>
               <nav class="graph-pages" id="graph-pages" aria-label="Graph study pages" hidden>
                 <button type="button" class="button" id="graph-previous">Previous</button>
@@ -197,7 +202,7 @@
               </nav>
             </div>
           </div>
-          <p class="note graph-note">The graph has its own filters. Select a family or benchmark to trace its studies. Benchmark names come from recorded settings, and a study can use several.</p>
+          <p class="note graph-note">The graph has its own filters. Select a family or benchmark to trace its studies, or select a study to open its details.</p>
         </section>
       </div>
     </section>
