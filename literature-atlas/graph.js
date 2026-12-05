@@ -16,8 +16,9 @@
     ["LLM", "#6f42d6"],
     ["other", "#8c5c10"],
   ]);
-  const originEdgeColor = "#274bb0";
-  const edgeAlpha = { active: .88, default: .72, muted: .16 };
+  const originEdgeColor = "#526e60";
+  const selectedEdgeColor = "#245641";
+  const edgeAlpha = { active: .94, default: .58, muted: .21 };
 
   function benchmarkNames(study, origin) {
     const tagged = study.benchmarks?.[origin];
@@ -74,7 +75,7 @@
       context.globalAlpha = edgeAlpha.default;
       context.strokeStyle = color;
       context.fillStyle = color;
-      context.lineWidth = 2.5;
+      context.lineWidth = 1.5;
       context.beginPath();
       context.moveTo(x, y1);
       context.lineTo(x, y2);
@@ -119,8 +120,8 @@
       context.moveTo(x1, y1);
       context.bezierCurveTo(mid, y1, mid, y2, x2, y2);
       context.globalAlpha = edgeAlpha[emphasis] ?? edgeAlpha.default;
-      context.strokeStyle = color;
-      context.lineWidth = Math.min(7, 1.2 + Math.log2(Math.max(count, 1)) * .7);
+      context.strokeStyle = emphasis === "active" ? selectedEdgeColor : color;
+      context.lineWidth = Math.min(3, 1 + Math.log2(Math.max(count, 1)) * .32);
       context.stroke();
     }
   }
@@ -234,7 +235,7 @@
     let frame;
     function scheduleDraw() {
       cancelAnimationFrame(frame);
-      const activeColor = state.family ? edgeColorByFamily.get(state.family) : "";
+      const activeColor = state.family || state.benchmark ? selectedEdgeColor : originEdgeColor;
       frame = requestAnimationFrame(() => drawConnections(stage, canvas, edges, activeColor));
     }
 
@@ -319,7 +320,6 @@
         const selected = id === state.family;
         const button = filterButton(`graph-family-${key}`, label, count, selected, studyLabel,
           (trigger) => toggleFacet("family", id, trigger));
-        button.style.setProperty("--graph-node-color", color);
         addNode(familyList, button);
         const emphasis = state.family ? (selected ? "active" : "muted") : (state.benchmark ? "active" : "default");
         edges.push({ from: button, to: originNode, count, color: edgeColorByFamily.get(id) || color, emphasis });
