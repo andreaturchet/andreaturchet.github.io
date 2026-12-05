@@ -40,17 +40,23 @@
     { id: "AL", label: "Assembly or production line" },
     { id: "MH", label: "Material handling" },
     { id: "OS", label: "Open shop" },
-    { id: "PS", label: "Project scheduling" },
+    { id: "PS", label: "Project scheduling", group: "Project scheduling" },
     { id: "PP", label: "Process plant" },
     { id: "CT", label: "Computing tasks" },
     { id: "OT", label: "Other defined system" },
   ];
   const noProblemClass = { id: "none", label: "Not determined" };
   const problemGroups = ["Job shop", "Flow shop", "Parallel machines"];
+  const projectVariants = [
+    { value: "PS-RCPSP", label: "Resource-constrained project scheduling (RCPSP) and extensions" },
+    { value: "PS-MULTI", label: "Multi-project scheduling" },
+    { value: "PS-SPACE", label: "Workspace interactions" },
+  ];
   const problemById = new Map(problemClasses.map((item) => [item.id, item]));
   const problemOptions = [
     ...problemGroups.map((group) => ({ value: `group:${group}`, label: `Any ${group.toLowerCase()}`, group })),
     ...problemClasses.map(({ id, label, group = "" }) => ({ value: id, label, group })),
+    ...projectVariants.map((item) => ({ ...item, group: "Project scheduling" })),
     { value: noProblemClass.id, label: noProblemClass.label, group: "" },
   ];
   const problemOptionByValue = new Map(problemOptions.map((option) => [option.value, option]));
@@ -62,13 +68,14 @@
   function matchesProblem(study, value) {
     if (!value) return true;
     const item = problemById.get(study.problem?.class);
+    if (study.projectVariants?.includes(value)) return true;
     if (value.startsWith("group:")) return item?.group === value.slice(6);
     return (item?.id || noProblemClass.id) === value;
   }
 
   function fillProblemSelect(select) {
     const option = ({ value, label }) => new Option(label, value);
-    for (const group of problemGroups) {
+    for (const group of [...problemGroups, "Project scheduling"]) {
       const node = document.createElement("optgroup");
       node.label = group;
       node.append(...problemOptions.filter((item) => item.group === group).map(option));
@@ -495,16 +502,20 @@
     get("detail-meta").textContent = metaLine([study.author, study.year, study.venue]);
     get("primary-source").href = study.url;
 
+    const reviewed = study.problem?.source === "source_checked";
+    const attribution = reviewed ? "checked against the papers" : "assigned by language models";
+    const variantNames = projectVariants.filter(({ value }) => study.projectVariants?.includes(value));
     const facts = [
       ["Method family", familyById.get(study.family).full],
       ["Matrix row", metaLine([study.row, rowById.get(study.row).label])],
       ["Test environments", study.origins.map((id) => originById.get(id).label).join(", ")],
       ["Problem class", problemById.has(study.problem?.class)
-        ? metaLine([problemLabel(study), "assigned by language models"]) : noProblemClass.label],
+        ? metaLine([problemLabel(study), attribution]) : noProblemClass.label],
+      ...(variantNames.length ? [["Project scheduling variants", variantNames.map(({ label }) => label).join(" · ")]] : []),
       ["Process restrictions", restrictionLabels(study).length
         ? metaLine([restrictionLabels(study).join(", "), "assigned by language models"]) : noRestriction.label],
       ["Performance measures", measureLabels(study).length
-        ? metaLine([measureLabels(study).join(", "), "assigned by language models"]) : noMeasure.label],
+        ? metaLine([measureLabels(study).join(", "), attribution]) : noMeasure.label],
     ];
     get("detail-facts").replaceChildren(...facts.flatMap(([label, value]) => [
       element("dt", label),
