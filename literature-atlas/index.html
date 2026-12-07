@@ -12,10 +12,10 @@
   <meta property="og:image" content="https://andreaturchet.github.io/literature-atlas/img/review-preview.webp">
   <meta property="og:image:alt" content="The Literature Atlas review matrix and method-family chart">
   <link rel="icon" href="../assets/images/img/favicon-red.ico">
-  <link rel="stylesheet" href="atlas.css?v=10">
+  <link rel="stylesheet" href="atlas.css?v=11">
   <script defer src="corpus.js?v=308137c5d9b5"></script>
-  <script defer src="graph.js?v=8"></script>
-  <script defer src="atlas.js?v=12"></script>
+  <script defer src="graph.js?v=9"></script>
+  <script defer src="atlas.js?v=13"></script>
 </head>
 <body>
   <a class="skip" href="#matrix">Skip to the review matrix</a>
@@ -56,7 +56,7 @@
 
     <section class="review-scope wrap" id="review-scope" aria-labelledby="scope-title">
       <h2 id="scope-title">Scope of the review</h2>
-      <p>How do researchers develop scheduling methods, and where do they test them? This survey covers methods that learn or tune a decision procedure (M2) and methods that generate one (M3). Hand-designed procedures (M1), such as a constraint programming model written by a researcher, appear as baselines. The search did not cover M1 studies, so the matrix has no M1 row. <a href="#methodology">See the definitions and examples.</a></p>
+      <p>This review asks how researchers develop scheduling methods and where they test them. In M2, training or tuning sets values or selects among options within a predefined procedure. In M3, an automated process builds the structure of the rule, model or program. Hand-designed methods (M1) can serve as baselines in the included studies. Studies devoted to M1 fall outside the search, so the matrix has no M1 row. <a href="#methodology">See the definitions and examples.</a></p>
     </section>
 
     <section class="knowledge-graph wrap" id="knowledge-graph" aria-labelledby="graph-title" hidden>
@@ -172,7 +172,7 @@
             </table>
             <p class="note matrix-legend" id="matrix-legend" aria-hidden="true"></p>
             <p class="note" id="matrix-context"></p>
-            <p class="note matrix-note">A study can appear in several environment columns. <a href="#methodology">Method and environment examples</a></p>
+            <p class="note matrix-note">A study can appear in several environment columns. <a href="#methodology">Why there is no M1 row, and examples for each category</a></p>
           </section>
 
           <section class="chart" aria-labelledby="families-title">
@@ -221,17 +221,17 @@
           <p>Three filters adapt the framework that <a href="https://doi.org/10.1007/s10951-010-0222-9">Mönch et al. (2011, section 3)</a> used for deterministic wafer-fab scheduling. Here α describes the resource environment, β the process restrictions and γ the reported performance measures. The review also covers dynamic problems and other industries.</p>
           <dl>
             <dt>M1 · Hand-designed</dt>
-            <dd>A researcher specifies the procedure, for example a shortest-processing-time dispatching rule or a constraint programming formulation.</dd>
+            <dd>A researcher specifies the procedure, for example a shortest-processing-time dispatching rule or a constraint programming formulation. The search excludes studies devoted to M1, so it has no matrix row. Included studies can use these methods as baselines.</dd>
             <dt>M2 · Trained or tuned</dt>
-            <dd>Training or tuning sets values within a predefined procedure. Examples include reinforcement learning that trains a fixed policy network and tuning the weights of a dispatching rule.</dd>
+            <dd>The procedure has a predefined structure. For example, reinforcement learning (RL) can train a fixed policy network to choose among predefined dispatching rules, or tuning can adjust the weights of a rule.</dd>
             <dt>M3 · Generated structure</dt>
-            <dd>An automated process constructs the rule, model or program. Examples include genetic programming that evolves a dispatching rule and automated algorithm design that generates executable scheduling heuristics.</dd>
+            <dd>An automated process constructs the rule, model or program. Examples include genetic programming (GP) that evolves a dispatching rule and automated algorithm design that generates executable scheduling heuristics.</dd>
             <dt>E1 · Constructed tests</dt>
             <dd>Researchers construct the instances or simulate a stylised shop. Examples include Taillard job-shop instances and the Brandimarte flexible job-shop benchmark.</dd>
             <dt>E2 · Reference models</dt>
             <dd>Documented production models such as MiniFab, MIMAC or SMT2020.</dd>
             <dt>E3 · Factory models</dt>
-            <dd>Models of a particular factory that use its data or configuration. One study evaluates material handling in a <a href="?study=ST0024">300 mm wafer fab</a>.</dd>
+            <dd>Models of a particular factory that use its data or configuration. One study evaluates material handling in a <a href="?study=ST0024" aria-haspopup="dialog">300 mm wafer fab</a>.</dd>
             <dt>Unclear</dt>
             <dd>At least one test environment still needs an E1–E3 classification. For example, a paper may describe a shop as factory-inspired without stating which data came from the site. Some cases await a decision on the category boundary.</dd>
             <dt>Problem class</dt>

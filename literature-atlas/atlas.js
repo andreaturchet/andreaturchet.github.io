@@ -765,6 +765,17 @@
     measureOptions, matchesMeasure, fillMeasureSelect,
   });
 
+  for (const link of document.querySelectorAll('#methodology a[aria-haspopup="dialog"]')) {
+    const studyId = new URL(link.href).searchParams.get("study");
+    const study = studies.find(({ id }) => id === studyId);
+    if (!study) continue;
+    link.addEventListener("click", (event) => {
+      if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+      event.preventDefault();
+      openStudy(study, link);
+    });
+  }
+
   const deepLink = studies.find((study) => study.id === params.get("study"));
   if (deepLink) openStudy(deepLink);
   else if (["q", "year", "problem", "restriction", "measure", "row", "origin", "setting", "family", "sort", "page",

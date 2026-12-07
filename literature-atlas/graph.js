@@ -17,7 +17,7 @@
     ["other", "#a16c17"],
   ]);
   const originEdgeColor = "#7c88a6";
-  const selectedEdgeColor = "#2f55e4";
+  const selectedEdgeColor = "#203560";
   const edgeAlpha = { active: .9, default: .52, muted: .15 };
 
   function benchmarkNames(study, origin) {
@@ -65,14 +65,14 @@
     return button;
   }
 
-  function drawStackedConnectors(stage, context, bounds, activeColor) {
+  function drawStackedConnectors(context, bounds, active) {
     const pairs = [
-      [get("graph-families"), get("graph-environment-col"), activeColor || originEdgeColor],
-      [get("graph-environment"), get("graph-benchmarks-col"), originEdgeColor],
-      [get("graph-benchmarks"), get("graph-studies-col"), activeColor || originEdgeColor],
+      [get("graph-families"), get("graph-environment-col")],
+      [get("graph-environment"), get("graph-benchmarks-col")],
+      [get("graph-benchmarks"), get("graph-studies-col")],
     ];
     context.lineCap = "round";
-    for (const [fromEl, toEl, color] of pairs) {
+    for (const [fromEl, toEl] of pairs) {
       if (!fromEl || !toEl) continue;
       const fromRect = fromEl.getBoundingClientRect();
       const toRect = toEl.getBoundingClientRect();
@@ -80,10 +80,10 @@
       const y1 = fromRect.bottom - bounds.top + 4;
       const y2 = toRect.top - bounds.top - 6;
       if (y2 <= y1 + 2) continue;
-      context.globalAlpha = edgeAlpha.default;
-      context.strokeStyle = color;
-      context.fillStyle = color;
-      context.lineWidth = 1.5;
+      context.globalAlpha = active ? edgeAlpha.active : edgeAlpha.default;
+      context.strokeStyle = active ? selectedEdgeColor : originEdgeColor;
+      context.fillStyle = context.strokeStyle;
+      context.lineWidth = active ? 3 : 1.5;
       context.beginPath();
       context.moveTo(x, y1);
       context.lineTo(x, y2);
@@ -97,7 +97,7 @@
     }
   }
 
-  function drawConnections(stage, canvas, edges, activeColor) {
+  function drawConnections(stage, canvas, edges) {
     const bounds = stage.getBoundingClientRect();
     const scale = Math.min(window.devicePixelRatio || 1, 2);
     canvas.width = Math.ceil(bounds.width * scale);
@@ -108,7 +108,7 @@
 
     const stacked = getComputedStyle(stage).getPropertyValue("--graph-flow").trim() === "vertical";
     if (stacked) {
-      drawStackedConnectors(stage, context, bounds, activeColor);
+      drawStackedConnectors(context, bounds, edges.some(({ emphasis }) => emphasis === "active"));
       return;
     }
 
@@ -129,7 +129,8 @@
       context.bezierCurveTo(mid, y1, mid, y2, x2, y2);
       context.globalAlpha = edgeAlpha[emphasis] ?? edgeAlpha.default;
       context.strokeStyle = emphasis === "active" ? selectedEdgeColor : color;
-      context.lineWidth = Math.min(3, 1 + Math.log2(Math.max(count, 1)) * .32);
+      const countWidth = Math.min(3, 1 + Math.log2(Math.max(count, 1)) * .32);
+      context.lineWidth = emphasis === "active" ? countWidth + 1.5 : countWidth;
       context.stroke();
     }
   }
@@ -248,8 +249,7 @@
     let frame;
     function scheduleDraw() {
       cancelAnimationFrame(frame);
-      const activeColor = state.family || state.benchmark ? selectedEdgeColor : originEdgeColor;
-      frame = requestAnimationFrame(() => drawConnections(stage, canvas, edges, activeColor));
+      frame = requestAnimationFrame(() => drawConnections(stage, canvas, edges));
     }
 
     function toggleFacet(key, value, button) {
@@ -262,6 +262,7 @@
     }
 
     function render() {
+      selector.classList.toggle("filter-active", state.origin !== defaultOrigin);
       const items = byOrigin.get(state.origin).filter(({ study }) => matchesProblem(study, state.problem)
         && matchesRestriction(study, state.restriction) && matchesMeasure(study, state.measure));
       for (const option of measureSelector.options) {
@@ -326,7 +327,7 @@
         if (state.benchmark) {
           activeChips.push({ label: state.benchmark, remove: () => { state.benchmark = ""; } });
         }
-        chips.replaceChildren(...activeChips.map(({ label, remove }) => {
+        chips.replaceChildren(...activeChips.map(({ label, remove }, index) => {
           const button = node("button", "graph-chip");
           button.type = "button";
           button.setAttribute("aria-label", `Remove ${label} filter`);
@@ -336,6 +337,8 @@
             state.page = 1;
             render();
             syncGraphUrl();
+            const nextControl = chips.children[index] || chips.lastElementChild || selector;
+            nextControl.focus();
           });
           return button;
         }));

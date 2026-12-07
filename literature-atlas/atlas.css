@@ -325,7 +325,8 @@ button.graph-filter[aria-pressed="true"] {
 .matrix .round[aria-pressed="true"] .axis-label,
 .graph-filter[aria-pressed="true"] .graph-number { color: inherit; }
 .filters select:has(option:checked:not([value=""])),
-.graph-selects select:has(option:checked:not([value=""])),
+.graph-selects select:not(#graph-origin):has(option:checked:not([value=""])),
+#graph-origin.filter-active,
 .filters input:not(:placeholder-shown) {
   border-color: var(--selected);
   box-shadow: inset 3px 0 var(--selected);
