@@ -12,7 +12,7 @@
   <meta property="og:image" content="https://andreaturchet.github.io/literature-atlas/img/review-preview.webp">
   <meta property="og:image:alt" content="The Literature Atlas review matrix and method-family chart">
   <link rel="icon" href="../assets/images/img/favicon-red.ico">
-  <link rel="stylesheet" href="atlas.css?v=9">
+  <link rel="stylesheet" href="atlas.css?v=10">
   <script defer src="corpus.js?v=308137c5d9b5"></script>
   <script defer src="graph.js?v=8"></script>
   <script defer src="atlas.js?v=12"></script>
@@ -22,9 +22,9 @@
   <header class="nav">
     <a class="brand" href="#top">Literature Atlas</a>
     <nav aria-label="Sections">
+      <a href="#knowledge-graph">Graph</a>
       <a href="#matrix">Matrix</a>
       <a href="#papers">Papers</a>
-      <a href="#knowledge-graph">Graph</a>
       <a href="#methodology">Methodology</a>
     </nav>
     <a class="home" href="../index.html">Andrea Turchet</a>
@@ -36,7 +36,7 @@
         <div>
           <h1 id="hero-title">How scheduling methods are evaluated</h1>
           <p class="lede">Explore the methods, test environments and papers behind a systematic literature review of production scheduling.</p>
-          <a class="button primary" href="#matrix">Explore the review</a>
+          <a class="button primary" href="#review-scope">Explore the review</a>
         </div>
         <div class="hero-visual" aria-hidden="true">
           <div class="schedule">
@@ -52,6 +52,77 @@
           </div>
         </div>
       </div>
+    </section>
+
+    <section class="review-scope wrap" id="review-scope" aria-labelledby="scope-title">
+      <h2 id="scope-title">Scope of the review</h2>
+      <p>How do researchers develop scheduling methods, and where do they test them? This survey covers methods that learn or tune a decision procedure (M2) and methods that generate one (M3). Hand-designed procedures (M1), such as a constraint programming model written by a researcher, appear as baselines. The search did not cover M1 studies, so the matrix has no M1 row. <a href="#methodology">See the definitions and examples.</a></p>
+    </section>
+
+    <section class="knowledge-graph wrap" id="knowledge-graph" aria-labelledby="graph-title" hidden>
+      <header class="section-head">
+        <div>
+          <h2 id="graph-title">Knowledge graph</h2>
+          <p>Follow test environments and named benchmarks to the studies that used them.</p>
+        </div>
+      </header>
+
+      <div class="graph-selects">
+        <label class="sort">
+          <span>Test environment</span>
+          <select id="graph-origin"></select>
+        </label>
+        <label class="sort">
+          <span>Problem class</span>
+          <select id="graph-problem"><option value="">All classes</option></select>
+        </label>
+        <label class="sort">
+          <span>Process restriction</span>
+          <select id="graph-restriction"><option value="">All</option></select>
+        </label>
+        <label class="sort">
+          <span>Performance measure</span>
+          <select id="graph-measure"><option value="">All</option></select>
+        </label>
+      </div>
+
+      <div class="graph-controls">
+        <div class="graph-controls-left">
+          <p id="graph-count" role="status"></p>
+          <div class="graph-chips" id="graph-chips" aria-label="Active graph filters" hidden></div>
+        </div>
+        <div class="graph-actions">
+          <button type="button" class="button" id="graph-open-papers">Open in Papers</button>
+          <button type="button" class="quiet" id="graph-reset" disabled>Reset graph</button>
+        </div>
+      </div>
+      <div class="graph-stage" id="graph-stage">
+        <canvas id="graph-canvas" aria-hidden="true"></canvas>
+        <div class="graph-column" id="graph-families-col">
+          <h3>Method families</h3>
+          <ul id="graph-families" class="graph-nodes"></ul>
+        </div>
+        <div class="graph-column" id="graph-environment-col">
+          <h3>Test environment</h3>
+          <div id="graph-environment"></div>
+        </div>
+        <div class="graph-column" id="graph-benchmarks-col">
+          <h3 id="graph-benchmark-heading">Benchmarks and settings</h3>
+          <ul id="graph-benchmarks" class="graph-nodes"></ul>
+          <p class="note graph-column-note" id="graph-benchmark-note" hidden></p>
+        </div>
+        <div class="graph-column" id="graph-studies-col">
+          <h3 id="graph-study-heading" tabindex="-1">Studies</h3>
+          <p class="empty graph-empty" id="graph-empty" hidden>No studies match these filters. Adjust a filter or reset the graph.</p>
+          <ul id="graph-studies" class="graph-nodes"></ul>
+          <nav class="graph-pages" id="graph-pages" aria-label="Graph study pages" hidden>
+            <button type="button" class="button" id="graph-previous">Previous</button>
+            <span id="graph-page-status" class="graph-page-status"></span>
+            <button type="button" class="button" id="graph-next">Next</button>
+          </nav>
+        </div>
+      </div>
+      <p class="note graph-note">The graph has its own filters. Select a family or benchmark to trace its studies, or select a study to open its details.</p>
     </section>
 
     <section class="explorer wrap" id="matrix" tabindex="-1" aria-labelledby="matrix-title">
@@ -101,7 +172,7 @@
             </table>
             <p class="note matrix-legend" id="matrix-legend" aria-hidden="true"></p>
             <p class="note" id="matrix-context"></p>
-            <p class="note matrix-note">M1 methods fall outside the search. A study can appear in several environment columns.</p>
+            <p class="note matrix-note">A study can appear in several environment columns. <a href="#methodology">Method and environment examples</a></p>
           </section>
 
           <section class="chart" aria-labelledby="families-title">
@@ -139,71 +210,6 @@
           </nav>
         </section>
 
-        <section class="knowledge-graph" id="knowledge-graph" aria-labelledby="graph-title" hidden>
-          <header class="section-head">
-            <div>
-              <h2 id="graph-title">Knowledge graph</h2>
-              <p>Follow test environments and named benchmarks to the studies that used them.</p>
-            </div>
-          </header>
-
-          <div class="graph-selects">
-            <label class="sort">
-              <span>Test environment</span>
-              <select id="graph-origin"></select>
-            </label>
-            <label class="sort">
-              <span>Problem class</span>
-              <select id="graph-problem"><option value="">All classes</option></select>
-            </label>
-            <label class="sort">
-              <span>Process restriction</span>
-              <select id="graph-restriction"><option value="">All</option></select>
-            </label>
-            <label class="sort">
-              <span>Performance measure</span>
-              <select id="graph-measure"><option value="">All</option></select>
-            </label>
-          </div>
-
-          <div class="graph-controls">
-            <div class="graph-controls-left">
-              <p id="graph-count" role="status"></p>
-              <div class="graph-chips" id="graph-chips" aria-label="Active graph filters" hidden></div>
-            </div>
-            <div class="graph-actions">
-              <button type="button" class="button" id="graph-open-papers">Open in Papers</button>
-              <button type="button" class="quiet" id="graph-reset" disabled>Reset graph</button>
-            </div>
-          </div>
-          <div class="graph-stage" id="graph-stage">
-            <canvas id="graph-canvas" aria-hidden="true"></canvas>
-            <div class="graph-column" id="graph-families-col">
-              <h3>Method families</h3>
-              <ul id="graph-families" class="graph-nodes"></ul>
-            </div>
-            <div class="graph-column" id="graph-environment-col">
-              <h3>Test environment</h3>
-              <div id="graph-environment"></div>
-            </div>
-            <div class="graph-column" id="graph-benchmarks-col">
-              <h3 id="graph-benchmark-heading">Benchmarks and settings</h3>
-              <ul id="graph-benchmarks" class="graph-nodes"></ul>
-              <p class="note graph-column-note" id="graph-benchmark-note" hidden></p>
-            </div>
-            <div class="graph-column" id="graph-studies-col">
-              <h3 id="graph-study-heading" tabindex="-1">Studies</h3>
-              <p class="empty graph-empty" id="graph-empty" hidden>No studies match these filters. Adjust a filter or reset the graph.</p>
-              <ul id="graph-studies" class="graph-nodes"></ul>
-              <nav class="graph-pages" id="graph-pages" aria-label="Graph study pages" hidden>
-                <button type="button" class="button" id="graph-previous">Previous</button>
-                <span id="graph-page-status" class="graph-page-status"></span>
-                <button type="button" class="button" id="graph-next">Next</button>
-              </nav>
-            </div>
-          </div>
-          <p class="note graph-note">The graph has its own filters. Select a family or benchmark to trace its studies, or select a study to open its details.</p>
-        </section>
       </div>
     </section>
 
@@ -214,18 +220,20 @@
           <p>The row describes how the scheduling method was obtained. The column describes the origin of its test environment.</p>
           <p>Three filters adapt the framework that <a href="https://doi.org/10.1007/s10951-010-0222-9">Mönch et al. (2011, section 3)</a> used for deterministic wafer-fab scheduling. Here α describes the resource environment, β the process restrictions and γ the reported performance measures. The review also covers dynamic problems and other industries.</p>
           <dl>
+            <dt>M1 · Hand-designed</dt>
+            <dd>A researcher specifies the procedure, for example a shortest-processing-time dispatching rule or a constraint programming formulation.</dd>
             <dt>M2 · Trained or tuned</dt>
-            <dd>Training or tuning sets the values of a predefined model or rule.</dd>
+            <dd>Training or tuning sets values within a predefined procedure. Examples include reinforcement learning that trains a fixed policy network and tuning the weights of a dispatching rule.</dd>
             <dt>M3 · Generated structure</dt>
-            <dd>An automated process constructs the rule, model or program.</dd>
+            <dd>An automated process constructs the rule, model or program. Examples include genetic programming that evolves a dispatching rule and automated algorithm design that generates executable scheduling heuristics.</dd>
             <dt>E1 · Constructed tests</dt>
-            <dd>Generated cases and synthetic scheduling benchmarks.</dd>
+            <dd>Researchers construct the instances or simulate a stylised shop. Examples include Taillard job-shop instances and the Brandimarte flexible job-shop benchmark.</dd>
             <dt>E2 · Reference models</dt>
             <dd>Documented production models such as MiniFab, MIMAC or SMT2020.</dd>
             <dt>E3 · Factory models</dt>
-            <dd>Models of a particular factory that use its data or configuration.</dd>
+            <dd>Models of a particular factory that use its data or configuration. One study evaluates material handling in a <a href="?study=ST0024">300 mm wafer fab</a>.</dd>
             <dt>Unclear</dt>
-            <dd>At least one test environment still needs an E1–E3 classification. The available details may be insufficient, or the environment may fall under a pending boundary rule.</dd>
+            <dd>At least one test environment still needs an E1–E3 classification. For example, a paper may describe a shop as factory-inspired without stating which data came from the site. Some cases await a decision on the category boundary.</dd>
             <dt>Problem class</dt>
             <dd>The machine environment of the scheduling problem, such as a flexible job shop or parallel machines. Two language models assigned the classes from the review’s notes on each study. Of the 97 cases without an initial agreement, the review assigned 54 by model vote, 33 from passages in the papers and 7 by coding rules. Three remained unresolved. A subsequent source check corrected one initially agreed class. No person has validated the classes yet.</dd>
             <dt>Project scheduling variants</dt>
@@ -235,7 +243,7 @@
             <dt>Performance measures</dt>
             <dd>The quantities on which a study reports its results, such as makespan, tardiness or flow time. The initial coding retained measures that both language models found in the review notes. The study sheet identifies the subsequent source correction. No person has validated the list yet.</dd>
           </dl>
-          <p>Hand-designed methods (M1) appear as baselines where applicable and fall outside the review’s search scope. A study can link to several reports. The paper list counts each study once. Years give the first publication date, which can precede the journal issue.</p>
+          <p>A study can link to several reports. The paper list counts each study once. Years give the first publication date, which can precede the journal issue.</p>
           <p class="note">Review matrix snapshot, 23 November 2026. <span id="data-version"></span></p>
         </div>
       </div>
