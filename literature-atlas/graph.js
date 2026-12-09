@@ -146,6 +146,7 @@
     const problemSelector = get("graph-problem");
     const restrictionSelector = get("graph-restriction");
     const measureSelector = get("graph-measure");
+    const graphSelects = [selector, problemSelector, restrictionSelector, measureSelector];
     const stage = get("graph-stage");
     const canvas = get("graph-canvas");
     const counts = get("graph-count");
@@ -265,7 +266,20 @@
     }
 
     function render() {
-      selector.classList.toggle("filter-active", state.origin !== defaultOrigin);
+      for (const select of graphSelects) {
+        const { value, dataset } = select;
+        const picker = select.parentElement;
+        let label = select.selectedOptions[0].label;
+        if (select === selector) {
+          label = value === "unresolved" ? "studies with unclear test environments" : originById.get(value).label;
+        } else if (value === "") {
+          label = dataset.allLabel;
+        } else if (value === "none" && dataset.noneLabel) {
+          label = dataset.noneLabel;
+        }
+        picker.querySelector("b").textContent = label.replace(/^\p{Lu}(?=\p{Ll})/u, (initial) => initial.toLowerCase());
+        picker.classList.toggle("is-active", value !== (select === selector ? defaultOrigin : ""));
+      }
       const items = byOrigin.get(state.origin).filter(({ study }) => matchesProblem(study, state.problem)
         && matchesRestriction(study, state.restriction) && matchesMeasure(study, state.measure));
       for (const option of measureSelector.options) {

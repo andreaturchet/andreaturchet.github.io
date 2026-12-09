@@ -120,7 +120,7 @@ h1, h2, h3, p { margin: 0; }
 .filters > .note { flex-basis: 100%; }
 .search { flex: 1 1 14rem; min-width: 12rem; }
 .problem, .restriction, .measure { flex: 0 1 12rem; max-width: 17rem; }
-.problem select, .restriction select, .measure select, .graph-selects select { width: 100%; }
+.problem select, .restriction select, .measure select { width: 100%; }
 input, select { min-height: 2.65rem; background: #fff; border: 1px solid var(--control-line); border-radius: 10px; padding: .42rem .65rem; font-size: 1rem; font-weight: 400; }
 input { width: 100%; }
 input::placeholder { color: var(--muted); }
@@ -187,15 +187,47 @@ select { appearance: none; padding-right: 2rem; background-image: url("data:imag
   margin-top: .75rem;
 }
 .graph-selects {
-  margin: 1.4rem 0 .9rem;
-  padding-block: .85rem;
+  margin: 1.15rem 0 .9rem;
+  padding-block: .7rem;
   border-block: 1px solid var(--line);
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: .75rem 1.1rem;
 }
-.graph-selects .sort { min-width: 0; }
-.graph-selects > .note { grid-column: 1 / -1; }
+.graph-filter-line {
+  color: var(--ink2);
+  font-size: clamp(1.05rem, 1.8vw, 1.32rem);
+  line-height: 1.6;
+}
+.graph-pick {
+  position: relative;
+  display: inline-block;
+  max-width: 100%;
+  border-radius: 3px;
+  padding-inline: .14em;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+.graph-pick b {
+  font-weight: 700;
+  text-decoration: underline 1.5px var(--control-line);
+  text-underline-offset: .22em;
+}
+.graph-pick:hover b { text-decoration-color: currentColor; }
+.graph-pick.is-active { color: white; background: var(--selected); }
+.graph-pick.is-active b { text-decoration-color: currentColor; }
+.graph-pick:focus-within { outline: 2px solid var(--accent); outline-offset: 3px; }
+.graph-pick select {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  opacity: 0;
+  appearance: auto;
+  background: none;
+  cursor: pointer;
+}
+.graph-selects > .note { margin-top: .35rem; }
 .graph-controls, .graph-actions, .graph-pages, .graph-chips {
   display: flex;
   flex-wrap: wrap;
@@ -334,8 +366,6 @@ button.graph-filter[aria-pressed="true"] {
 .matrix .round[aria-pressed="true"] .axis-label,
 .graph-filter[aria-pressed="true"] .graph-number { color: inherit; }
 .filters select:has(option:checked:not([value=""])),
-.graph-selects select:not(#graph-origin):has(option:checked:not([value=""])),
-#graph-origin.filter-active,
 .filters input:not(:placeholder-shown) {
   border-color: var(--selected);
   box-shadow: inset 3px 0 var(--selected);
@@ -435,20 +465,12 @@ button.graph-filter[aria-pressed="true"] {
   }
   .graph-study::before { display: none; }
 }
-@media (max-width: 760px) {
-  .graph-selects {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: .7rem .9rem;
-  }
-}
 @media (max-width: 640px) {
   .graph-controls { align-items: flex-start; }
   .graph-actions { gap: .6rem .9rem; }
   #graph-count { align-self: center; }
-  .graph-selects select { text-overflow: ellipsis; }
 }
 @media (max-width: 420px) {
-  .graph-selects { grid-template-columns: minmax(0, 1fr); }
   #graph-families, #graph-benchmarks { grid-template-columns: minmax(0, 1fr); }
 }
 
