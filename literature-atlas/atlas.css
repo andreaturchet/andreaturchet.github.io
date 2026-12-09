@@ -210,7 +210,6 @@ select { appearance: none; padding-right: 2rem; background-image: url("data:imag
   text-underline-offset: .22em;
 }
 .graph-pick:hover b { text-decoration-color: currentColor; }
-.graph-pick.is-active { color: var(--selected); }
 .graph-pick.is-active b {
   text-decoration-color: currentColor;
   text-decoration-style: double;
