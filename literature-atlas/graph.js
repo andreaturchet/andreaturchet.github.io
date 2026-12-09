@@ -136,7 +136,7 @@
   }
 
   function createKnowledgeGraph({
-    studies, origins, families, studyLabel, openStudy, applyGraphFilter,
+    studies, origins, families, studyLabel, openStudy, applyGraphFilter, renderFilterPickers,
     problemOptions, matchesProblem, problemLabel, fillProblemSelect,
     restrictionOptions, matchesRestriction, fillRestrictionSelect,
     measureOptions, matchesMeasure, fillMeasureSelect,
@@ -173,10 +173,12 @@
     const problemLabelByValue = new Map(problemOptions.map((option) => [option.value, option.label]));
     const restrictionLabelByValue = new Map(restrictionOptions.map((option) => [option.value, option.label]));
     const measureLabelByValue = new Map(measureOptions.map((option) => [option.value, option.label]));
+    selector.dataset.defaultValue = defaultOrigin;
     for (const { id, label } of origins) {
       const option = document.createElement("option");
       option.value = id;
       option.textContent = id === "unresolved" ? label : `${id} · ${label}`;
+      option.dataset.inlineLabel = id === "unresolved" ? "studies with unclear test environments" : label;
       selector.append(option);
     }
 
@@ -266,20 +268,7 @@
     }
 
     function render() {
-      for (const select of graphSelects) {
-        const { value, dataset } = select;
-        const picker = select.parentElement;
-        let label = select.selectedOptions[0].label;
-        if (select === selector) {
-          label = value === "unresolved" ? "studies with unclear test environments" : originById.get(value).label;
-        } else if (value === "") {
-          label = dataset.allLabel;
-        } else if (value === "none" && dataset.noneLabel) {
-          label = dataset.noneLabel;
-        }
-        picker.querySelector("b").textContent = label.replace(/^\p{Lu}(?=\p{Ll})/u, (initial) => initial.toLowerCase());
-        picker.classList.toggle("is-active", value !== (select === selector ? defaultOrigin : ""));
-      }
+      renderFilterPickers(graphSelects);
       const items = byOrigin.get(state.origin).filter(({ study }) => matchesProblem(study, state.problem)
         && matchesRestriction(study, state.restriction) && matchesMeasure(study, state.measure));
       for (const option of measureSelector.options) {

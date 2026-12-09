@@ -149,6 +149,7 @@
   const problemSelect = get("problem");
   const restrictionSelect = get("restriction");
   const measureSelect = get("measure");
+  const matrixSelects = [yearSelect, problemSelect, restrictionSelect, measureSelect];
   const sortSelect = get("sort");
   const dialog = get("study-detail");
   const previous = get("previous");
@@ -568,7 +569,24 @@
     return yearOrder || titleOrder;
   }
 
+  function renderFilterPickers(selects) {
+    for (const select of selects) {
+      const { value, dataset } = select;
+      const option = select.selectedOptions[0];
+      const picker = select.parentElement;
+      let label = option.dataset.inlineLabel ?? option.label;
+      if (value === "" && dataset.allLabel) {
+        label = dataset.allLabel;
+      } else if (value === "none" && dataset.noneLabel) {
+        label = dataset.noneLabel;
+      }
+      picker.querySelector("b").textContent = label.replace(/^\p{Lu}(?=\p{Ll})/u, (initial) => initial.toLowerCase());
+      picker.classList.toggle("is-active", value !== (dataset.defaultValue ?? ""));
+    }
+  }
+
   function render() {
+    renderFilterPickers(matrixSelects);
     const terms = queryTerms(state.query);
     const base = studies.filter((study) =>
       (!state.year || String(study.year) === state.year) &&
@@ -759,7 +777,7 @@
   render();
   get("explorer").hidden = false;
   graph?.create({
-    studies, origins, families, studyLabel, openStudy, applyGraphFilter,
+    studies, origins, families, studyLabel, openStudy, applyGraphFilter, renderFilterPickers,
     problemOptions, matchesProblem, problemLabel, fillProblemSelect,
     restrictionOptions, matchesRestriction, fillRestrictionSelect,
     measureOptions, matchesMeasure, fillMeasureSelect,

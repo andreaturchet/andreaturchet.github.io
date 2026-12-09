@@ -114,13 +114,16 @@ h1, h2, h3, p { margin: 0; }
 .section-head h2, .methodology h2 { font-size: clamp(2rem, 3.4vw, 2.65rem); line-height: 1.12; font-weight: 500; letter-spacing: -.035em; }
 .section-head p { margin-top: .5rem; color: var(--ink2); }
 .corpus-total { font-size: .9rem; font-variant-numeric: tabular-nums; white-space: nowrap; padding-bottom: .1rem; }
-.filters { margin: 1.4rem 0 1.35rem; padding-block: .85rem; display: flex; align-items: flex-end; gap: .75rem 1.25rem; border-block: 1px solid var(--line); }
-.filters label, .sort { display: grid; gap: .3rem; font-size: .875rem; font-weight: 550; }
-.filters { flex-wrap: wrap; }
-.filters > .note { flex-basis: 100%; }
-.search { flex: 1 1 14rem; min-width: 12rem; }
-.problem, .restriction, .measure { flex: 0 1 12rem; max-width: 17rem; }
-.problem select, .restriction select, .measure select { width: 100%; }
+.filters { margin: 1.4rem 0 1.35rem; padding-block: .85rem; border-block: 1px solid var(--line); }
+.matrix-search {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: .75rem 1.25rem;
+  margin-top: .75rem;
+}
+.search, .sort { display: grid; gap: .3rem; font-size: .875rem; font-weight: 550; }
+.search { flex: 0 1 26rem; min-width: 0; }
 input, select { min-height: 2.65rem; background: #fff; border: 1px solid var(--control-line); border-radius: 10px; padding: .42rem .65rem; font-size: 1rem; font-weight: 400; }
 input { width: 100%; }
 input::placeholder { color: var(--muted); }
@@ -191,12 +194,12 @@ select { appearance: none; padding-right: 2rem; background-image: url("data:imag
   padding-block: .7rem;
   border-block: 1px solid var(--line);
 }
-.graph-filter-line {
+.filter-line {
   color: var(--ink2);
   font-size: clamp(1.05rem, 1.8vw, 1.32rem);
   line-height: 1.6;
 }
-.graph-pick {
+.filter-pick {
   position: relative;
   display: inline-block;
   max-width: 100%;
@@ -204,19 +207,19 @@ select { appearance: none; padding-right: 2rem; background-image: url("data:imag
   color: var(--ink);
   overflow-wrap: anywhere;
 }
-.graph-pick b {
+.filter-pick b {
   font-weight: 700;
   text-decoration: underline 1.5px var(--control-line);
   text-underline-offset: .22em;
 }
-.graph-pick:hover b { text-decoration-color: currentColor; }
-.graph-pick.is-active b {
+.filter-pick:hover b { text-decoration-color: currentColor; }
+.filter-pick.is-active b {
   text-decoration-color: currentColor;
   text-decoration-style: double;
   text-decoration-thickness: 1px;
 }
-.graph-pick:focus-within { outline: 2px solid var(--accent); outline-offset: 3px; }
-.graph-pick select {
+.filter-pick:focus-within { outline: 2px solid var(--accent); outline-offset: 3px; }
+.filter-pick select {
   position: absolute;
   inset: 0;
   width: 100%;
@@ -229,7 +232,7 @@ select { appearance: none; padding-right: 2rem; background-image: url("data:imag
   background: none;
   cursor: pointer;
 }
-.graph-selects > .note { margin-top: .35rem; }
+.graph-selects > .note, .filters > .note { margin-top: .35rem; }
 .graph-controls, .graph-actions, .graph-pages, .graph-chips {
   display: flex;
   flex-wrap: wrap;
@@ -367,7 +370,6 @@ button.graph-filter[aria-pressed="true"] {
 .family[aria-pressed="true"] .track { outline: 1px solid white; }
 .matrix .round[aria-pressed="true"] .axis-label,
 .graph-filter[aria-pressed="true"] .graph-number { color: inherit; }
-.filters select:has(option:checked:not([value=""])),
 .filters input:not(:placeholder-shown) {
   border-color: var(--selected);
   box-shadow: inset 3px 0 var(--selected);
@@ -525,7 +527,6 @@ button.graph-filter[aria-pressed="true"] {
   .hero-visual { width: min(90%, 23rem); justify-self: end; }
   .section-head { flex-wrap: wrap; }
   .corpus-total { white-space: normal; }
-  .filters { flex-wrap: wrap; justify-content: space-between; }
   .search { flex-basis: 100%; }
   .chart { padding: .75rem; }
   .matrix { font-size: .8125rem; border-spacing: 3px; width: calc(100% + 6px); margin-inline: -3px; }
