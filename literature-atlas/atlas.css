@@ -201,7 +201,6 @@ select { appearance: none; padding-right: 2rem; background-image: url("data:imag
   display: inline-block;
   max-width: 100%;
   border-radius: 3px;
-  padding-inline: .14em;
   color: var(--ink);
   overflow-wrap: anywhere;
 }
@@ -211,8 +210,12 @@ select { appearance: none; padding-right: 2rem; background-image: url("data:imag
   text-underline-offset: .22em;
 }
 .graph-pick:hover b { text-decoration-color: currentColor; }
-.graph-pick.is-active { color: white; background: var(--selected); }
-.graph-pick.is-active b { text-decoration-color: currentColor; }
+.graph-pick.is-active { color: var(--selected); }
+.graph-pick.is-active b {
+  text-decoration-color: currentColor;
+  text-decoration-style: double;
+  text-decoration-thickness: 1px;
+}
 .graph-pick:focus-within { outline: 2px solid var(--accent); outline-offset: 3px; }
 .graph-pick select {
   position: absolute;
