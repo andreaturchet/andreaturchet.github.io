@@ -179,51 +179,54 @@
       selector.append(option);
     }
 
-    const params = new URLSearchParams(location.search);
-    const requestedOrigin = params.get("g_origin");
-    const initialOrigin = originById.has(requestedOrigin) ? requestedOrigin : defaultOrigin;
     fillProblemSelect(problemSelector);
-    const hasProblem = (origin, problem) => byOrigin.get(origin).some(({ study }) => matchesProblem(study, problem));
-    const requestedProblem = params.get("g_problem") || "";
-    const initialProblem = problemOptions.some(({ value }) => value === requestedProblem)
-      && hasProblem(initialOrigin, requestedProblem) ? requestedProblem : "";
     fillRestrictionSelect(restrictionSelector);
+    fillMeasureSelect(measureSelector);
+
+    const hasProblem = (origin, problem) => byOrigin.get(origin).some(({ study }) => matchesProblem(study, problem));
     const hasRestriction = (origin, restriction) =>
       byOrigin.get(origin).some(({ study }) => matchesRestriction(study, restriction));
-    const requestedRestriction = params.get("g_restriction") || "";
-    const initialRestriction = restrictionOptions.some(({ value }) => value === requestedRestriction)
-      && hasRestriction(initialOrigin, requestedRestriction) ? requestedRestriction : "";
-    fillMeasureSelect(measureSelector);
-    const hasMeasure = (origin, measure) => byOrigin.get(origin).some(({ study }) => matchesMeasure(study, measure));
-    const requestedMeasure = params.get("g_measure") || "";
-    const initialMeasure = measureOptions.some(({ value }) => value === requestedMeasure)
-      && hasMeasure(initialOrigin, requestedMeasure) ? requestedMeasure : "";
-    const initialItems = byOrigin.get(initialOrigin).filter(({ study }) => matchesProblem(study, initialProblem)
-      && matchesRestriction(study, initialRestriction) && matchesMeasure(study, initialMeasure));
-    const requestedFamily = params.get("g_family") || "";
-    const initialFamily = initialItems.some(({ study }) => study.family === requestedFamily) ? requestedFamily : "";
-    const initialFamilyItems = initialItems.filter(({ study }) => !initialFamily || study.family === initialFamily);
-    const requestedBenchmark = params.get("g_benchmark") || "";
-    const initialBenchmark = initialFamilyItems.some(({ names }) => names.includes(requestedBenchmark))
-      ? requestedBenchmark : "";
-    const requestedPage = Number(params.get("g_page"));
-    const state = {
-      origin: initialOrigin,
-      problem: initialProblem,
-      restriction: initialRestriction,
-      measure: initialMeasure,
-      family: initialFamily,
-      benchmark: initialBenchmark,
-      page: Number.isSafeInteger(requestedPage) && requestedPage > 0 ? requestedPage : 1,
-    };
-    selector.value = state.origin;
-    problemSelector.value = state.problem;
-    restrictionSelector.value = state.restriction;
-    measureSelector.value = state.measure;
+    const hasMeasure = (origin, measure) =>
+      byOrigin.get(origin).some(({ study }) => matchesMeasure(study, measure));
 
-    function syncGraphUrl() {
+    function readGraphState(params) {
+      const requestedOrigin = params.get("g_origin");
+      const origin = originById.has(requestedOrigin) ? requestedOrigin : defaultOrigin;
+      const requestedProblem = params.get("g_problem") || "";
+      const problem = problemLabelByValue.has(requestedProblem) && hasProblem(origin, requestedProblem)
+        ? requestedProblem : "";
+      const requestedRestriction = params.get("g_restriction") || "";
+      const restriction = restrictionLabelByValue.has(requestedRestriction) && hasRestriction(origin, requestedRestriction)
+        ? requestedRestriction : "";
+      const requestedMeasure = params.get("g_measure") || "";
+      const measure = measureLabelByValue.has(requestedMeasure) && hasMeasure(origin, requestedMeasure)
+        ? requestedMeasure : "";
+      const items = byOrigin.get(origin).filter(({ study }) => matchesProblem(study, problem)
+        && matchesRestriction(study, restriction) && matchesMeasure(study, measure));
+      const requestedFamily = params.get("g_family") || "";
+      const family = items.some(({ study }) => study.family === requestedFamily) ? requestedFamily : "";
+      const familyItems = items.filter(({ study }) => !family || study.family === family);
+      const requestedBenchmark = params.get("g_benchmark") || "";
+      const benchmark = familyItems.some(({ names }) => names.includes(requestedBenchmark)) ? requestedBenchmark : "";
+      const requestedPage = Number(params.get("g_page"));
+      const page = Number.isSafeInteger(requestedPage) && requestedPage > 0 ? requestedPage : 1;
+      return { origin, problem, restriction, measure, family, benchmark, page };
+    }
+
+    const params = new URLSearchParams(location.search);
+    const state = readGraphState(params);
+
+    function syncSelectors() {
+      selector.value = state.origin;
+      problemSelector.value = state.problem;
+      restrictionSelector.value = state.restriction;
+      measureSelector.value = state.measure;
+    }
+
+    function syncGraphUrl(hash = location.hash) {
       if (location.protocol === "file:") return;
       const url = new URL(location.href);
+      url.hash = hash;
       const entries = {
         g_origin: state.origin === defaultOrigin ? "" : state.origin,
         g_problem: state.problem,
@@ -420,6 +423,18 @@
       scheduleDraw();
     }
 
+    for (const link of graph.querySelectorAll("#graph-examples a")) {
+      const example = new URL(link.href);
+      link.addEventListener("click", (event) => {
+        if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+        event.preventDefault();
+        Object.assign(state, readGraphState(example.searchParams));
+        syncSelectors();
+        render();
+        syncGraphUrl(example.hash);
+      });
+    }
+
     selector.addEventListener("change", () => {
       const problem = hasProblem(selector.value, state.problem) ? state.problem : "";
       const restriction = hasRestriction(selector.value, state.restriction) ? state.restriction : "";
@@ -427,9 +442,7 @@
       Object.assign(state, {
         origin: selector.value, problem, restriction, measure, family: "", benchmark: "", page: 1,
       });
-      problemSelector.value = problem;
-      restrictionSelector.value = restriction;
-      measureSelector.value = measure;
+      syncSelectors();
       render();
       syncGraphUrl();
     });
@@ -452,10 +465,7 @@
       Object.assign(state, {
         origin: defaultOrigin, problem: "", restriction: "", measure: "", family: "", benchmark: "", page: 1,
       });
-      selector.value = defaultOrigin;
-      problemSelector.value = "";
-      restrictionSelector.value = "";
-      measureSelector.value = "";
+      syncSelectors();
       render();
       syncGraphUrl();
       selector.focus();
@@ -477,6 +487,7 @@
         }
       });
     }
+    syncSelectors();
     graph.hidden = false;
     render();
     if (["g_origin", "g_problem", "g_restriction", "g_measure", "g_family", "g_benchmark", "g_page"].some((key) => params.has(key))) {

@@ -12,9 +12,9 @@
   <meta property="og:image" content="https://andreaturchet.github.io/literature-atlas/img/review-preview.webp">
   <meta property="og:image:alt" content="The Literature Atlas review matrix and method-family chart">
   <link rel="icon" href="../assets/images/img/favicon-red.ico">
-  <link rel="stylesheet" href="atlas.css?v=11">
+  <link rel="stylesheet" href="atlas.css?v=12">
   <script defer src="corpus.js?v=308137c5d9b5"></script>
-  <script defer src="graph.js?v=9"></script>
+  <script defer src="graph.js?v=10"></script>
   <script defer src="atlas.js?v=13"></script>
 </head>
 <body>
@@ -67,6 +67,12 @@
         </div>
       </header>
 
+      <p class="note graph-examples" id="graph-examples">
+        <span>Try an example</span>
+        <a href="?g_family=RL&amp;g_benchmark=MiniFab#knowledge-graph">RL with MiniFab</a>
+        <a href="?g_origin=E1&amp;g_problem=JS-F&amp;g_restriction=batching#knowledge-graph">Flexible job shop with batching</a>
+      </p>
+
       <div class="graph-selects">
         <label class="sort">
           <span>Test environment</span>
@@ -78,12 +84,13 @@
         </label>
         <label class="sort">
           <span>Process restriction</span>
-          <select id="graph-restriction"><option value="">All</option></select>
+          <select id="graph-restriction" aria-describedby="graph-recorded-note"><option value="">All</option></select>
         </label>
         <label class="sort">
           <span>Performance measure</span>
-          <select id="graph-measure"><option value="">All</option></select>
+          <select id="graph-measure" aria-describedby="graph-recorded-note"><option value="">All</option></select>
         </label>
+        <p class="note" id="graph-recorded-note">“None recorded” means the review has no entry for that field.</p>
       </div>
 
       <div class="graph-controls">
@@ -153,13 +160,14 @@
           </label>
           <label class="restriction">
             <span>Process restriction</span>
-            <select id="restriction"><option value="">All</option></select>
+            <select id="restriction" aria-describedby="matrix-recorded-note"><option value="">All</option></select>
           </label>
           <label class="measure">
             <span>Performance measure</span>
-            <select id="measure"><option value="">All</option></select>
+            <select id="measure" aria-describedby="matrix-recorded-note"><option value="">All</option></select>
           </label>
           <button type="button" class="quiet" id="reset" disabled>Clear filters</button>
+          <p class="note" id="matrix-recorded-note">“None recorded” means the review has no entry for that field.</p>
         </div>
 
         <div class="charts">
@@ -172,7 +180,7 @@
             </table>
             <p class="note matrix-legend" id="matrix-legend" aria-hidden="true"></p>
             <p class="note" id="matrix-context"></p>
-            <p class="note matrix-note">A study can appear in several environment columns. <a href="#methodology">Why there is no M1 row, and examples for each category</a></p>
+            <p class="note matrix-note">A study can appear in more than one column. The total counts each study once. <a href="#methodology">Why there is no M1 row, and examples for each category</a></p>
           </section>
 
           <section class="chart" aria-labelledby="families-title">
