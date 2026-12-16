@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Wafer fab baselines · Literature Atlas</title>
+  <meta name="description" content="Compare wafer fab dispatching rules for SMT2020 HVLM, step through sample queues and check which published baselines transfer to PySCFabSim.">
+  <link rel="stylesheet" href="../atlas.css?v=17">
+  <link rel="stylesheet" href="fab.css">
+  <script defer src="fab.js?v=2"></script>
+</head>
+<body>
+<a class="skip" href="#queue">Skip to the queue example</a>
+<header class="nav">
+  <a class="brand" href="../index.html">← Literature Atlas</a>
+  <nav aria-label="On this page"><a href="#queue">Try a queue</a><a href="#evidence">Compare rules</a><a href="#limits">Limits</a></nav>
+  <a class="home" href="../index.html?g_benchmark=SMT2020#knowledge-graph">SMT2020 graph</a>
+</header>
+<main>
+  <section class="hero">
+    <div class="wrap intro">
+      <div>
+        <p class="eyebrow">Wafer fabrication / SMT2020 HVLM</p>
+        <h1>Which lot goes next?</h1>
+        <p>Two dispatchers called FIFO can choose different lots. The difference is often in the decisions they make before arrival time matters.</p>
+      </div>
+      <div class="proposal">
+        <p class="eyebrow">Proposed reference · PySCFabSim</p>
+        <ol aria-label="Ranking order"><li>Active CQT</li><li>Lot priority</li><li>Setup match</li><li>FIFO</li></ol>
+        <p>Use Stöckermann et al.’s hierarchy with first-in, first-out (FIFO) for high-volume, low-mix production. FIFO led on wafer output in Table 5. Critical ratio (CR) led on tardiness. The authors did not identify the mix.</p>
+        <a href="#limits">Where FIFO can fall short ↓</a>
+      </div>
+    </div>
+  </section>
+  <noscript><p class="wrap">Enable JavaScript to change the queue and filter the studies. The recommendation and its limits are available below.</p></noscript>
+  <section id="queue" class="wrap block" aria-labelledby="queue-title">
+    <div class="heading"><h2 id="queue-title">One tool, two waiting lots</h2>
+      <label>Example <select id="scenario">
+        <option value="priority">Hot lot or matching setup?</option>
+        <option value="deadline">Oldest lot or tightest deadline?</option>
+        <option value="cqt">Only one active time window</option>
+        <option value="slack">Two windows, one about to close</option>
+        <option value="run">Minimum run still active</option>
+      </select></label>
+    </div>
+    <p class="caption">Illustrative decisions for a single-lot tool. Change an example or edit the queue. No simulation results are generated.</p>
+    <div class="experiment">
+      <div>
+        <div class="tool"><strong>Tool setup X</strong><label><input id="minimum" type="checkbox"> Minimum run active</label></div>
+        <table class="lots">
+          <thead><tr><th scope="col">Lot attributes</th><th scope="col">Lot A</th><th scope="col">Lot B</th></tr></thead>
+          <tbody id="attributes"></tbody>
+        </table>
+        <button class="text-btn" id="restore" type="button">Restore example</button>
+      </div>
+      <div aria-live="polite" aria-atomic="true" id="picks">
+        <div class="choice chosen"><div><h3>Proposed FIFO</h3><p id="paper-why"></p></div><strong id="paper-pick"></strong></div>
+        <div class="choice"><div><h3>Same hierarchy with CR</h3><p id="cr-why"></p></div><strong id="cr-pick"></strong></div>
+        <div class="choice"><div><h3>Setup-first FIFO</h3><p id="native-why"></p></div><strong id="native-pick"></strong></div>
+        <p id="lesson"></p>
+      </div>
+    </div>
+    <details class="notes"><summary>How the comparison works</summary>
+      <p>Critical queue time (CQT) limits the wait between operations. A number indicates an active window. Both paper variants first prefer lots in a window, then super-hot, hot and regular lots, then a matching setup. Neither orders two active windows by time left. FIFO prefers longer waiting. The critical ratio (CR) prefers less time to the due date per hour of remaining work.</p>
+      <p>The illustrative setup-first variant checks CQT, setup match, priority, arrival and then due date. This example has one alternative setup Y with a positive change time. An active minimum run restricts all three choices to X as an explicit feasibility assumption. Ties are left visible. Batch formation, sibling tools, later events and rework are outside this example.</p>
+    </details>
+  </section>
+  <section id="evidence" class="block wrap" aria-labelledby="evidence-title">
+    <h2 id="evidence-title">Which baselines transfer?</h2>
+    <p class="caption">Open a row for the decision rule, reported measures, access to code and data, and the reason for our assessment. Some entries are methods we considered reusing from other studies.</p>
+    <div class="filters">
+      <label>HVLM fit <select id="fit"><option value="all">All assessments</option><option value="primary">Proposed baseline</option><option value="secondary">Secondary check</option><option value="excluded">Excluded</option></select></label>
+      <label>Scope <select id="scope"><option value="all">All scopes</option><option value="fab">Whole fab</option><option value="area">Single area</option></select></label>
+      <label><input type="checkbox" id="atlas-only"> Five SMT2020 Atlas studies</label>
+      <button class="text-btn" type="button" id="reset">Reset filters</button>
+      <output id="count" aria-live="polite"></output>
+    </div>
+    <div id="cases"></div>
+    <p id="empty" hidden>No matches. Change the scope or reset the filters.</p>
+    <p class="caption">A study can supply more than one candidate. “Whole fab” includes studies that also tested local control. The Atlas filter uses the five studies tagged SMT2020 in the December 2026 review. The proposed fit is our assessment.</p>
+  </section>
+  <section class="wrap block" id="limits" aria-labelledby="limits-title">
+    <h2 id="limits-title">Why FIFO might not fit our fab</h2>
+    <div class="limits">
+      <div><h3>A window can still expire</h3><p>When both lots have a time limit, FIFO can pick the older lot while the other is minutes from expiry. CR uses the delivery deadline, which may also miss that risk.</p><button class="text-btn" data-example="slack">Try two active windows ↑</button></div>
+      <div><h3>Throughput and delay disagree</h3><p>In <a href="https://arxiv.org/pdf/2505.11135#page=15">Stöckermann et al., Table 5</a>, normalized output was 100 for FIFO and 98.3 for CR. Tardiness was 3.2 and 2.4 respectively. These indices do not tell us which rule minimizes flow factor or CQT violations in HVLM.</p></div>
+      <div><h3>The simulator changes the comparison</h3><p>Setup order, first maintenance dates and batch eligibility can change which lots finish. Compare on matched seeds and initial inventory. Verify rework after a missed window before relying on wafer output and flow factor. Report violations separately.</p></div>
+    </div>
+    <div class="finding">
+      <h3>What happened to regular lots on HVLM?</h3>
+      <p>In <a href="https://arxiv.org/abs/2302.07162v1">Tassel et al. (2023), Table 1(a)</a>, FIFO had a lower mean cost, yet regular lots took 1.77 days longer on average. Both rules reported 0.00% of regular lots on time. The on-time share alone hides the difference.</p>
+      <table><thead><tr><th scope="col">Six months</th><th scope="col">FIFO</th><th scope="col">CR</th></tr></thead>
+      <tbody><tr><th scope="row">Mean cost, all lots</th><td>38,013.67</td><td>39,813.37</td></tr>
+      <tr><th scope="row">Regular cycle time</th><td>72.57 days</td><td>70.80 days</td></tr>
+      <tr><th scope="row">Regular on time</th><td>0.00%</td><td>0.00%</td></tr></tbody></table>
+    </div>
+    <p class="caption">If a plan expires or a replacement is still being computed, use the same ranking for fallback only after verifying the trigger and feasible groups. Record how often a fallback acts.</p>
+  </section>
+</main>
+<footer class="wrap"><a href="../index.html">← Back to the Literature Atlas</a><span>Evidence review · 14 December 2026</span></footer>
+</body>
+</html>
