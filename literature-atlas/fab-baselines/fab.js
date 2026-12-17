@@ -108,39 +108,56 @@ restore();
 
 const scalePaper = "10.1007/s00170-025-16117-2";
 const tasselPaper = "10.1109/WSC60868.2023.10407747";
-const weights = "https://github.com/ingambe/RL4SemiconductorFabSched/tree/89467c6a14931a8e9e33f66af29b91b1ed72f929/simulation/es";
+const tasselRepo = "https://github.com/ingambe/RL4SemiconductorFabSched/tree/89467c6a14931a8e9e33f66af29b91b1ed72f929";
+const weights = tasselRepo + "/simulation/es";
 const sources = [
   {
     id:"fifo", title:"Hierarchical FIFO", author:"Hierarchy as described by Stöckermann et al. 2025", model:"SMT2020", fit:"primary", study:"ST0525",
     rule:"Active CQT → super-hot, hot, regular → current setup → first arrival.",
-    results:"Table 5 gives the highest normalized wafer count to FIFO. In Tassel’s six-month HVLM test, FIFO had lower mean cost than CR, but longer average cycle time for regular lots.",
+    results:"Table 5 gives the highest normalized wafer count to FIFO (100 vs. 98.3 for CR; tardiness 3.2 vs. 2.4). In Tassel’s six-month HVLM test, FIFO had lower mean cost than CR (38,013.67 vs. 39,813.37), but longer average cycle time for regular lots (72.57 vs. 70.80 days).",
     access:"Public PySCFabSim inputs and ranking code exist. The proposed order needs a separate local implementation.",
     reason:"Stöckermann et al. and Tassel et al. attribute this hierarchy to the SMT2020 testbed. Stöckermann et al. chose CR as the final key. FIFO as the final key is our proposal. FIFO is the original HVLM tie-break. It lets us compare output without depending on estimated work remaining. Once earlier criteria tie, it ignores due dates and remaining CQT slack.",
-    links:[["Stöckermann §4.1, Table 5",scalePaper],["Tassel et al. 2023, Table 1(a)",tasselPaper],["Public runner",weights]]
+    links:[["Stöckermann §4.1, Table 5",scalePaper],["Tassel et al. 2023, Table 1(a)",tasselPaper],["Code and inputs",tasselRepo]]
   },
   {
     id:"cr", title:"Hierarchical CR", author:"Stöckermann et al. 2025", model:"SMT2020", fit:"secondary", study:"ST0525",
     rule:"Same first three criteria as proposed FIFO. Divide time to due date by the expected time to complete the lot and take the lowest ratio.",
-    results:"Lowest tardiness among five rules. The measure includes unfinished work against step targets. FIFO finished more wafers.",
+    results:"Lowest tardiness among five rules (2.4 vs. 3.2 for FIFO, worst rule = 100). The measure includes unfinished work against step targets. FIFO finished more wafers (100 vs. 98.3).",
     access:"Implementable without training when due dates and remaining work are available.",
-    reason:"Useful for testing deadline pressure. Our flow factor measures time spent in the fab relative to processing time. A delivery deadline does not directly measure that cost.",
+    reason:"Useful for testing deadline pressure. Our flow factor measures waiting, transport and processing time relative to processing time, excluding setup. A delivery deadline does not directly measure that cost.",
     links:[["§4.1, Table 5",scalePaper],["Open paper, p. 15","https://arxiv.org/pdf/2505.11135#page=15"]]
   },
   {
-    id:"kopp",title:"Original testbed",author:"Kopp et al. 2020",model:"SMT2020",fit:"secondary",
-    rule:"Priority → least setup time → first arrival for HVLM or CR for low-volume, high-mix. The setup tier is explicit in the SMT2020 Data Specification, Release 1.0 (§3.11). The implant tool groups also require a minimum run after a setup change (§3.4). The specification ships with the testbed and is a separate document from the article.",
-    results:"The journal case study reports lot throughput, cycle time and on-time share. The separate WSC study reports preliminary deterioration for CQT rules on HVLM, attributed mainly to FIFO replacing CR.",
-    access:"Rules can be implemented from the description. The reference model requires customization for CQT handling (§3.13).",
-    reason:"Supports our choice of tie-break. Adding a CQT tier changes the policy, so the proposed reference is an adaptation.",
-    links:[["Journal §§III-E, V-A","10.1109/TSM.2020.3001933"],["WSC §§4.1, 4.4","10.1109/WSC48552.2020.9383889"]]
+    id:"tassel-rules", title:"SMT2020 HVLM / LVHM heuristics", author:"Tassel et al. 2023", model:"SMT2020 · both mixes", fit:"secondary", study:"ST0329",
+    rule:"Active CQT → lot priority → setup match → FIFO for HVLM or CR for LVHM. Both rules were tested on both mixes.",
+    results:"Over six months and 100 seeds on HVLM, FIFO had lower mean cost than CR (38,013.67 vs. 39,813.37), while CR had shorter cycle time for regular lots (70.80 vs. 72.57 days). Both rules reported 0.00% of regular lots on time.",
+    access:"Public code and inputs. In the public FIFO runner, ties go to the earlier due date. Where the code checks minimum runs depends on how it selects the tool.",
+    reason:"Confirms FIFO as the HVLM tie-break convention and supplies public SMT2020 inputs. Tool-selection and minimum-run differences must be checked before comparing results.",
+    links:[["Table 1(a–b)",tasselPaper],["Code and inputs",tasselRepo]]
   },
   {
-    id:"native",title:"Setup-first FIFO",author:"Illustrative variant",model:"Synthetic queue",scope:"area",fit:"excluded",
-    rule:"Among eligible lots, prefer an active CQT, then a matching setup, higher priority, earlier arrival and earlier due date.",
-    results:"Implementation comparison only. The queue example shows where the decisions diverge.",
-    access:"The interactive example uses synthetic inputs and requires no training.",
-    reason:"This example isolates the effect of changing the ranking order. A matching regular lot can displace a hot lot. Batch grouping and reassignment to another machine can also alter the outcome.",
-    links:[["Compare the rankings","#queue"]]
+    id:"kopp",title:"Original testbed",author:"Kopp et al. 2020",model:"SMT2020",fit:"secondary",
+    rule:"Priority → least setup time → first arrival for HVLM or CR for low-volume, high-mix. In the SMT2020 Data Specification, Release 1.0, MINRUN is defined in §3.4 and applied to implant tool groups alongside the setup tier in §3.11. The specification ships with the testbed and is a separate document from the article.",
+    results:"The journal case study reports lot throughput, cycle time and on-time share.",
+    access:"Rules can be implemented from the description. The rule ignores the CQT limits in §3.13, which require separate customization (see CQT-aware dispatching below).",
+    reason:"Supports our choice of tie-break. Adding a CQT tier changes the policy, so the proposed reference is an adaptation.",
+    links:[["Journal §§III-E, V-A","10.1109/TSM.2020.3001933"]]
+  },
+  {
+    id:"kopp-cqt",title:"CQT-aware dispatching",author:"Kopp et al. 2020",model:"SMT2020",fit:"secondary",
+    rule:"Priority → least setup time → CQT urgency (QTCR or QTS) → CR on LVHM. A separate rule can limit entry into CQT segments.",
+    results:"Main tests used LVHM (2 years, 1-year warm-up, 10 replications). Section 4.4 also reports preliminary HVLM deterioration for CQT rules, attributed mainly to FIFO replacing CR.",
+    access:"Rules are described in the paper, but we have not found the authors’ code.",
+    reason:"Orders active CQT windows by urgency rather than using a binary flag. Formulas and segment entry control need verification before adapting to HVLM.",
+    links:[["WSC §§3–4","10.1109/WSC48552.2020.9383889"]]
+  },
+  {
+    id:"native",title:"PySCFabSim native dispatcher (05a7c29)",author:"Local pilot baseline",model:"SMT2020 HVLM",fit:"excluded",
+    rule:"For single lots, minimum run → active CQT → least setup time → lot priority → FIFO (ties by due date) or CR. After ranking, the dispatcher prefers full batches, can move a lot to a sibling tool with the setup and can refuse a lot that breaks a minimum run.",
+    results:"Used in our 50-day HVLM pilot (PySCFabSim commit 37b9651, five paired seeds, 2,244 initial WIP lots). Swapping priority and setup showed no clear effect on 50-day totals under either FIFO or CR; CR reduced output and raised flow factor on every seed.",
+    access:"Implemented in our local PySCFabSim runner. The single-tool queue example above illustrates how setup-first ordering diverges from our proposal.",
+    reason:"A setup match can take precedence over a hot lot, and the rule uses setup duration plus a minimum-run tier rather than the paper hierarchy’s binary setup match.",
+    links:[["Local pilot results","#pilot"],["Compare rankings in the queue","#queue"]]
   },
   {
     id:"mimac",title:"FIFO with batch threshold",author:"Hildebrandt et al. 2014",model:"MIMAC FAB6",fit:"secondary",
@@ -162,7 +179,7 @@ const sources = [
     id:"litho",title:"FIFO or earliest due date",author:"Stöckermann et al. 2026",model:"Industrial lithography",scope:"area",fit:"excluded",
     rule:"Change only lithography sequencing. Compare arrival order and earliest due date with machine-specific expert rules.",
     results:"FIFO improved global output and earliest due date improved tardiness. Local throughput fell with both rules. Six loading scenarios of 7 days, 10 seeds each.",
-    access:"Simple keys are reproducible. The industrial policy and inputs have not been independently reconstructed.",
+    access:"Simple keys are reproducible. We could not verify public access to the industrial fab data or reconstruct the expert policy.",
     reason:"Improving one local measure need not improve the fab. This experiment leaves all other work centres under expert control.",
     links:[["§V-A, Figures 2–3","10.1109/TSM.2026.3678175"]]
   },
@@ -177,14 +194,14 @@ const sources = [
   {
     id:"tassel",title:"Frozen neural dispatcher",author:"Tassel et al. 2023",model:"SMT2020 HVLM",fit:"secondary",study:"ST0329",
     rule:"The public neural runner ranks active CQT, priority and learned score, then searches for a compatible tool.",
-    results:"Six-month comparisons include on-time rates and cycle time by priority, plus cost.",
+    results:"Six-month HVLM comparisons (100 seeds) include on-time rates, cycle time by priority and cost. The learned policy reached a lower mean cost (33,171) than FIFO (38,013.67) or CR (39,813.37).",
     access:"Public HVLM weights and initial state. No retraining required in the original environment. Local replay is unverified.",
-    reason:"The public runner starts from lots. A tool-first implementation can make different choices. Validate tool identifiers, normalization, maintenance and batch logic before attributing any difference to learning.",
+    reason:"The public runner starts from lots, whereas ours picks per tool. Using the published weights first requires adapting inputs and tool selection, and verifying maintenance and batch logic before attributing any difference to learning.",
     links:[["Table 1(a)",tasselPaper],["Weights and runner",weights]]
   },
   {
     id:"gu",title:"Adaptive neural ranking",author:"Gu et al. 2026",model:"SMT2020 · varied mix and demand",fit:"excluded",study:"ST0873",
-    rule:"Lens dedication → lot priority → neural policy. The authors also adapt fixed rules and two other learned policies to this hierarchy.",
+    rule:"Lens dedication → lot priority → learned policy (OBPPO). The authors also adapt fixed rules and two other learned policies to this hierarchy.",
     results:"On-time delivery counts and rates under changing demand.",
     access:"Data on request. No matching frozen policy verified.",
     reason:"Lens dedication takes precedence over urgency. Replacing the whole policy would change the handling of equipment constraints as well as the final ranking.",
@@ -194,7 +211,7 @@ const sources = [
     id:"gp",title:"Genetic programming",author:"Kovács et al. 2023",model:"PySCFabSim LVHM",fit:"excluded",study:"ST0817",
     rule:"Evolve separate hierarchies by tool group. The handcrafted comparator uses coupled lots → priority → minimum setup → CR (§5). §3.3 of the paper lists setup time before priority.",
     results:"Completed and late lots and mean cycle time. Figure 4 illustrates two group-specific rules.",
-    access:"Public simulator. No complete evolved HVLM policy verified.",
+    access:"Public simulator repository documents FIFO and CR. We have not found the full evolved policy.",
     reason:"A close methodological comparison for evolved programs, but the rules were optimized for a different product mix. Two examples cannot reproduce a whole-fab policy.",
     links:[["§5, Table 1 and Figure 4","10.1145/3583131.3590402"],["Simulator","https://github.com/prosysscience/PySCFabSim-release"]]
   },
@@ -208,11 +225,11 @@ const sources = [
   },
   {
     id:"cp",title:"Genetic algorithm and CP",author:"Sun et al. 2026",model:"Photolithography",scope:"area",fit:"excluded",
-    rule:"Schedule jobs with reticles and pods using a CPU genetic algorithm or IBM CP Optimizer with a 3,600-second limit.",
+    rule:"Schedule fixed jobs with reticles and pods using a GPU-accelerated or CPU genetic algorithm, or IBM CP Optimizer with a 3,600-second limit.",
     results:"Efficiency, squared tardiness, weighted objective and run time. Each genetic-algorithm variant runs 10 times per instance and objective. The constraint solver runs once with the time limit. A time-limited incumbent has no implied proof of optimality.",
-    access:"Offline algorithms described. Complete execution package unverified.",
+    access:"Public code and ten instances are available on GitHub (CP Optimizer, CPU GA and GPU GA).",
     reason:"These solve fixed local instances. Our dispatcher repeatedly chooses among newly eligible lots across the fab without future event information.",
-    links:[["§III, Tables III–VI","10.1109/CEC69861.2026.11727419"]]
+    links:[["§III, Tables III–VI","10.1109/CEC69861.2026.11727419"],["Code and instances","https://github.com/Sxxxxy/lithographyscheduling-GPU"]]
   }
 ];
 

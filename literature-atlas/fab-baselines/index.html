@@ -8,11 +8,11 @@
   <meta name="description" content="Compare wafer fab dispatching rules for SMT2020 HVLM, step through sample queues and check which published baselines transfer to PySCFabSim.">
   <link rel="stylesheet" href="../atlas.css?v=17">
   <link rel="stylesheet" href="fab.css">
-  <script defer src="fab.js?v=4"></script>
+  <script defer src="fab.js?v=5"></script>
   <link rel="stylesheet" href="compare.css?v=2">
-  <script defer src="compare.js?v=2"></script>
+  <script defer src="compare.js?v=3"></script>
   <link rel="stylesheet" href="flow.css?v=2">
-  <script defer src="flow.js?v=2"></script>
+  <script defer src="flow.js?v=3"></script>
 </head>
 <body>
 <a class="skip" href="#compare">Skip to study comparison</a>
@@ -43,9 +43,9 @@
   </section>
   <section class="wrap block" id="pilot">
     <div class="heading"><h2>FIFO or critical ratio?</h2><label>Ranking <select id="pilotOrder"><option value="priority">Priority first</option><option value="setup">Setup first</option></select></label></div>
-    <p class="caption">Local pilot · 2 December 2026 · SMT2020 HVLM · 50 days · five paired seeds (20–24). All runs started with the supplied work in progress, without warm-up or rework after a CQT miss.</p>
+    <p class="caption">Local pilot · 2 December 2026 · PySCFabSim (commit 37b9651) · SMT2020 HVLM · 50 days · five paired seeds (20–24) with matched machine-failure streams. All runs started with 2,244 supplied work-in-progress lots, without warm-up or rework after a CQT miss.</p>
     <div id="pilotStats" aria-live="polite"></div>
-    <p class="caption">We propose FIFO as the primary reference and CR as a second comparator. Both pilot variants used setup duration and a minimum-run preference. The proposed order uses a binary setup match and no minimum-run tier, so the priority-first variant is the closest test of it, not the same rule. The pilot dispatcher also forms full batches, can move a lot to a sibling tool and can refuse a lot that breaks a minimum run. Five paired seeds cannot separate these effects. Rework would consume capacity and could change the result.</p>
+    <p class="caption">We propose FIFO as the primary reference and CR as a second comparator. Both pilot variants used setup duration and a minimum-run preference. The proposed order uses a binary setup match and no minimum-run tier, so the priority-first variant is the closest test of it, not the same rule. The pilot dispatcher also forms full batches, can move a lot to a sibling tool and can refuse a lot that breaks a minimum run. Five paired seeds cannot separate these effects. Rework takes capacity and could change the balance between FIFO and CR. The 50-day window is also shorter than the regular-lot cycle time of about 71 days in Tassel et al. (2023), where CR was faster, so a longer run with warm-up must confirm the ranking.</p>
   </section>
   <noscript><p class="wrap">Enable JavaScript to change the queue and filter the studies. The recommendation and its limits are available below.</p></noscript>
   <section id="queue" class="wrap block" aria-labelledby="queue-title">
@@ -99,17 +99,17 @@
     <div class="limits">
       <div><h3>A window can still expire</h3><p>When both lots have a time limit, FIFO can pick the older lot while the other is minutes from expiry. CR uses the delivery deadline, which may also miss that risk. In Stöckermann et al. a lot that misses its window repeats the previous operation.</p><button class="text-btn" data-example="slack">Try two active windows ↑</button></div>
       <div><h3>Throughput and delay disagree</h3><p>In <a href="https://arxiv.org/pdf/2505.11135#page=15">Stöckermann et al., Table 5</a>, normalized output was 100 for FIFO and 98.3 for CR. Tardiness was 3.2 and 2.4 respectively. These indices do not tell us which rule minimizes flow factor or CQT violations in HVLM.</p></div>
-      <div><h3>The simulator changes the comparison</h3><p>Setup order, first maintenance dates and batch eligibility can change which lots finish. Compare on matched seeds and initial inventory. Verify rework after a missed window before relying on wafer output and flow factor. Report violations separately.</p></div>
+      <div><h3>The simulator changes the comparison</h3><p>Setup order, first maintenance dates and batch eligibility can change which lots finish. Compare on matched seeds, initial inventory and a horizon longer than regular-lot cycle time with warm-up. Verify that the simulator applies rework after a missed window before relying on throughput and flow factor as the two objectives, and report CQT violations separately.</p></div>
     </div>
     <div class="finding">
       <h3>What happened to regular lots on HVLM?</h3>
-      <p>In <a href="https://arxiv.org/abs/2302.07162v1">Tassel et al. (2023), Table 1(a)</a>, FIFO had a lower mean cost, yet regular lots took 1.77 days longer on average. Both rules reported 0.00% of regular lots on time. The on-time share alone hides the difference.</p>
+      <p>In <a href="https://arxiv.org/abs/2302.07162v1">Tassel et al. (2023), Table 1(a)</a>, FIFO had a lower mean cost, yet regular lots took 1.77 days longer on average. Both rules reported 0.00% of regular lots on time, so the on-time share alone hides the difference. Their learned policy had a lower mean cost than either rule (33,171), but using the published weights first requires adapting inputs and tool selection to a per-tool runner.</p>
       <table><thead><tr><th scope="col">Six months</th><th scope="col">FIFO</th><th scope="col">CR</th></tr></thead>
       <tbody><tr><th scope="row">Mean cost, all lots</th><td>38,013.67</td><td>39,813.37</td></tr>
       <tr><th scope="row">Regular cycle time</th><td>72.57 days</td><td>70.80 days</td></tr>
       <tr><th scope="row">Regular on time</th><td>0.00%</td><td>0.00%</td></tr></tbody></table>
     </div>
-    <p class="caption">If a plan expires or a replacement is still being computed, use the same ranking for fallback only after verifying the trigger and feasible groups. Record how often a fallback acts.</p>
+    <p class="caption">We propose the same FIFO rule for T24 when a plan becomes invalid or its replacement is still being computed, after verifying when the fallback runs and how it handles batches. Record how often a fallback acts.</p>
   </section>
 </main>
 <footer class="wrap"><a href="../index.html">← Back to the Literature Atlas</a><span>Evidence review · 17 December 2026</span></footer>
