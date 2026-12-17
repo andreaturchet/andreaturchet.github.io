@@ -13,9 +13,9 @@
   <meta property="og:image:alt" content="The Literature Atlas review matrix and method-family chart">
   <link rel="icon" href="../assets/images/img/favicon-red.ico">
   <link rel="stylesheet" href="atlas.css?v=17">
-  <script defer src="corpus.js?v=db41fe7d11c6"></script>
-  <script defer src="graph.js?v=13"></script>
-  <script defer src="atlas.js?v=15"></script>
+  <script defer src="corpus.js?v=15aaed92098f"></script>
+  <script defer src="graph.js?v=12"></script>
+  <script defer src="atlas.js?v=16"></script>
 </head>
 <body>
   <a class="skip" href="#matrix">Skip to the review matrix</a>
@@ -37,7 +37,7 @@
           <h1 id="hero-title">How scheduling methods are evaluated</h1>
           <p class="lede">Explore the methods, test environments and papers behind a systematic literature review of production scheduling.</p>
           <div style="display:flex;flex-wrap:wrap;gap:.65rem"><a class="button primary" href="#review-scope">Explore the review</a>
-            <a class="button" href="fab-baselines/">Compare fab baselines →</a>
+            <a class="button" href="fab-baselines/">Compare fab settings in 3D →</a>
           </div>
         </div>
         <div class="hero-visual" aria-hidden="true">
@@ -79,9 +79,8 @@
         <p class="filter-line">
           Explore <span class="filter-pick"><b aria-hidden="true"></b><select id="graph-origin" aria-label="Test environment"></select></span>
           for <span class="filter-pick"><b aria-hidden="true"></b><select id="graph-problem" aria-label="Problem class" data-all-label="all problem classes"><option value="">All classes</option></select></span>.
-          Filter by <span class="filter-pick"><b aria-hidden="true"></b><select id="graph-restriction" aria-label="Process restriction" aria-describedby="graph-recorded-note" data-all-label="any process restriction" data-none-label="no restriction recorded"><option value="">All</option></select></span>,
-          <span class="filter-pick"><b aria-hidden="true"></b><select id="graph-measure" aria-label="Performance measure" aria-describedby="graph-recorded-note" data-all-label="any performance measure" data-none-label="no measure recorded"><option value="">All</option></select></span>
-          and <span class="filter-pick"><b aria-hidden="true"></b><select id="graph-baseline" aria-label="Baseline" aria-describedby="graph-recorded-note" data-all-label="any baseline" data-none-label="no baseline recorded"><option value="">All</option></select></span>.
+          Filter by <span class="filter-pick"><b aria-hidden="true"></b><select id="graph-restriction" aria-label="Process restriction" aria-describedby="graph-recorded-note" data-all-label="any process restriction" data-none-label="no restriction recorded"><option value="">All</option></select></span>
+          and <span class="filter-pick"><b aria-hidden="true"></b><select id="graph-measure" aria-label="Performance measure" aria-describedby="graph-recorded-note" data-all-label="any performance measure" data-none-label="no measure recorded"><option value="">All</option></select></span>.
         </p>
         <p class="note" id="graph-recorded-note">“None recorded” means the review has no entry for that field.</p>
       </div>
@@ -151,12 +150,11 @@
             Filter by <span class="filter-pick">
               <b aria-hidden="true"></b>
               <select id="restriction" aria-label="Process restriction" aria-describedby="matrix-recorded-note" data-all-label="any process restriction" data-none-label="no restriction recorded"><option value="">All</option></select>
-            </span>,
-            <span class="filter-pick">
+            </span>
+            and <span class="filter-pick">
               <b aria-hidden="true"></b>
               <select id="measure" aria-label="Performance measure" aria-describedby="matrix-recorded-note" data-all-label="any performance measure" data-none-label="no measure recorded"><option value="">All</option></select>
-            </span>
-            and <span class="filter-pick"><b aria-hidden="true"></b><select id="baseline" aria-label="Baseline" aria-describedby="matrix-recorded-note" data-all-label="any baseline" data-none-label="no baseline recorded"><option value="">All</option></select></span>.
+            </span>.
           </p>
           <p class="note" id="matrix-recorded-note">“None recorded” means the review has no entry for that field.</p>
           <div class="matrix-search">
@@ -249,7 +247,7 @@
             <dt>Performance measures</dt>
             <dd>The quantities on which a study reports its results, such as makespan, tardiness or flow time. The initial coding retained measures that both language models found in the review notes. The study sheet identifies the subsequent source correction.</dd>
             <dt>Baselines</dt>
-            <dd>The methods that a study compares its own method with, such as dispatching rules, a factory rule, a metaheuristic, an exact solver or another learned method. Ten common dispatching rules have their own entries. A study shows a baseline when two language models both found it in the review notes.</dd>
+            <dd>The methods that a study compares its own method with, such as dispatching rules, a factory rule, a metaheuristic, an exact solver or another learned method. Ten common dispatching rules have their own entries. A study shows a baseline when two language models both found it in the review notes. For 29 studies an AI assistant then read the paper and added baselines that this first pass had missed; their sheets say so. “None recorded” means that the notes name no baseline or that the two models disagreed. It does not mean that the paper has no comparison. “Most work or operations remaining” covers the work that remains (MWKR; some papers name it LRPT or MRT) and the number of operations that remain (MOPNR). Select a baseline in a study sheet to list the studies that share it.</dd>
           </dl>
           <p>A study can link to several reports. The paper list counts each study once. Years give the first publication date, which can precede the journal issue.</p>
           <p class="note">Review matrix snapshot, 23 November 2026. <span id="data-version"></span></p>
@@ -269,6 +267,7 @@
       <h2 id="study-title"></h2>
       <p class="study-meta" id="detail-meta"></p>
       <a class="button primary" id="primary-source" target="_blank" rel="noopener noreferrer">Open primary paper</a>
+      <a class="button" id="compare-fab" hidden>Compare fab settings in 3D</a>
       <dl class="facts" id="detail-facts"></dl>
       <section id="detail-settings">
         <h3>Recorded test environments</h3>

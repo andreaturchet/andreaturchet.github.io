@@ -3,34 +3,49 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="icon" href="chip.svg">
   <title>Wafer fab baselines · Literature Atlas</title>
   <meta name="description" content="Compare wafer fab dispatching rules for SMT2020 HVLM, step through sample queues and check which published baselines transfer to PySCFabSim.">
   <link rel="stylesheet" href="../atlas.css?v=17">
   <link rel="stylesheet" href="fab.css">
-  <script defer src="fab.js?v=2"></script>
+  <script defer src="fab.js?v=4"></script>
+  <link rel="stylesheet" href="compare.css?v=2">
+  <script defer src="compare.js?v=2"></script>
+  <link rel="stylesheet" href="flow.css?v=2">
+  <script defer src="flow.js?v=2"></script>
 </head>
 <body>
-<a class="skip" href="#queue">Skip to the queue example</a>
+<a class="skip" href="#compare">Skip to study comparison</a>
 <header class="nav">
   <a class="brand" href="../index.html">← Literature Atlas</a>
-  <nav aria-label="On this page"><a href="#queue">Try a queue</a><a href="#evidence">Compare rules</a><a href="#limits">Limits</a></nav>
+  <nav aria-label="On this page"><a href="#compare">3D comparison</a><a href="#pilot">Pilot</a><a href="#queue">Queue</a><a href="#evidence">Rules</a></nav>
   <a class="home" href="../index.html?g_benchmark=SMT2020#knowledge-graph">SMT2020 graph</a>
 </header>
 <main>
-  <section class="hero">
-    <div class="wrap intro">
-      <div>
-        <p class="eyebrow">Wafer fabrication / SMT2020 HVLM</p>
-        <h1>Which lot goes next?</h1>
-        <p>Two dispatchers called FIFO can choose different lots. The difference is often in the decisions they make before arrival time matters.</p>
-      </div>
-      <div class="proposal">
-        <p class="eyebrow">Proposed reference · PySCFabSim</p>
-        <ol aria-label="Ranking order"><li>Active CQT</li><li>Lot priority</li><li>Setup match</li><li>FIFO</li></ol>
-        <p>Use Stöckermann et al.’s hierarchy with first-in, first-out (FIFO) for high-volume, low-mix production. FIFO led on wafer output in Table 5. Critical ratio (CR) led on tardiness. The authors did not identify the mix.</p>
-        <a href="#limits">Where FIFO can fall short ↓</a>
-      </div>
+  <section id="compare" class="wrap block">
+    <div class="heading"><p class="eyebrow">Literature Atlas &nbsp; / &nbsp; Wafer fabrication &nbsp; / &nbsp; T34</p><div id="briefLinks"><a href="#pilot">Local results ↓</a></div></div>
+    <h1>Comparing fab dispatchers</h1>
+    <p class="caption">Compare two experiments. Read each stack from the top. For ranked rules, move to the next criterion only when lots tie. A single layer identifies a method without a shared ranking.</p>
+    <div class="presets" aria-label="Example comparisons">
+      <button data-pair="stock,tassel">FIFO and CR</button><button data-pair="stock,pilot">Paper vs simulator</button>
+      <button data-pair="qt,stock">CQT deadlines</button><button data-pair="gu,neural">Learned policies</button>
     </div>
+    <div class="pickers"><label>A<select id="paperA" aria-label="First study"></select></label><button id="swap" aria-label="Swap studies" title="Swap studies">⇄</button><label>B<select id="paperB" aria-label="Second study"></select></label></div>
+    <div class="views"><button id="ruleView" aria-pressed="true">Decision order</button><button id="timeView" aria-pressed="false">Run duration</button></div>
+    <div class="stage">
+      <div id="scene"></div><div id="timeline" hidden></div>
+    </div>
+    <div id="explain" aria-live="polite"></div>
+    <div class="heading"><h2>Experimental settings</h2><label><input id="differences" type="checkbox"> Hide matching values</label></div>
+    <p class="caption">Unknown means we could not verify the value for this experiment. Not applicable means the entry has no such value. Two unknowns do not establish a match. Compare outcomes only within a study.</p>
+    <table id="settings" class="data"></table>
+    <p class="caption">HVLM = high volume, low mix. LVHM = low volume, high mix. CQT = critical queue time. CR = time to delivery divided by remaining processing time.</p>
+  </section>
+  <section class="wrap block" id="pilot">
+    <div class="heading"><h2>FIFO or critical ratio?</h2><label>Ranking <select id="pilotOrder"><option value="priority">Priority first</option><option value="setup">Setup first</option></select></label></div>
+    <p class="caption">Local pilot · 2 December 2026 · SMT2020 HVLM · 50 days · five paired seeds (20–24). All runs started with the supplied work in progress, without warm-up or rework after a CQT miss.</p>
+    <div id="pilotStats" aria-live="polite"></div>
+    <p class="caption">We propose FIFO as the primary reference and CR as a second comparator. Both pilot variants used setup duration and a minimum-run preference. The proposed order uses a binary setup match and no minimum-run tier, so the priority-first variant is the closest test of it, not the same rule. The pilot dispatcher also forms full batches, can move a lot to a sibling tool and can refuse a lot that breaks a minimum run. Five paired seeds cannot separate these effects. Rework would consume capacity and could change the result.</p>
   </section>
   <noscript><p class="wrap">Enable JavaScript to change the queue and filter the studies. The recommendation and its limits are available below.</p></noscript>
   <section id="queue" class="wrap block" aria-labelledby="queue-title">
@@ -46,7 +61,7 @@
     <p class="caption">Illustrative decisions for a single-lot tool. Change an example or edit the queue. No simulation results are generated.</p>
     <div class="experiment">
       <div>
-        <div class="tool"><strong>Tool setup X</strong><label><input id="minimum" type="checkbox"> Minimum run active</label></div>
+        <div class="tool"><strong>Tool setup X</strong><label><input id="minimum" type="checkbox"> Minimum run active (hard limit)</label></div>
         <table class="lots">
           <thead><tr><th scope="col">Lot attributes</th><th scope="col">Lot A</th><th scope="col">Lot B</th></tr></thead>
           <tbody id="attributes"></tbody>
@@ -54,22 +69,22 @@
         <button class="text-btn" id="restore" type="button">Restore example</button>
       </div>
       <div aria-live="polite" aria-atomic="true" id="picks">
-        <div class="choice chosen"><div><h3>Proposed FIFO</h3><p id="paper-why"></p></div><strong id="paper-pick"></strong></div>
+        <div class="choice chosen"><div><h3>Our proposal · FIFO</h3><p id="paper-why"></p></div><strong id="paper-pick"></strong></div>
         <div class="choice"><div><h3>Same hierarchy with CR</h3><p id="cr-why"></p></div><strong id="cr-pick"></strong></div>
         <div class="choice"><div><h3>Setup-first FIFO</h3><p id="native-why"></p></div><strong id="native-pick"></strong></div>
         <p id="lesson"></p>
       </div>
     </div>
     <details class="notes"><summary>How the comparison works</summary>
-      <p>Critical queue time (CQT) limits the wait between operations. A number indicates an active window. Both paper variants first prefer lots in a window, then super-hot, hot and regular lots, then a matching setup. Neither orders two active windows by time left. FIFO prefers longer waiting. The critical ratio (CR) prefers less time to the due date per hour of remaining work.</p>
-      <p>The illustrative setup-first variant checks CQT, setup match, priority, arrival and then due date. This example has one alternative setup Y with a positive change time. An active minimum run restricts all three choices to X as an explicit feasibility assumption. Ties are left visible. Batch formation, sibling tools, later events and rework are outside this example.</p>
+      <p>Critical queue time (CQT) limits the wait between operations. A number indicates an active window. The first two rankings use the hierarchy that Stöckermann et al. (2025) and Tassel et al. (2023) attribute to the SMT2020 testbed: lots in a window first, then super-hot, hot and regular lots, then a matching setup. Stöckermann et al. chose CR as the final criterion. FIFO as the final criterion is our proposal. The testbed specification itself has no CQT tier (see “Original testbed” below). Neither orders two active windows by time left. FIFO prefers longer waiting. The critical ratio (CR) prefers less time to the due date per hour of remaining work.</p>
+      <p>The illustrative setup-first variant checks CQT, setup match, priority, arrival and then due date. This example has one alternative setup Y with a positive change time. An active minimum run restricts all three choices to X as an explicit feasibility assumption. It is a hard limit here, as in the SMT2020 specification for implant tools. In “Follow the lots” and in the local pilot it is a preference. Ties are left visible. Batch formation, sibling tools, later events and rework are outside this example. In Stöckermann et al. a lot that misses its window repeats the previous operation. The example starts from a free tool. Tassel et al. describe a dispatcher that ranks lots first and then selects a tool, which can decide differently.</p>
     </details>
   </section>
   <section id="evidence" class="block wrap" aria-labelledby="evidence-title">
     <h2 id="evidence-title">Which baselines transfer?</h2>
     <p class="caption">Open a row for the decision rule, reported measures, access to code and data, and the reason for our assessment. Some entries are methods we considered reusing from other studies.</p>
     <div class="filters">
-      <label>HVLM fit <select id="fit"><option value="all">All assessments</option><option value="primary">Proposed baseline</option><option value="secondary">Secondary check</option><option value="excluded">Excluded</option></select></label>
+      <label>HVLM fit <select id="fit"><option value="all">All assessments</option><option value="primary">Our proposed baseline</option><option value="secondary">Secondary check</option><option value="excluded">Excluded</option></select></label>
       <label>Scope <select id="scope"><option value="all">All scopes</option><option value="fab">Whole fab</option><option value="area">Single area</option></select></label>
       <label><input type="checkbox" id="atlas-only"> Five SMT2020 Atlas studies</label>
       <button class="text-btn" type="button" id="reset">Reset filters</button>
@@ -77,12 +92,12 @@
     </div>
     <div id="cases"></div>
     <p id="empty" hidden>No matches. Change the scope or reset the filters.</p>
-    <p class="caption">A study can supply more than one candidate. “Whole fab” includes studies that also tested local control. The Atlas filter uses the five studies tagged SMT2020 in the December 2026 review. The proposed fit is our assessment.</p>
+    <p class="caption">A study can supply more than one candidate. “Whole fab” includes studies that also tested local control. An entry whose scope is not verified appears only under “All scopes”. The Atlas filter uses the five studies tagged SMT2020 in the December 2026 review. The proposed fit is our assessment.</p>
   </section>
   <section class="wrap block" id="limits" aria-labelledby="limits-title">
     <h2 id="limits-title">Why FIFO might not fit our fab</h2>
     <div class="limits">
-      <div><h3>A window can still expire</h3><p>When both lots have a time limit, FIFO can pick the older lot while the other is minutes from expiry. CR uses the delivery deadline, which may also miss that risk.</p><button class="text-btn" data-example="slack">Try two active windows ↑</button></div>
+      <div><h3>A window can still expire</h3><p>When both lots have a time limit, FIFO can pick the older lot while the other is minutes from expiry. CR uses the delivery deadline, which may also miss that risk. In Stöckermann et al. a lot that misses its window repeats the previous operation.</p><button class="text-btn" data-example="slack">Try two active windows ↑</button></div>
       <div><h3>Throughput and delay disagree</h3><p>In <a href="https://arxiv.org/pdf/2505.11135#page=15">Stöckermann et al., Table 5</a>, normalized output was 100 for FIFO and 98.3 for CR. Tardiness was 3.2 and 2.4 respectively. These indices do not tell us which rule minimizes flow factor or CQT violations in HVLM.</p></div>
       <div><h3>The simulator changes the comparison</h3><p>Setup order, first maintenance dates and batch eligibility can change which lots finish. Compare on matched seeds and initial inventory. Verify rework after a missed window before relying on wafer output and flow factor. Report violations separately.</p></div>
     </div>
@@ -97,6 +112,6 @@
     <p class="caption">If a plan expires or a replacement is still being computed, use the same ranking for fallback only after verifying the trigger and feasible groups. Record how often a fallback acts.</p>
   </section>
 </main>
-<footer class="wrap"><a href="../index.html">← Back to the Literature Atlas</a><span>Evidence review · 14 December 2026</span></footer>
+<footer class="wrap"><a href="../index.html">← Back to the Literature Atlas</a><span>Evidence review · 17 December 2026</span></footer>
 </body>
 </html>

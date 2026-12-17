@@ -144,6 +144,35 @@
   const studyCount = new Intl.NumberFormat("en");
   const collator = new Intl.Collator("en", { sensitivity: "base" });
   const pageSize = 24;
+  // Baselines that a study compares its method with, from the same model-assisted coding.
+  const baselines = [
+    { id: "dispatching_rules", label: "Dispatching rules or heuristics", group: "Type of baseline" },
+    { id: "factory_rule", label: "Factory or expert rule", group: "Type of baseline" },
+    { id: "metaheuristic", label: "Metaheuristic", group: "Type of baseline" },
+    { id: "exact_solver", label: "Exact solver", group: "Type of baseline" },
+    { id: "learned_method", label: "Other learned method", group: "Type of baseline" },
+    { id: "random_policy", label: "Random policy", group: "Type of baseline" },
+    { id: "rule_fifo", label: "FIFO", group: "Dispatching rule" },
+    { id: "rule_spt", label: "SPT", group: "Dispatching rule" },
+    { id: "rule_lpt", label: "LPT", group: "Dispatching rule" },
+    { id: "rule_edd", label: "EDD", group: "Dispatching rule" },
+    { id: "rule_cr", label: "Critical ratio (CR)", group: "Dispatching rule" },
+    { id: "rule_srpt", label: "Shortest remaining time (SRPT)", group: "Dispatching rule" },
+    { id: "rule_mwkr", label: "Most work or operations remaining (MWKR, MOPNR)", group: "Dispatching rule" },
+    { id: "rule_slack", label: "Least slack", group: "Dispatching rule" },
+    { id: "rule_atc", label: "ATC family", group: "Dispatching rule" },
+    { id: "rule_wspt", label: "Weighted SPT", group: "Dispatching rule" },
+  ];
+  const noBaseline = { id: "none", label: "None recorded" };
+  const baselineOptions = [...baselines, noBaseline].map(({ id, label, group = "" }) => ({ value: id, label, group }));
+  const baselineById = new Map(baselineOptions.map((option) => [option.value, option]));
+
+  function matchesBaseline(study, value) {
+    if (!value) return true;
+    const listed = study.baselines || [];
+    return value === noBaseline.id ? !listed.length : listed.includes(value);
+  }
+
   const search = get("search");
   const yearSelect = get("year");
   const problemSelect = get("problem");
@@ -239,6 +268,7 @@
     problem: problemOptionByValue.has(params.get("problem")) ? params.get("problem") : "",
     restriction: restrictionById.has(params.get("restriction")) ? params.get("restriction") : "",
     measure: measureById.has(params.get("measure")) ? params.get("measure") : "",
+    baseline: baselineById.has(params.get("baseline")) ? params.get("baseline") : "",
     row: rowById.has(params.get("row")) ? params.get("row") : "",
     origin,
     setting,
@@ -502,6 +532,17 @@
     get("study-title").textContent = study.title;
     get("detail-meta").textContent = metaLine([study.author, study.year, study.venue]);
     get("primary-source").href = study.url;
+    const comparison = {
+      ST0329: "tassel", ST0525: "stock", ST0640: "keps", ST0817: "gp", ST0873: "gu"
+    }[study.id];
+    const fabLink = get("compare-fab");
+    fabLink.hidden = !comparison;
+    if (comparison) {
+      const other = comparison === "stock" ? "tassel" : "stock";
+      fabLink.href = "fab-baselines/?a=" + comparison + "&b=" + other;
+    } else {
+      fabLink.removeAttribute("href");
+    }
 
     const reviewed = study.problem?.source === "source_checked";
     const attribution = reviewed ? "checked against the papers" : "assigned by language models";
@@ -517,11 +558,13 @@
         ? metaLine([restrictionLabels(study).join(", "), "assigned by language models"]) : noRestriction.label],
       ["Performance measures", measureLabels(study).length
         ? metaLine([measureLabels(study).join(", "), attribution]) : noMeasure.label],
+      ["Baselines", baselineTags(study)],
     ];
-    get("detail-facts").replaceChildren(...facts.flatMap(([label, value]) => [
-      element("dt", label),
-      element("dd", value),
-    ]));
+    get("detail-facts").replaceChildren(...facts.flatMap(([label, value]) => {
+      const description = element("dd");
+      description.append(value);
+      return [element("dt", label), description];
+    }));
 
     const reports = new Map(study.reports.map((report) => [report.id, report]));
     const groups = study.origins.map((origin) => settingGroup(originById.get(origin), study, reports));
@@ -546,6 +589,36 @@
   }
 
   let studyTrigger = papersTitle;
+  // A baseline in the study sheet lists the studies that share it; the paper list then shows only that filter.
+  function showBaseline(value) {
+    closeStudy();
+    Object.assign(state, {
+      query: "", year: "", problem: "", restriction: "", measure: "", baseline: value, row: "", origin: "", family: "",
+      setting: "",
+    });
+    search.value = "";
+    for (const select of matrixSelects) select.value = "";
+    updateFilters();
+    papersTitle.focus({ preventScroll: true });
+    get("papers").scrollIntoView();
+  }
+
+  function baselineTags(study) {
+    const listed = (study.baselines || []).map((id) => baselineById.get(id)).filter(Boolean);
+    if (!listed.length) return noBaseline.label;
+    const tags = element("span", "", "baseline-tags");
+    for (const { value, label } of listed) {
+      const tag = button(label, "baseline-tag", () => showBaseline(value));
+      tag.dataset.baseline = value;
+      tag.setAttribute("aria-label", `${label}: show the studies with this baseline`);
+      tags.append(tag);
+    }
+    const attribution = study.baselinesChecked
+      ? "assigned by language models, corrected against the paper" : "assigned by language models";
+    tags.append(element("span", attribution, "baseline-note"));
+    return tags;
+  }
+
   function closeStudy() {
     state.study = "";
     syncUrl();
@@ -593,6 +666,7 @@
       matchesProblem(study, state.problem) &&
       matchesRestriction(study, state.restriction) &&
       matchesMeasure(study, state.measure) &&
+      matchesBaseline(study, state.baseline) &&
       (!state.setting || matchesSetting(study, state.origin, state.setting)) &&
       terms.every((term) => matchesTerm(study, term)),
     );
@@ -609,6 +683,7 @@
       state.problem && `Problem class ${problemOptionByValue.get(state.problem).label}`,
       state.restriction && `Restriction ${restrictionById.get(state.restriction).label}`,
       state.measure && `Measure ${measureById.get(state.measure).label}`,
+      state.baseline && `Baseline ${baselineById.get(state.baseline).label}`,
       state.setting && `Setting ${state.setting}`,
     ].filter(Boolean);
     const matrixFilters = [
@@ -647,6 +722,7 @@
       problem: state.problem,
       restriction: state.restriction,
       measure: state.measure,
+      baseline: state.baseline,
       row: state.row,
       origin: state.origin,
       setting: state.setting,
@@ -686,7 +762,8 @@
 
   function clearFilters() {
     Object.assign(state, {
-      query: "", year: "", problem: "", restriction: "", measure: "", row: "", origin: "", family: "", setting: "",
+      query: "", year: "", problem: "", restriction: "", measure: "", baseline: "", row: "", origin: "", family: "",
+      setting: "",
     });
     search.value = "";
     yearSelect.value = "";
@@ -761,7 +838,9 @@
   function applyGraphFilter({
     origin = "", family = "", setting = "", query = "", problem = "", restriction = "", measure = "",
   }) {
-    Object.assign(state, { query, year: "", problem, restriction, measure, row: "", origin, family, setting });
+    Object.assign(state, {
+      query, year: "", problem, restriction, measure, baseline: "", row: "", origin, family, setting,
+    });
     search.value = state.query;
     yearSelect.value = "";
     problemSelect.value = problem;
@@ -796,6 +875,6 @@
 
   const deepLink = studies.find((study) => study.id === params.get("study"));
   if (deepLink) openStudy(deepLink);
-  else if (["q", "year", "problem", "restriction", "measure", "row", "origin", "setting", "family", "sort", "page",
+  else if (["q", "year", "problem", "restriction", "measure", "baseline", "row", "origin", "setting", "family", "sort", "page",
     "study"].some((key) => params.has(key))) syncUrl();
 })();

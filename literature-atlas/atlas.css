@@ -498,6 +498,10 @@ button.graph-filter[aria-pressed="true"] {
 .facts { display: grid; grid-template-columns: 8.5rem minmax(0, 1fr); padding: .8rem 0; gap: .45rem .8rem; border-block: 1px solid var(--line); }
 .facts dt { font-weight: 600; }
 .facts dd { margin: 0; color: var(--ink2); }
+.baseline-tags { display: flex; flex-wrap: wrap; align-items: center; gap: .32rem .38rem; }
+.baseline-tag { max-width: 100%; border: 1px solid var(--line); border-radius: .9rem; background: var(--soft); padding: .13rem .55rem; font-size: .8125rem; color: var(--ink); text-align: left; white-space: normal; overflow-wrap: anywhere; cursor: pointer; }
+.baseline-tag:hover, .baseline-tag:focus-visible { border-color: var(--ink2); background: #fff; }
+.baseline-note { flex-basis: 100%; color: var(--muted); font-size: .8125rem; }
 .detail section { margin-top: 1.4rem; }
 .detail h3 { font-size: 1.04rem; font-weight: 650; }
 .detail-list { margin: .55rem 0 0; padding-left: 1.2rem; }

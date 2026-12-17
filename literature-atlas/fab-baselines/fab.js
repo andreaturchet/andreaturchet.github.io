@@ -111,16 +111,16 @@ const tasselPaper = "10.1109/WSC60868.2023.10407747";
 const weights = "https://github.com/ingambe/RL4SemiconductorFabSched/tree/89467c6a14931a8e9e33f66af29b91b1ed72f929/simulation/es";
 const sources = [
   {
-    id:"fifo", title:"Hierarchical FIFO", author:"Stöckermann et al. 2025", model:"SMT2020", fit:"primary", study:"ST0525",
+    id:"fifo", title:"Hierarchical FIFO", author:"Hierarchy as described by Stöckermann et al. 2025", model:"SMT2020", fit:"primary", study:"ST0525",
     rule:"Active CQT → super-hot, hot, regular → current setup → first arrival.",
     results:"Table 5 gives the highest normalized wafer count to FIFO. In Tassel’s six-month HVLM test, FIFO had lower mean cost than CR, but longer average cycle time for regular lots.",
     access:"Public PySCFabSim inputs and ranking code exist. The proposed order needs a separate local implementation.",
-    reason:"FIFO is the original HVLM tie-break. It lets us compare output without depending on estimated work remaining. Once earlier criteria tie, it ignores due dates and remaining CQT slack.",
+    reason:"Stöckermann et al. and Tassel et al. attribute this hierarchy to the SMT2020 testbed. Stöckermann et al. chose CR as the final key. FIFO as the final key is our proposal. FIFO is the original HVLM tie-break. It lets us compare output without depending on estimated work remaining. Once earlier criteria tie, it ignores due dates and remaining CQT slack.",
     links:[["Stöckermann §4.1, Table 5",scalePaper],["Tassel et al. 2023, Table 1(a)",tasselPaper],["Public runner",weights]]
   },
   {
     id:"cr", title:"Hierarchical CR", author:"Stöckermann et al. 2025", model:"SMT2020", fit:"secondary", study:"ST0525",
-    rule:"Same first three criteria as proposed FIFO. Divide time to due date by expected remaining processing time and take the lowest ratio.",
+    rule:"Same first three criteria as proposed FIFO. Divide time to due date by the expected time to complete the lot and take the lowest ratio.",
     results:"Lowest tardiness among five rules. The measure includes unfinished work against step targets. FIFO finished more wafers.",
     access:"Implementable without training when due dates and remaining work are available.",
     reason:"Useful for testing deadline pressure. Our flow factor measures time spent in the fab relative to processing time. A delivery deadline does not directly measure that cost.",
@@ -128,14 +128,14 @@ const sources = [
   },
   {
     id:"kopp",title:"Original testbed",author:"Kopp et al. 2020",model:"SMT2020",fit:"secondary",
-    rule:"Priority → least setup time → first arrival for HVLM or CR for low-volume, high-mix. The setup tier is explicit in the AutoSched specification §3.11.",
+    rule:"Priority → least setup time → first arrival for HVLM or CR for low-volume, high-mix. The setup tier is explicit in the SMT2020 Data Specification, Release 1.0 (§3.11). The implant tool groups also require a minimum run after a setup change (§3.4). The specification ships with the testbed and is a separate document from the article.",
     results:"The journal case study reports lot throughput, cycle time and on-time share. The separate WSC study reports preliminary deterioration for CQT rules on HVLM, attributed mainly to FIFO replacing CR.",
     access:"Rules can be implemented from the description. The reference model requires customization for CQT handling (§3.13).",
     reason:"Supports our choice of tie-break. Adding a CQT tier changes the policy, so the proposed reference is an adaptation.",
     links:[["Journal §§III-E, V-A","10.1109/TSM.2020.3001933"],["WSC §§4.1, 4.4","10.1109/WSC48552.2020.9383889"]]
   },
   {
-    id:"native",title:"Setup-first FIFO",author:"Illustrative variant",model:"Synthetic queue",area:true,fit:"excluded",
+    id:"native",title:"Setup-first FIFO",author:"Illustrative variant",model:"Synthetic queue",scope:"area",fit:"excluded",
     rule:"Among eligible lots, prefer an active CQT, then a matching setup, higher priority, earlier arrival and earlier due date.",
     results:"Implementation comparison only. The queue example shows where the decisions diverge.",
     access:"The interactive example uses synthetic inputs and requires no training.",
@@ -145,10 +145,10 @@ const sources = [
   {
     id:"mimac",title:"FIFO with batch threshold",author:"Hildebrandt et al. 2014",model:"MIMAC FAB6",fit:"secondary",
     rule:"Avoid setups, apply FIFO, break ties by earliest release. The leading job selects a batch family. Fill with compatible jobs subject to a minimum fraction.",
-    results:"Mean cycle time over multiple loading and batching settings.",
+    results:"Mean cycle time over three loading settings and several batching settings. Each run covers 18 months and the first 6 are discarded. Each rule is averaged over 30 replications.",
     access:"Jasima simulator core available. Exact experiment configuration unverified. No training needed for the handcrafted rules.",
-    reason:"Can isolate the effect of minimum batch size. Requiring full batches changes which lots compete before FIFO applies.",
-    links:[["§4.2, Table 4","10.1109/WSC.2014.7020102"],["Jasima core","https://github.com/jasima-simulator/jasima-simcore"]]
+    reason:"Can isolate the effect of minimum batch size. The rule sequences the queue first. The first lot sets the batch family, compatible lots fill the batch, and the minimum batch size applies last. FIFO is one of eight benchmark rules in the paper. The others are ERD, EDD, ODD, MOD, SPT, CR and IFD.",
+    links:[["§§4.1–4.2, Table 4","10.1109/WSC.2014.7020102"],["Jasima core","https://github.com/jasima-simulator/jasima-simcore"]]
   },
   {
     id:"mini",title:"Shortest remaining time",author:"Stöckermann et al. 2025",model:"MiniFab",fit:"excluded",
@@ -159,9 +159,9 @@ const sources = [
     links:[["§4.1, Tables 4–5",scalePaper]]
   },
   {
-    id:"litho",title:"FIFO or earliest due date",author:"Stöckermann et al. 2026",model:"Industrial lithography",area:true,fit:"excluded",
+    id:"litho",title:"FIFO or earliest due date",author:"Stöckermann et al. 2026",model:"Industrial lithography",scope:"area",fit:"excluded",
     rule:"Change only lithography sequencing. Compare arrival order and earliest due date with machine-specific expert rules.",
-    results:"FIFO improved global output and earliest due date improved tardiness. Local throughput fell with both rules.",
+    results:"FIFO improved global output and earliest due date improved tardiness. Local throughput fell with both rules. Six loading scenarios of 7 days, 10 seeds each.",
     access:"Simple keys are reproducible. The industrial policy and inputs have not been independently reconstructed.",
     reason:"Improving one local measure need not improve the fab. This experiment leaves all other work centres under expert control.",
     links:[["§V-A, Figures 2–3","10.1109/TSM.2026.3678175"]]
@@ -183,7 +183,7 @@ const sources = [
     links:[["Table 1(a)",tasselPaper],["Weights and runner",weights]]
   },
   {
-    id:"gu",title:"Adaptive neural ranking",author:"Gu et al. 2025",model:"SMT2020 variant",fit:"excluded",study:"ST0873",
+    id:"gu",title:"Adaptive neural ranking",author:"Gu et al. 2026",model:"SMT2020 · varied mix and demand",fit:"excluded",study:"ST0873",
     rule:"Lens dedication → lot priority → neural policy. The authors also adapt fixed rules and two other learned policies to this hierarchy.",
     results:"On-time delivery counts and rates under changing demand.",
     access:"Data on request. No matching frozen policy verified.",
@@ -192,31 +192,33 @@ const sources = [
   },
   {
     id:"gp",title:"Genetic programming",author:"Kovács et al. 2023",model:"PySCFabSim LVHM",fit:"excluded",study:"ST0817",
-    rule:"Evolve separate hierarchies by tool group. The handcrafted comparator uses coupled lots → priority → minimum setup → CR.",
+    rule:"Evolve separate hierarchies by tool group. The handcrafted comparator uses coupled lots → priority → minimum setup → CR (§5). §3.3 of the paper lists setup time before priority.",
     results:"Completed and late lots and mean cycle time. Figure 4 illustrates two group-specific rules.",
     access:"Public simulator. No complete evolved HVLM policy verified.",
     reason:"A close methodological comparison for evolved programs, but the rules were optimized for a different product mix. Two examples cannot reproduce a whole-fab policy.",
     links:[["§5, Table 1 and Figure 4","10.1145/3583131.3590402"],["Simulator","https://github.com/prosysscience/PySCFabSim-release"]]
   },
   {
-    id:"keps",title:"LLM program evolution",author:"Na & Kim 2026 · preprint",model:"SMT2020-based fab",fit:"secondary",study:"ST0640",
+    id:"keps",title:"LLM program evolution",author:"Na & Kim 2026 · preprint",model:"SMT2020-based testbed",scope:"unknown",fit:"secondary",study:"ST0640",
     rule:"KEPS combines setup change and congestion, then processing time and urgency. SeEvo uses a weighted score.",
     results:"Throughput and relative gap over 100 held-out scenarios using a 30-day horizon.",
-    access:"Figure 4 prints example programs. Code and data on request.",
+    access:"Figure 3 reports throughput and gap. Figure 4 prints example programs. Which tools the rules control is not verified. Code and data on request.",
     reason:"Closest to the program search question. First verify score direction, available queue features and simulator behavior. Throughput alone can conceal late or unfinished lots.",
     links:[["§5.3.3, Figures 3–4","10.2139/ssrn.7634818"]]
   },
   {
-    id:"cp",title:"Genetic algorithm and CP",author:"Sun et al. 2026",model:"Photolithography",area:true,fit:"excluded",
+    id:"cp",title:"Genetic algorithm and CP",author:"Sun et al. 2026",model:"Photolithography",scope:"area",fit:"excluded",
     rule:"Schedule jobs with reticles and pods using a CPU genetic algorithm or IBM CP Optimizer with a 3,600-second limit.",
-    results:"Efficiency, squared tardiness, combined objective and runtime. A time-limited incumbent has no implied proof of optimality.",
+    results:"Efficiency, squared tardiness, weighted objective and run time. Each genetic-algorithm variant runs 10 times per instance and objective. The constraint solver runs once with the time limit. A time-limited incumbent has no implied proof of optimality.",
     access:"Offline algorithms described. Complete execution package unverified.",
     reason:"These solve fixed local instances. Our dispatcher repeatedly chooses among newly eligible lots across the fab without future event information.",
     links:[["§III, Tables III–VI","10.1109/CEC69861.2026.11727419"]]
   }
 ];
 
-const fitNames = {primary:"Proposed", secondary:"Secondary", excluded:"Excluded"};
+const fitNames = {primary:"Our proposal", secondary:"Secondary", excluded:"Excluded"};
+// Scope is stated per entry: "fab" unless the entry says "area" or "unknown". Unknown is never counted as whole fab.
+const scopeNames = {fab:"whole fab", area:"area", unknown:"scope not verified"};
 const cards = sources.map(item => {
   const card = document.createElement("details");
   card.id = item.id;
@@ -232,7 +234,7 @@ const cards = sources.map(item => {
   }
   append(summary, "strong", item.title);
   append(summary, "span", item.author);
-  append(summary, "span", item.model + (item.area ? " · area" : " · whole fab"));
+  append(summary, "span", item.model + " · " + scopeNames[item.scope || "fab"]);
   append(summary, "span", fitNames[item.fit]).className = "tag " + item.fit + "-fit";
   for (const [label, value] of [["How it works",item.rule],["Why it matters for HVLM",item.reason],["Evidence",item.results],["Reproducibility",item.access]]) {
     const part = document.createElement("div");
@@ -258,7 +260,7 @@ function filter() {
   const studies = new Set();
   sources.forEach((item, index) => {
     const show = (fit === "all" || fit === item.fit)
-      && (scope === "all" || scope === (item.area ? "area" : "fab"))
+      && (scope === "all" || scope === (item.scope || "fab"))
       && (!atlasOnly || item.study);
     cards[index].hidden = !show;
     if (show) {
