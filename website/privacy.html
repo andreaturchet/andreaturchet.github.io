@@ -41,7 +41,7 @@
     <div class="section-header">
       <span class="section-tag glass-pill">LEGAL</span>
       <h1 class="section-title">Privacy Policy</h1>
-      <p class="section-desc">Last updated: June 2, 2026</p>
+      <p class="section-desc">Last updated: December 26, 2026</p>
     </div>
 
     <div class="glass-card" style="max-width: 900px; margin: 0 auto; padding: 28px;">
@@ -54,7 +54,9 @@
         <li>Account details (email, username) needed for authentication.</li>
         <li>User content (comments, direct messages, reports, and moderation actions).</li>
         <li>Profile data (including optional avatar image).</li>
-        <li>Local app preferences and saved papers on your device.</li>
+        <li>Local preferences, saved paper references synced with your account, likes, follows, and recently displayed papers.</li>
+        <li>Verified quiz attempts, including the paper identifier, answer key, selected answers, timestamps, score, mastery, XP and quiz streaks.</li>
+        <li>Optional app usage events, such as feature use and quiz completion, if you enable Share Usage Analytics in Settings.</li>
         <li>Waitlist email addresses submitted through the website.</li>
         <li>Basic website analytics, such as page views, section views, CTA clicks, referrer, language, and screen size.</li>
       </ul>
@@ -67,9 +69,29 @@
         <li>To manage launch notifications and understand whether the website is working reliably.</li>
       </ul>
 
+      <h3>Search and AI</h3>
+      <p>
+        For semantic search, Papel sends the search text you approve through our backend to OpenAI in the United States.
+        OpenAI converts the text into a numerical representation so we can find related papers.
+        We do not attach your account identifier, name or email to the request.
+        Avoid typing personal information in a query. You can decline and use arXiv search instead.
+        See <a href="https://openai.com/policies/privacy-policy/">OpenAI’s privacy policy</a>.
+      </p>
+      <p>
+        Paper chat and AI practice run on your device. Downloading a local model can connect your device to Hugging Face.
+        For verified quizzes, our server prepares questions from the paper abstract and checks your answers to calculate
+        points and prevent duplicate rewards. We keep your quiz records with your account.
+      </p>
+
+      <h3>App Analytics</h3>
+      <p>
+        Usage analytics are off by default. You can disable them in Settings at any time.
+        These events exclude message text, AI prompts, responses and raw search text.
+      </p>
+
       <h3>Third-Party Services</h3>
       <p>
-        Papel uses third-party providers such as Supabase (authentication and backend), ArXiv (paper source),
+        Papel uses third-party providers such as Supabase (authentication and backend), arXiv (keyword searches and paper source),
         Google Fonts (website typography), and Apple (App Store distribution and in-app payments). Their policies apply
         to the services they provide.
       </p>
